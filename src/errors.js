@@ -31,3 +31,11 @@ export class DependencyCycleError extends Error {
     this.code = 'DEPENDENCY_CYCLE_ERROR';
   }
 }
+
+export class BudgetViolationError extends Error {
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'BudgetViolationError';
+    this.code = 'BUDGET_VIOLATION_ERROR';
+  }
+}

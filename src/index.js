@@ -1,11 +1,12 @@
-// Public exports for M0.1.1 and M0.1.2 only. Unimplemented M0.1.3/M0.1.4 modules
-// (runtime facade, routers, recall funnel, workspace compiler) are intentionally absent.
+// Public exports for M0.1.1, M0.1.2 and M0.1.3. M0.1.4 modules (MemoryRuntime
+// facade, retro-promoter, harness) are intentionally absent.
 
 export {
   ContractValidationError,
   LedgerIntegrityError,
   NonFiniteStateError,
-  DependencyCycleError
+  DependencyCycleError,
+  BudgetViolationError
 } from './errors.js';
 
 export { createClock } from './clock.js';
@@ -52,3 +53,43 @@ export {
 
 export { detectSupersede } from './graph/supersession.js';
 export { propagateInvalidation } from './graph/dirty-bit.js';
+
+// M0.1.3: goal tracking, effort router, hybrid recall funnel, metamemory, compiler.
+export { GoalTracker, createGoalTracker, GOAL_SPARSE_KEY } from './router/goal-tracker.js';
+export {
+  EffortRouter,
+  createEffortRouter,
+  createBudgetProfile,
+  DEFAULT_BUDGET_PROFILE,
+  ROUTER_MODES
+} from './router/effort-router.js';
+export {
+  recall,
+  createRecall,
+  makeScopePredicate,
+  normalizeScope,
+  extractSparseKeysFromText,
+  arbitrateS3Proposals,
+  RECALL_DEFAULT_LIMIT,
+  DEFAULT_SPARSE_ONLY_FLOOR,
+  DEFAULT_VECTOR_WEIGHT
+} from './retrieve/recall.js';
+export {
+  DEFAULT_DECLARED_SLOTS,
+  computeMetamemory,
+  computeMetamemoryDetails,
+  renderMetamemoryXml,
+  renderConflictDisclosureXml
+} from './workspace/metamemory.js';
+export {
+  compile,
+  estimateTokens,
+  arbitrateS4Proposals,
+  S4_PROTECTED_SLOTS,
+  DEFAULT_POINTER_SUMMARY_MAX_CHARS
+} from './workspace/compiler.js';
+
+// docs/09 3.4 reserved empty hook constants: no scheduling queues for S1/S5/S6 in 0.1.
+export const S1_PRE_INGEST_HOOK = Object.freeze({ slot: 'S1_pre_ingest', enabled: false, queue: null });
+export const S5_POST_ACTION_FEEDBACK_HOOK = Object.freeze({ slot: 'S5_post_action_feedback', enabled: false, queue: null });
+export const S6_SLEEP_BATCH_HOOK = Object.freeze({ slot: 'S6_sleep_batch', enabled: false, queue: null });

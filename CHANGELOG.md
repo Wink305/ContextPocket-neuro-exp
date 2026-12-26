@@ -2,7 +2,17 @@
 
 本文件只按版本里程碑列出主要更新内容，方便快速浏览每次版本带来了什么；完整的模块、接口、契约与测试细节请见 [`CHANGELOG-DETAILED.md`](CHANGELOG-DETAILED.md)。
 
-本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；条目按里程碑版本（对应 Git 版本标签）记录。
+本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
+
+## [M0.1.3] - 2026-12-26
+
+- 里程碑状态：本地实现与本地提交（本轮未打 Git 标签、未推送远端）。
+
+- **目标追踪与努力路由**：`GoalTracker` 按 `(project_id, branch_id)` 隔离保存目标与切换历史，切回原项目不丢目标，支持 `goal:current` 键确定性重放；`EffortRouter` 支持 `oracle`/`auto` 双模式，`auto` 只用显式确定性规则粗分且不读 oracle 标签或外部 `encoding_gain`，路由器不抬高预算 `B`；`BudgetProfile` 默认 `4096`（近期缓冲上限 `1024`），消融档 `2048`（缓冲上限 `512`）。
+- **六步混合召回漏斗**：落在 `src/retrieve/recall.js`（与目录树 8.1 一致），严格执行“三重作用域硬过滤 → 稀疏键 → 域内 BM25 → 生命周期折叠 → 时间窗与锚点哈希漂移 → 基础分排序”；`makeScopePredicate` 供 `Baseline-2b` 复用；`needs_reval`/`source_drift` 带状态标记进入候选供证据槽使用，`superseded` 默认折叠但支持 `historical` 历史时间切片；锚点漂移只读标注不改派生库状态；预留只读异步向量 `VectorRetrieverProvider`（默认 `null`）并对向量结果做二次作用域/生命周期过滤；落地最小 S3 重排与池外补召仲裁。
+- **元记忆与可审计性**：`slot_coverage`（主）+ `query_key_coverage`（辅）+ `unresolved_conflicts`、`source_drift_count`、`pruned_high_salience_count`；输出 PLAN 6.3 规定的 5 属性 `<metamemory>` 标签；`unresolved_conflicts > 0` 时强制在 `<uncertainty_disclosure>` 列出双方锚点并标 `epistemic_status="contested"`（披露而非禁言），且跨项目冲突端点绝不串入披露；`audit` 附带 `missingSlots`、`missingQueryKeys`、来源贡献 ID 等可复核明细。
+- **硬预算工作台编译器**：所有预算判定对完整 XML 用 `countTokens` 实测（支持注入精确 tokenizer，不依赖默认估算器或 token 可加假设），保证 `tokenCount <= B`；红线、当前目标核心、`PinnedVariables` 与冲突披露永不裁剪，其总和超 `B` 直接抛 `BudgetViolationError`；近期 K 轮原文缓冲先保底且不被证据/插件槽位挤出（受 `bufferMaxTokens` 硬上限约束）；高水位触发外部指针压缩（保留 `uri`+`locator`+`contentHash`+确定性摘录）；`pruned_high_salience_count` 只统计预算裁掉的高显著真实候选、可直接从 `omitted` 复算核对；落地最小 S4 非保底自定义槽位仲裁并预留 S1/S5/S6 空钩子常量。
+- **自测与边界**：测试扩充至 15 个文件共 63 个用例全部通过，`check-hygiene.mjs` 门禁通过。未实现 `retro-promoter.js`、`MemoryRuntime` 门面与运行时级完整 `ProposalArbiter` 生命周期、评测 Harness 与剧本生成器（留待 M0.1.4）；按 `D-09` 未做任何真实模型 API 或网络测试，单元测试通过不证明本架构优于 RAG 或 `Baseline-StateTable`。
 
 ## [M0.1.2] - 2026-12-26
 

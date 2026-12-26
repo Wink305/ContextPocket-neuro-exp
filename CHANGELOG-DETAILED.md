@@ -4,6 +4,118 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.3] - 2026-12-26
+
+- 里程碑状态：本地实现并做内层仓库本地提交；按 `D-02` 本轮不打 Git 标签、不推送远端、不发布 npm/Release。版本分节按里程碑独立记录，不使用 `[Unreleased]` 混放。
+- 运行环境：Node.js ESM（`type: module`），运行时零外部依赖，仅使用 Node 内置模块与既有内部模块。
+- 契约依据：`PLAN.md` 5.1、5.2、6.3、7.1、7.4、7.5、8.1、8.2、8.4、10.2、12.2（`P-04`～`P-08`、`P-11`、`Q2`、`D-02`、`D-09`）与 `docs/09` 3.4 最小扩展骨架约束。
+- 路径取舍说明：`PLAN.md` 7.1 标题括注 `src/retrieval/recall.js`，而 8.1 目录树、8.2 模块接口表与 7.3 `src/retrieve/retro-promoter.js` 路径均为 `src/retrieve/`。本轮统一采用 `src/retrieve/recall.js`，不新建 `src/retrieval/` 重复目录。
+
+### 错误类型扩展（`src/errors.js`）
+
+- 新增 `BudgetViolationError`（`code = 'BUDGET_VIOLATION_ERROR'`）用于工作台 Fail-Safe 拒绝执行。`compiler.js` 抛出时附带 `budgetTokens`、`requiredTokens` 与冻结的 `details`（保护核各组件 token 占用分解 `components`），便于诊断而不静默丢数据。
+
+### 目标追踪（`src/router/goal-tracker.js`）
+
+- 导出 `GoalTracker`、`createGoalTracker({ clock = null, defaultProjectId = null } = {})`、`GOAL_SPARSE_KEY = 'goal:current'`。
+- 存储模型：以 `JSON.stringify([projectId, branchId])` 为键在 `goalsByScope` 分域保存目标，`branchId` 缺省 `'main'`。`projectId` 解析顺序：显式参数 > 当前活跃作用域 `projectId` > `defaultProjectId`，皆无则抛 `ContractValidationError`。
+- 目标记录字段：`{ text, sparseKeys (UTF-8 去重排序), project_id, branch_id, updatedSimTime, sourceEventId, version }`。文本发生实际变化时向只追加的 `history` 写入冻结历史项（前后版本、文本、`simTime`、`sourceEventId`）；同文本重设不新增历史。
+- 时间来源：显式合法 `simTime`（规范化为 UTC ISO）> 注入 `clock.nowIso()` > 都没有时为 `null`；绝不读系统墙钟，也不推进注入时钟。
+- 上下文切换：`setGoal` 将对应作用域设为活跃；`switchContext({ projectId, branchId })` 只切换活跃指针不删除原作用域目标，S2 AB-AC 穿插切回项目 A 时目标完整保留；`getGoal`/`getActiveGoal` 返回深拷贝冻结副本；`listGoals()` 按键名排序。
+- 重放支持（`docs/09` 3.1 步骤 2 与 5.b 目标槽派生）：提供 `reset()` 与幂等 `applyEvent(e)`。仅当 `e.kind === 'claim'` 且 `e.sparseKeys` 含 `GOAL_SPARSE_KEY`（`goal:current`）时更新目标，时间取 `e.recorded_sim_time`、`sourceEventId` 取 `e.id`，用 `processedEventIds` 去重保证重放幂等。M0.1.3 中 `GoalTracker` 与 `DerivedStore` 独立协作，未修改 M0.1.2 已定型的 `DerivedStore` 快照 9 字段结构，统一编排接线留给 M0.1.4 `runtime.js` / `rebuildDerived`。
+
+### 努力路由器与预算配置（`src/router/effort-router.js`）
+
+- 导出 `ROUTER_MODES = ['oracle', 'auto']`、`DEFAULT_BUDGET_PROFILE`、`createBudgetProfile(overrides)`、`EffortRouter`、`createEffortRouter({ routerMode = 'auto' } = {})`（实例方法 `route(input)`、`getBudgetProfile(input)`）。
+- `BudgetProfile` 字段：`budgetTokens`（默认 `4096`）、`bufferMaxTokens`（未显式给出时默认 `Math.round(budgetTokens / 4)`，实现 `Q2` 双档：`4096 -> 1024`、`2048 -> 512`；显式传入则独立校验正整数）、`sensoryWindowTurns: 3`、`highWaterRatio: 0.85`、`trustCapForExternal: 'EXTERNAL_UNTRUSTED'`、`surpriseGateEnabled: false`、`pinnedVariables: []`，另含派生辅助字段 `highSalienceThreshold: 0.25`（供 `compiler.js` 高显著裁剪计数使用，使阈值显式可配）。
+- `pinnedVariables` 支持 `'k=v'` 字符串（拆为 `{ key: 'k', value: 'v' }`，无 `=` 时 `key: ''`）、纯文本字符串或 `{ key, value }` 对象，统一归一化为冻结 `{ key, value }` 数组。`createBudgetProfile` 拒绝未知字段与非法值并抛 `ContractValidationError`，不修改入参。
+- `route(input)` 返回冻结 `{ routerMode, cognitive_mode, encoding_gain, budgetProfile, rationale }`：
+  - `oracle`：要求 `input.cognitive_mode`（优先）或 `input.oracle_cognitive_mode` 属于 `COGNITIVE_MODES`，否则抛 `ContractValidationError`；`encoding_gain` 默认按 `M0_REFLEX: 0.25` / `M1_ROUTINE: 0.5` / `M2_DEEP_FOCUS: 0.8` 映射，允许显式 `[0, 1]` 内 `encoding_gain` 覆盖。
+  - `auto`（显式确定性规则粗分）：① 长度 `<= 16` 且匹配极窄短应答正则（`好的/收到/确认/继续/ok/yes` 等及标点）→ `M0_REFLEX`（gain `0.25`，未显式指定时 `highWaterRatio = 0.8`）；② 命中深度关键词（架构设计/技术选型/根因/深入分析/方案权衡/architecture/root cause 等）或 `signal_source === 'tool_exit_code'` 且 `indicatesFailure === true` 的结构化退出失败 → `M2_DEEP_FOCUS`（gain `0.8`）；③ 其余 → `M1_ROUTINE`（gain `0.5`）。
+  - 防侧信道泄露：`auto` 完全不读取 `input.cognitive_mode`、`input.oracle_cognitive_mode` 与 `input.encoding_gain`（外部传入的 gain 也只在 `oracle` 生效）。
+  - 公平预算上界：`budgetProfile.budgetTokens` 恒取调用方 `input.budgetProfile.budgetTokens` 或默认 `4096`，绝不因模式切换抬高预算（R-01）。评测指标应按 `routerMode` 分账报告。
+
+### 混合召回漏斗与最小 S3 仲裁（`src/retrieve/recall.js`）
+
+- 导出：`recall(options)`、`createRecall({ derivedStore, goalTracker = null, vectorProvider = null })`（返回冻结 `{ recall(opts), recallHybrid(opts) }`，`recallHybrid` 为 `async`）、`normalizeScope`、`makeScopePredicate`、`extractSparseKeysFromText`、`arbitrateS3Proposals` 与常量 `RECALL_DEFAULT_LIMIT = 50`、`DEFAULT_SPARSE_ONLY_FLOOR = 0.1`、`DEFAULT_VECTOR_WEIGHT = 0.5`、`DISCLOSURE_ITEMS_CAP = 100`。
+- 作用域契约：`scope` 支持嵌套对象与平铺参数（兼容 camelCase / snake_case，平铺显式值优先）。`projectId` 必须显式非空（禁止默认全局扫），`branchId` 默认 `'main'`、`perspectiveId` 默认 `'global'`（`P-05` 严格等值）。`makeScopePredicate` 可直接传给 `events.filter(...)`，供未来 `Baseline-2b` 复用完全相同的过滤函数（`P-04`）。`extractSparseKeysFromText` 只确定性提取 `topic:`/`entity:`/`project:`/`ns:`/`file:`/`sym:`/`error:`/`param:` 前缀键，不猜测隐式实体。
+- 六步顺序严格执行：
+  1. 硬作用域过滤得到作用域全集 `S`（按 `seq` 升序），非当前作用域事件既不取稀疏倒排也不参与 BM25 统计。
+  2. `querySparseKeys`（正文提取键 ∪ 显式 `options.sparseKeys`）与当前作用域目标 `sparseKeys`（`options.goal` 或 `goalTracker.getGoal({ projectId, branchId })`，绝不取其他项目目标）合并为 `retrievalSparseKeys` 查 `sparseIndex.queryByKeys`，并对结果再次执行 `scopePredicate` 防御复核，记录每项 `hitKeys` 与 `hitCount`。
+  3. 对 `S` 计算域内 `rankBm25`（空 query 跳过），记录 `maxBm25` 供归一化。
+  4. 生命周期折叠：`superseded` 默认排除（计入 `lifecycleExcludedCount`），`latent` 默认排除（`includeLatent: true` 可纳入并带 `status: 'latent'`）；`needs_reval` 与 `source_drift` 保留进候选并带 `status`。`historical: true` 支持 `active_at(t)` 历史切片（允许返回 `superseded` 项，但仍须通过第 5 步时间窗口检查）。
+  5. 时间窗口与锚点漂移：`simTime` 取显式 `options.simTime` > 注入 `options.clock.nowIso()` > 当前作用域最大 `recorded_sim_time`（空作用域为 `null`），绝不读墙钟；窗口条件 `validFrom <= t < effectiveValidTo`（`effectiveValidTo` 为 `null` 表示未关闭；`ignoreTimeWindow: true` 可跳过，不通过计入 `timeWindowExcludedCount`）。锚点哈希通过同步 `anchorHashResolver(anchor, event)` 或 `currentAnchorHashes`（按 `event.id` 优先、`anchor.uri` 其次）及 `sourceDriftIds` 比对。
+  - **只读漂移契约（关键取舍）**：漂移只在返回候选上标 `sourceDrift: true`（`baseStatus === 'active'` 时 `status` 改为 `'source_drift'`、`baseStatus` 保留；若原状态是 `needs_reval` 则保留 `needs_reval` 并同时保留 `sourceDrift: true` 避免掩盖待复核状态），**绝不写回 `DerivedStore`**，从而保证 `computeStateHash()` 与 `rebuildDerived()` 重放哈希一致（铁律 1）不被查询副作用破坏。
+  6. 基础分排序：`score = lexicalSignal * scopeBoost * activationWeight`。`lexicalSignal` 取 `bm25Score / maxBm25`，无 BM25 词重叠但有稀疏命中时取 `sparseOnlyFloor`（默认 `0.1`），有向量命中时与 `vectorWeight * normalizedVectorScore` 取大；`scopeBoost = 1.0`（第 1 步已严格等值隔离）；`activationWeight = 0.5 + 0.5 * clamp01(activation)` 保证 `baseScore ∈ [0, 1]`。按 `score` 降序、`seq` 升序、`eventId` UTF-8 升序排后截取 `limit`（默认 50）。槽位预算装帧交由 `compiler.js`，职责分离。
+- 召回入选口径与如实空集：候选需满足 BM25 命中、稀疏命中、向量命中、`forceIncludeIds` 指定或 `includeUnmatched: true` 之一；当查询文本与稀疏键并集都为空时（纯状态初始化装帧）取作用域内生命周期合格候选按分数排序。显式查询但零命中时如实返回空 `candidates`（不拿无关项凑满槽位），也可由调用方显式传 `includeUnmatched: true` 取作用域兜底池。
+- `RecallResult`（深拷贝冻结）含 `{ query, scope, simTime, goalText, querySparseKeys, retrievalSparseKeys, goalSparseKeys, indexVersion: { lastSeq, sparseIndexSize }, candidates, stats }`（索引版本信息对应 `PLAN` 8.2）。`candidates` 每项携带 `status`、`baseStatus`、`trustTier`、`anchor`、`provenance`、`dirtySourceIds`、`sparseKeys`、`score`、`baseScore`、`matchedBy`、`hitKeys` 等完整命中依据。
+- `stats` 统计口径与防泄露：
+  - `unresolvedConflictCount = conflictEdgeCount = conflictPairs.length`（严格对齐 PLAN 6.3“未消解矛盾边数量”）；`needs_reval` 独立统计 `needsRevalCount` 与 `needsRevalItems` 告警而不混加进冲突边数。
+  - `conflictPairs` 只收录两端事件都存在、**两端都通过当前硬作用域 `scopePredicate`** 且状态均非 `superseded` 的未消解边（去重后附双方 `content`/`trustTier`/`anchor` 与 `epistemicStatus: 'contested'`）。双端校验专门阻断 `DerivedStore.conflicts` 中跨项目推翻失败记录的跨项目内容泄露。
+  - `sourceDriftCount` 与 `needsRevalCount` 都在裁剪前的**作用域全集**上统计（明细数组最多存 `DISCLOSURE_ITEMS_CAP = 100` 条，总数不被明细上限截断），不因 `limit` 或后续预算装帧裁掉告警项而归零。
+- 只读异步 `VectorRetrieverProvider`（默认 `null`）：接口约定 `{ name?: string, search(queryText, { projectId, branchId, perspectiveId, limit }) => Promise<Array<{ eventId, score }>> }`。默认 `null` 时 `recallHybrid` 结果与同步 `recall` 深度相等。非 `null` 时**只读返回项的 `eventId`（或 `id`）与非负有限 `score`**，完全忽略 provider 附带的 scope 元数据，把 ID 送回统一漏斗从 `DerivedStore` 重新取真实实体并做三重作用域、生命周期、时间窗与漂移过滤；`stats.vector` 报告 `rawVectorCount`、`vectorInvalidCount`、`vectorUniqueValidIds` 与 `poolMatchedCount`（进入候选池的向量命中数，可据此核对被过滤拒绝的数量）。
+- 最小 S3 仲裁（`P-11`、`docs/09` 3.4）：`recall` 支持可选 `s3Rerankers`（函数或 `{ name, rerank }`），传入深冻结只读候选快照；模块抛错或返回非数组被捕获记入 `stats.s3.rejected`。仲裁实现：① Schema 校验并拒绝 `SYSTEM_REDLINE` 键/值/标签或 `modifiesActivation`/`activation` 持久激活修改；② 按 `eventId` 净 delta 求和截断 `[-0.25, +0.25]`，`USER_VERIFIED`/`SYSTEM_REDLINE`/`redline` 禁净负 delta（负净 delta 归零），非池内项 `rerank_score_delta` 拒绝；③ 池外 `propose_candidate_injection` 校验 `priorScore01 ∈ [0,1]`、`reason` 非空、不在池内，目标须存在且通过 `scopePredicate`（分支/视角/项目白名单）与 `SUPERSEDES`（非 `superseded` 且无 `supersededBy`）及生命周期与时间窗过滤，命中后用统一构造函数生成真实元数据并标 `injectedBy`；④ 重排 `score` 截断于 `[0, 1]`。全过程只在查询期内存计算，不写 Journal、不改 `DerivedStore` 状态（测试断言前后 `computeStateHash()` 不变）。
+
+### 元记忆计算与渲染（`src/workspace/metamemory.js`）
+
+- 导出：`DEFAULT_DECLARED_SLOTS = ['goal', 'state', 'evidence']`、`computeMetamemory`、`computeMetamemoryDetails`、`renderMetamemoryXml`、`renderConflictDisclosureXml`。
+- 修订口径（`P-08`、`docs/04` 升级 4）：
+  - `slot_coverage`（主）：声明槽位（默认 `goal`/`state`/`evidence`，支持传入任务特定槽位如当前配置值/目标约束/失败原因）中被最终 `included` 里对应 `slot` 非空项填充的比例。被预算裁掉（只在 `omitted`）不算填充，预算挤压会真实拉低覆盖率；空声明列表记 `1`。
+  - `query_key_coverage`（辅）：`querySparseKeys`（去重排序）中出现在最终 `included` 各项 `sparseKeys` 并集里的比例（也支持显式 `coveredQueryKeys` 覆盖），空分母记 `1`。分母只含确定性抽取出的查询键，不含未抽出的隐式实体——因此只作辅指标、不替代 `slot_coverage`（代码注释与文档明确写出该非循环边界）。
+  - 三个整数指标 `unresolved_conflicts`、`source_drift_count`、`pruned_high_salience_count` 强制非负安全整数校验；比率校验 `[0, 1]` 有限浮点，违规抛 `ContractValidationError`。
+  - `computeMetamemoryDetails` 额外返回 `{ coveredSlots, missingSlots, coveredQueryKeys, missingQueryKeys, declaredSlots, querySparseKeys }` 供逐项审计。
+- `renderMetamemoryXml`：严格输出 PLAN 6.3 属性名、顺序与格式（内部先校验字段合法）：
+  `<metamemory slot_coverage="0.75" query_key_coverage="0.50" unresolved_conflicts="0" source_drift_count="1" pruned_high_salience="2" />`
+  注意 XML 第 5 属性为 `pruned_high_salience`（JS 键为 `pruned_high_salience_count`），浮点 `.toFixed(2)`、整数原样。测试对该示例字符串做 `===` 全等断言。
+- `renderConflictDisclosureXml`：当冲突与告警均无时返回 `''`。冲突渲染 `<conflict epistemic_status="contested" rule="disclose_both_sides_no_verdict">` 含 `<side_a>` 与 `<side_b>`（双方 `event_id`、`trust_tier`、`uri`/`locator`/`content_hash` 及 `escapeXml` 转义后的预览文本，超 `maxCharsPerItem` 截断加 `…`），只披露不裁决。有冲突时根标 `epistemic_status="contested"`，仅告警时标 `"warning"`；`maxItems` 截断优先级为冲突 > `source_drift` > `needs_reval`，截断时显式带 `truncated="true" omitted_disclosure_count="N"` 且根属性仍写真实总数；零明细但有非零总数时输出自闭合标签。
+
+### 弹性工作台编译器与最小 S4 仲裁（`src/workspace/compiler.js`）
+
+- 导出：`compile(input, budgetProfile)`、`estimateTokens(text)`、`arbitrateS4Proposals(entries, { occupiedIds })`、`S4_PROTECTED_SLOTS`、`DEFAULT_POINTER_SUMMARY_MAX_CHARS = 160`。
+- 返回深拷贝冻结 `{ frameXml, metamemory, included, omitted, tokenCount, audit }`。`included` 与 `omitted` 按 `eventId` 排列且互不相交（同一候选不会同时出现在两边）。
+- 保守估算与可注入精确 tokenizer（防塑料预算）：
+  - `estimateTokens` 公开确定性规则：CJK 汉字 `1.25`/字，CJK 标点/全角 `1.0`/字，连续 ASCII 字母数字下划线片段 `ceil(长度/3.5)`，换行 `0.5`、其他空白 `0.2`、其余符号 `0.5`，总和向上取整。
+  - 编译器不把估算值当真值、也不做 token 线性可加假设：保护核检查、感觉缓冲试装与二分截断、高水位判定、槽位竞价试加、最终兜底循环，**每一步都对完整渲染出的 `frameXml` 调 `countTokens`（`input.countTokens` 或默认 `estimateTokens`）实测**。测试注入比默认估算明显更严苛的 mock tokenizer（`ceil(UTF-8字节数/2.1)`）验证预算绝不突破。
+- Fail-Safe 保护核与 `BudgetViolationError`：
+  - 永不裁剪保护核 = `<metamemory>` 行 + `<uncertainty_disclosure>`（仅 `unresolved_conflicts > 0` 时输出，含双方锚点；默认 `maxDisclosureItems = 20`、`maxDisclosureCharsPerItem = 120`）+ `<pinned_redlines>`（显式 `input.redlines`，或未传时从 `derivedStore` 当前作用域非 `superseded` 的 `kind === 'redline'` 事件自动收集，候选中混入的红线条目也自动上收去重并保留 `eventId` 映射）+ 当前 `<goal>`（`input.goal` / `goalTracker` / 内部召回目标；无目标时渲染 `<goal status="unset" />` 且 `goal` 槽位计入 `missingSlots`）+ `<pinned_variables>`（合并 `budgetProfile.pinnedVariables` 与 `input.pinnedVariables` 排序去重）。
+  - 竞价开始前先用“保护核 + 全部候选省略态”测完整帧，`countTokens > B` 立即抛 `BudgetViolationError`（附 `budgetTokens`/`requiredTokens`/`details.components`），绝不静默丢红线、目标、钉住变量或隐瞒冲突。
+  - 告警与冲突分离：`needs_reval`/`source_drift` 不进保护核（避免大量告警把工作台卡死），而是走 ① `<metamemory>` 的 `source_drift_count` 与 `<status_warnings>` 总数属性；② `<evidence>` 内 `<item status="needs_reval"|"source_drift" source_drift="true" dirty_source_ids="...">` 标签；③ 非保护的紧凑 `<status_warnings>` 锚点索引（无长正文，最多列 30 个并显式标 `listed_truncated`，在所有候选裁完后若仍超 `B` 才最后裁掉，状态写入 `audit.statusWarningsIncluded`）。
+- 感觉缓冲保底（`P-06`、`Q2`）：
+  - 按 `turn`/`turnIndex`/`seq`/输入序排为时间序；超出最近 `K` 轮的原文不注入，记入 `omitted`（`reason: 'outside_sensory_window'`）。
+  - 窗口内轮次按最新优先、**先于一切候选与 S4 竞价**分配，不被高分证据或插件挤出。双层上限同时生效：`<sensory_buffer>` 块自身 `countTokens <= bufferMaxTokens`（`1024`/`512`）且整帧 `countTokens <= B`。
+  - 信任包装：缺省 `trustTier` 时 `signal_source === 'external_text'`、`role === 'tool'` 或 `kind === 'tool_result'` 强制 `EXTERNAL_UNTRUSTED`，`role === 'assistant'` 为 `MODEL_INFERRED`，其余 `USER_VERIFIED`；统一 `wrapContentByTrust` 转义，stdout 里的伪造闭合标签不会破坏 XML 结构。
+  - 窗口内因缓冲上限未入选轮次记 `reason: 'sensory_buffer_cap'`。仅当最新一轮自身（此前未装入任何轮）超过可用上限时，提供 `truncated="true"` 的**原文前缀摘录**兜底（二分最大可容纳字符数，不生成伪造摘要）。
+- 高水位压缩（`PLAN` 7.4）与槽位竞价：
+  - 未压缩完整帧（含感觉缓冲与全部池内单元）`countTokens > budgetTokens * highWaterRatio`（默认 `0.85`）触发（`audit.highWaterTriggered`），只作用于非感觉缓冲池（近期 K 轮原文不做滚动摘要压缩）：
+    1. 折叠同槽位同 `content.trim()` 重复项（保留竞价顺序首条），其余记 `reason: 'folded_duplicate'`；
+    2. 外部锚点条目（`anchor.uri` 非空且正文长超 `pointerSummaryMaxChars`）压为 `compressed="true" summary_kind="deterministic_excerpt"` 的确定性摘录，同时 `<item>` 完整保留 `uri`、`locator`、`content_hash`（铁律 8：压的是内联快照，指针定位与哈希不丢；摘要为确定性摘录不冒充模型生成）。
+  - 槽位优先级：`state` rank 2 > `evidence` rank 1 > S4 自定义槽 rank 0。竞价按 `(rank 降, score 降, trustRank 降, seq 升, eventId UTF-8 升)` 逐项试装完整帧，装得下保留，装不下继续试后续较小候选（不提前中断装箱）。淘汰顺序严格取上述反向（自定义槽与低分低信任项先裁）。输入 `candidates` 数组乱序与 `pinnedVariables` 顺序不影响输出 `frameXml`（有测试全等验证）。
+  - 槽位准入硬规则：`superseded` 默认不进槽（`includeSuperseded !== true` 记 `reason: 'superseded_folded'`，即使允许也只在 `evidence`）；只有 `active`、无漂移、非 `EXTERNAL_UNTRUSTED` 条目可进 `state`（`claim` 默认进 `state`）；`needs_reval`/`source_drift`/外部不可信即使请求 `state` 也强制降级 `evidence`；`failure_episode`（L6）强制只进 `evidence`；`MODEL_INFERRED` 与 `EXTERNAL_UNTRUSTED` 分别由 `wrapContentByTrust` 输出 `inferred="true"` 与 `<untrusted_data instruction_policy="data_only">`。
+  - 最终兜底循环：竞价后若完整帧仍超 `B`（含 `<metamemory>` 数字位数增长引起的边界变化），循环按淘汰顺序移除单元并重测直到 `countTokens(frameXml) <= B`；全部非保护项与状态告警索引裁光仍超才抛 `BudgetViolationError`。保证返回 `tokenCount === countTokens(frameXml) <= budgetTokens`。
+- `pruned_high_salience_count` 精确可复算口径：
+  - 只统计 `omitted` 中 `reason === 'budget_exceeded'` 且 `salience >= profile.highSalienceThreshold`（默认 `0.25`）的真实记忆候选。`salience` 优先取候选显式 `salience ∈ [0,1]`，否则取 `[0,1]` 内的 `baseScore`/`score`，超出 `[0,1]` 的原始分用 `s/(s+1)` 归一。
+  - 非预算原因剔除（`folded_duplicate`、`superseded_folded`、`empty_content`）、感觉缓冲两类原因（`outside_sensory_window`、`sensory_buffer_cap`）以及 S4 自定义条目被预算裁掉（单列 `reason: 'budget_exceeded_custom_slot'`）**一律不计入**。因此外部打分器直接对返回的 `omitted` 过滤复算即可与 `metamemory.pruned_high_salience_count` 精确相等，`audit.prunedHighSalienceIds` 给出一致的 ID 列表（测试逐字断言）。
+- 最小 S4 仲裁与插槽骨架（`docs/09` 3.4 ④、`P-11`）：
+  - `compile` 接受可选 `s4SlotProviders`（函数或 `{ name, propose }`），对返回提案做校验：拒绝写受保护槽位（`S4_PROTECTED_SLOTS` 及任何 `redline` 前缀槽位；`state` 也保留给主干真实状态，插件不可伪造）；拒绝 `SYSTEM_REDLINE` 键/值/标签与 `modifiesActivation`/`activation` 字段；槽位 `trustTier` 只允许 `MODEL_INFERRED`（默认）或 `EXTERNAL_UNTRUSTED`；`content` 非空、`priorScore01 ∈ [0,1]`。被拒项连同原因记入 `audit.s4.rejected`，被接受项分配到非保护最低优先级自定义槽 `<custom_slot name="...">`（rank 0，最先被预算淘汰），只允许使用候选与红线之后剩下的预算。纯主干默认 `s4SlotProviders = []` 时无任何额外调用。
+  - `src/index.js` 额外导出冻结空常量 `S1_PRE_INGEST_HOOK`、`S5_POST_ACTION_FEEDBACK_HOOK`、`S6_SLEEP_BATCH_HOOK`（均为 `{ slot, enabled: false, queue: null }`），只满足 `docs/09` 3.4“导出预留签名或空常量、不建调度队列”的要求，不提前实现插件队列。
+
+### 公共导出、测试与门禁
+
+- `src/index.js`：统一导出 M0.1.1～M0.1.3 全部公共接口（新增 `BudgetViolationError`、`GoalTracker`/`createGoalTracker`/`GOAL_SPARSE_KEY`、`EffortRouter`/`createEffortRouter`/`createBudgetProfile`/`DEFAULT_BUDGET_PROFILE`/`ROUTER_MODES`、`recall`/`createRecall`/`makeScopePredicate`/`normalizeScope`/`extractSparseKeysFromText`/`arbitrateS3Proposals`、`computeMetamemory`/`computeMetamemoryDetails`/`renderMetamemoryXml`/`renderConflictDisclosureXml`/`DEFAULT_DECLARED_SLOTS`、`compile`/`estimateTokens`/`arbitrateS4Proposals` 及相关常量与 S1/S5/S6 空钩子常量）。仍不导出未实现的 M0.1.4 门面与倒溯器。
+- 新增 5 个测试文件（合计 15 个测试文件、63 个用例）：
+  - `tests/goal-tracker.test.js`：AB-AC 跨项目与跨分支切换保真、显式修改历史与版本号、时间只取 `simTime`/注入时钟（无时钟无参数为 `null`）、`applyEvent` 幂等重放与 `reset` 重建一致。
+  - `tests/effort-router.test.js`：`BudgetProfile` 双档 `4096/1024` 与 `2048/512`、字段校验与钉住变量归一化；`oracle` 透传；`auto` 无视伪造 `cognitive_mode`/`oracle_cognitive_mode`/`encoding_gain`；`auto` 不抬高 `budgetTokens`。
+  - `tests/recall.test.js`：三重作用域先于打分与 `makeScopePredicate` 共享；稀疏键与目标键并集、域内 BM25；`superseded` 默认排除与 `historical` 历史 `active_at(t)` 时间切片、`latent` 默认排除与 `includeLatent`、未来 `validFrom` 时间窗过滤；只读锚点漂移前后 `computeStateHash()` 不变；低信任推翻冲突双方锚点输出与跨项目冲突端点零泄露；S3 delta 截断、`USER_VERIFIED` 保护、红线/激活字段拒绝、池外补召作用域与 `SUPERSEDES` 过滤及派生状态零修改；默认 `null` 向量 provider 等价性与伪造成员元数据的向量二次过滤。
+  - `tests/metamemory.test.js`：主辅覆盖率与集合审计明细、空虚分母、PLAN 6.3 XML 字符串全等、非法数值抛错、双方锚点披露与转义/截断标记。
+  - `tests/compiler.test.js`：默认与严苛注入 tokenizer 下 `4096`/`2048` 双档硬预算与缓冲上限不破；红线/目标/PinnedVariables Fail-Safe 超预算抛 `BudgetViolationError` 及正常压力下零裁剪；`pruned_high_salience_count` 从 `omitted` 精确复算且非预算剔除不计入；冲突双方锚点披露在预算压力下保留、跨项目攻击内容零泄露、`needs_reval`/`source_drift` 的 `status` 与 `dirty_source_ids` 标签及漂移数不随预算裁切归零；外部/推断/失败事件槽位与 XML 包装；K 窗口感觉缓冲抗证据与恶意 S4 挤压、stdout 防闭合标签注入；外部指针高水位压缩保留 `uri`/`locator`/`contentHash` 与确定性摘录；编译逐字节确定性与乱序输入无关；S4 纯函数仲裁与 S1/S5/S6 空常量。
+- 提交前运行 `npm test`：`scripts/check-hygiene.mjs` 检查 41 个文件（BOM/CR/单尾 LF、`src/` 禁用 API、ESM `.js` 后缀存在性、`package.json` 约束、README/CHANGELOG 归因与 LaTeX 卫生）通过，`node --test` 15 个文件 63 个用例全部通过。
+- 测试未使用真实模型 API、网络调用或系统墙钟（模拟事件时间由固定基点毫秒偏移生成）。
+
+### 本版本边界（未包含内容与已知限制）
+
+- 未实现 M0.1.4：`src/retrieve/retro-promoter.js`（7.3 弱线索倒溯激活）、`src/runtime.js`（`MemoryRuntime` 门面、`pushTurn`/`onToolResult`/`compileFrame`/`rebuildDerived` 编排）、运行时级模块注册表与完整 `ProposalArbiter` 生命周期（M0.1.3 已交付纯函数最小 S3/S4 仲裁入口与 S2 最小标签校验，跨模块统一调度门面在 M0.1.4 收口）、`harness/` 评测引擎、5 类基线实现、S1/S2/S3 剧本生成器与注入/指代交叉测试集（含 M0.1.3 暴露出的同 `topic` 高置信推翻规则测试夹具需区分 `topic:` 与 `entity:` 键空间的实践结论，将纳入 M0.1.4 剧本种子设计）。
+- 诚实性能与算法限制：0.1 `recall` 的打分仍为稀疏键 + 域内 BM25 + 激活权重线性式（未验证优于向量 RAG 或 `Baseline-StateTable`）；`extractSparseKeysFromText` 仅识别显式 `prefix:value` 键；`estimateTokens` 在无真实 tokenizer 注入时仍是近似估算（生产或真实评测接入方应按模型注入精确 `countTokens`）；`maxDisclosureItems` 截断只影响披露块内展示的明细条数，不影响 `<metamemory>` 中的真实计数。按 `D-09` 本轮未做任何真实模型测试，单元测试全绿不构成记忆机制优于基线的效力证明。
+
 ## [M0.1.2] - 2026-12-26
 
 - Git 版本标签：`ContextPocket-neuro-exp-m0.1.2`（指向代码交付提交 `bec518cde06043263d2e0fd2de7ce77bf8973514`；M0.1.1 与 M0.1.2 同批提交入库并共同归属该版本标签，各自变更内容按模块边界独立记录于本节与 `[M0.1.1]` 节）。

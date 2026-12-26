@@ -2,7 +2,7 @@
 
 面向大模型智能体的外置与混合记忆架构实验仓库。项目探索如何将短期（工作）记忆、情景记忆、语义与程序性记忆的外部化管理引入模型交互过程，减少对模型自带上下文窗口长度的依赖，并支持跨会话的自动记忆沉淀与遗忘。
 
-当前处于分步实现阶段（M0.1.1～M0.1.2 已实现），迭代里程碑按 `0.1`、`0.2`、`0.3` 递增推进。本仓库为纯实验线，不发布正式 Release，不发布到 npm 或其他包注册表。
+当前处于分步实现阶段（M0.1.1～M0.1.3 已实现），迭代里程碑按 `0.1`、`0.2`、`0.3` 递增推进。本仓库为纯实验线，不发布正式 Release，不发布到 npm 或其他包注册表。
 
 完整的架构契约、数据模型、算法设计、模块划分、压测靶场与分阶段里程碑见总体规划 [`PLAN.md`](PLAN.md)（含已确定约束与待确认推荐方案的区分，以及多张架构与状态机图）。
 
@@ -69,7 +69,7 @@
 ├── package.json       # Node.js ESM 配置与测试脚本（零运行时依赖，private）
 ├── docs/              # 立项边界、提案评审与路线草案（含未决项标记）
 ├── references/        # 外部架构咨询提示词与模型回复原文存档
-├── src/               # 原型核心代码（clock、schema、security、store、graph）
+├── src/               # 原型核心代码（clock、schema、security、store、graph、router、retrieve、workspace）
 ├── scripts/           # 编码与禁用 API 卫生门禁脚本
 └── tests/             # node:test 单元测试与确定性重放/硬卸载测试
 ```
@@ -90,13 +90,17 @@
 
 ## 运行时与开发环境
 
-架构与技术契约基线（`P-01`～`P-13`、`C-14`～`C-18`、`Q1`～`Q4`）已冻结，原型代码按 `M0.1.1`～`M0.1.2` 优先、`M0.1.3`～`M0.1.4` 随后的顺序分步实现（M0.1.1～M0.1.2 阶段交接提示词见 `references/2026-12-26-prompt-handoff-m0.1.1-m0.1.2.md`）。实现语言为 Node.js（ESM，运行时要求 Node.js >= 22，原型运行时零外部依赖）。
+架构与技术契约基线（`P-01`～`P-13`、`C-14`～`C-18`、`Q1`～`Q4`）已冻结，原型代码按 `M0.1.1` → `M0.1.2` → `M0.1.3` → `M0.1.4` 的顺序分步实现（M0.1.1～M0.1.2 阶段交接提示词见 `references/2026-12-26-prompt-handoff-m0.1.1-m0.1.2.md`）。实现语言为 Node.js（ESM，运行时要求 Node.js >= 22，原型运行时零外部依赖）。
 
 当前开发进度事实：
 - 已实现 `M0.1.1`（`createClock` 虚拟单调时钟、`memory-event/v1` 校验器与 `MemoryEventOp`、Append-only JSONL `EventLog` 与前缀哈希链、Proposal Journal 两类载荷读写器、`PrivacyGate` 脱敏与本地映射回填、`TrustTier` 权限矩阵与 XML 包装）。
 - 已实现 `M0.1.2`（Proposal Journal 追加与排除读取、`DerivedStore` 派生状态与规范化快照、`SparseIndex` 稀疏倒排与 `branch_id`/`perspective_id`/`project_id` 三重硬过滤、作用域内 `BM25` 排序、`SUPERSEDES` 检测与冲突记录、`derived_from` 脏标记多跳传播与防环、遵循 `docs/09` 3.1 步骤的统一 `rebuildDerived` 确定性重放与最小 S2 标签仲裁）。
+- 已实现 `M0.1.3`：
+  - 目标与路由（`src/router/`）：`GoalTracker` 按 `(project_id, branch_id)` 分域维护当前目标与显式修改历史，支持切走再切回（AB-AC）后恢复原项目目标，并提供 `goal:current` 稀疏键驱动的幂等 `applyEvent`/`reset` 重放接口；`EffortRouter` 支持 `oracle`（标签透传）与 `auto`（显式确定性规则粗分）双模式，`auto` 不读取 `cognitive_mode`/`oracle_cognitive_mode`/`encoding_gain` 标签且绝不抬高 `budgetTokens` 上限；`createBudgetProfile` 落实 Q2 双档默认上限（`B=4096` 对应近期缓冲上限 `1024`，`B=2048` 对应 `512`）。
+  - 召回漏斗（`src/retrieve/recall.js`，按目录树 8.1 落位）：`recall` 严格按“三重作用域硬过滤 → 稀疏键命中 → 作用域内 BM25 → 生命周期折叠 → 时间窗口与锚点哈希漂移检查 → 基础分排序”执行；导出共享 `makeScopePredicate` 供后续 `Baseline-2b` 复用同一过滤谓词；`superseded` 默认排除、`historical` 支持 `active_at(t)` 时间切片，`needs_reval`/`source_drift` 保留状态标记供证据槽消费；锚点哈希漂移只在返回结果上标记、不修改 `DerivedStore`（保证重放状态哈希可复现）；预留只读异步 `VectorRetrieverProvider`（默认 `null`），`recallHybrid` 对向量返回的 ID 重新回查 `DerivedStore` 并二次执行作用域与生命周期过滤；内置最小 S3 池内重排/池外补召纯函数仲裁（净 delta 截断 `[-0.25,+0.25]`、保护 `USER_VERIFIED`/红线免净负 delta、补召过作用域与 `SUPERSEDES` 过滤）。
+  - 元记忆与工作台编译（`src/workspace/`）：`metamemory.js` 按修订口径计算 `slot_coverage`（主，按声明槽位被最终入选项填充比例）与 `query_key_coverage`（辅）及三个整数指标，渲染 PLAN 6.3 精确 5 属性 `<metamemory>` 与冲突双方锚点 `<uncertainty_disclosure>`（`epistemic_status="contested"`，披露而非禁言）；`compiler.js` 实现硬预算 `countTokens(frameXml) <= budgetTokens` 全程对完整帧实测（支持注入真实 tokenizer `countTokens`）、红线/目标核心/`PinnedVariables`/冲突披露 Fail-Safe 超预算抛 `BudgetViolationError`、最近 K 轮感觉缓冲保底（受 `bufferMaxTokens` 硬上限约束、不被证据或插件槽位挤出）、外部锚点指针高水位压缩（保留确定性摘录 + `uri` + `locator` + `contentHash`）、`pruned_high_salience_count` 可从 `omitted` 精确复算，以及最小 S4 非保底槽位仲裁（`S1`/`S5`/`S6` 仅导出空钩子预留常量）。
 - 上述实现已通过本地内置 `node:test` 单元测试与编码卫生自检（`scripts/check-hygiene.mjs`）。
-- 尚未实现 `M0.1.3`～`M0.1.4`：目标追踪与努力路由器、完整召回漏斗 `recall.js` 与倒溯激活器、工作台编译器与元记忆探针、`MemoryRuntime` 门面、S3/S4 插槽调度与完整 `ProposalArbiter`、评测 Harness 与剧本生成器。
+- 尚未实现 `M0.1.4` 及后续：弱线索倒溯激活器 `retro-promoter.js`、`MemoryRuntime` 门面与运行时级插槽注册/完整 `ProposalArbiter` 生命周期管理（M0.1.3 已提供最小纯函数 S3/S4 仲裁接口）、评测 Harness、5 类基线与三大剧本及交叉测试集生成器。`GoalTracker` 与 `DerivedStore` 在 M0.1.3 各自独立（`GoalTracker.applyEvent` 已就绪），统一由 M0.1.4 `rebuildDerived`/运行时编排接线。
 
 本地运行方式：无需安装任何 npm 依赖、无需 API Key。在仓库根目录执行：
 
@@ -104,6 +108,6 @@
 npm test
 ```
 
-该命令依次执行 `node scripts/check-hygiene.mjs`（编码、换行、禁用 API 与 ESM 导入后缀检查）和 `node --test`（10 个测试文件）。测试临时目录均创建于系统临时目录并自动清理。
+该命令依次执行 `node scripts/check-hygiene.mjs`（编码、换行、禁用 API 与 ESM 导入后缀检查）和 `node --test`（15 个测试文件，共 63 个用例）。测试临时目录均创建于系统临时目录并自动清理。
 
 密钥等敏感配置通过本地环境变量或本地私有文件注入，不写入仓库；`PrivacyGate` 的本地明文映射若持久化只写入独立 vault 文件，不进入事件账本或派生状态快照。真实模型评测渠道、API 参数与运行计划仍按 `D-09` 推迟至测试阶段确定（届时可借助 Codex、反重力 Antigravity 等外部工具执行测试编排或作为测试载体，具体接入边界届时核实）；原型编码阶段仅以内置 `node:test` 单元测试与确定性 mock 管线自检作为工程自测，mock 结果不作为记忆机制优于检索基线的效力证明，本轮单元测试全绿也不构成此类效力证明。
