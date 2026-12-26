@@ -8,6 +8,7 @@
 
 - 初始化独立本地 Git 仓库，新增 `README.md`、`CHANGELOG.md` 与 `.gitignore`。
 - 新增整合版总体规划 `PLAN.md`，统一汇总架构分层、核心数据契约、关键算法、模块接口、认知压测靶场、分阶段里程碑与验收门禁，附架构、时序、状态机、分支与评测流程图。
+- 在 `PLAN.md` 中补充超长上下文对标愿景的边界条件与已核实的模型/基准数据（截至 2026-12-26），新增原生超长窗口对照臂与暖缓存/动态变更双工况设计；新增跨模型消费者适配接口及世界模型转移事件 schema 预留。
 - 新增问题定义、范围约束与决策状态文档（`docs/00-charter-and-decisions.md`）。
 - 新增对外部架构提案的多轮评审记录，覆盖混合检索、弹性预算、信任域边界、离线巩固、分支隔离、负向知识、前瞻触发器、元记忆指标、外部锚点遗忘与认知压测靶场设计（`docs/01-gemini-proposal-review.md`、`docs/03-reply2-review.md`、`docs/04-reply3-review.md`、`docs/05-cognitive-sim-scenarios-review.md`）。
 - 新增 `0.1`–`0.3` 迭代路线草案、最小数据契约与对照评测设计（`docs/02-roadmap-draft.md`）。

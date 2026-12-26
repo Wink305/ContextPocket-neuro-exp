@@ -43,19 +43,25 @@
 | D-02 | **不发 Release**（纯实验线） | 用户原话 |
 | D-03 | 核心方向是推翻模型对自带上下文窗口的依赖，模仿人类记忆方式解决上述八大痛点，重点包含「自动沉淀短期/长期记忆」 | 用户原话 |
 | D-04 | 现阶段先把决策、思考与规划记录**完整存在本地** | 用户原话（2026-12-26） |
+| D-07 | **长期愿景：挑战堆上下文长度的军备竞赛**（不押 100 万/400 万窗口堆叠），以 20–30 万原生窗口 + 外置记忆冲击 400–500 万乃至更大记忆规模，追求更精准、更有效、更快速、更便宜（作为待实测证伪的目标假设，见 `PLAN.md` 1.4 节分工况验证） | 用户原话（2026-12-26） |
+| D-08 | **长期愿景：适配主体不局限 LLM / VLM**，未来适配世界模型（World Model）等范式，现在就预留载体无关接口 | 用户原话（2026-12-26） |
 
 ### 2.2 由助手提出、用户尚未明确拍板的提案（仅供下一步参考，不得视为定论）
 
+> 编号已与 `PLAN.md` 第 2.2 节统一（原细分草稿项已合并映射，以本表与 `PLAN.md` 为准）。
+
 | 编号 | 提案内容 | 状态 |
 |---|---|---|
-| P-01 | 主路线押「方案 A（PGW 预测全局工作空间，纯外部认知回路）」打底 → 0.2 嫁接睡眠巩固 → 0.3 以按需记忆寻址（Memory Syscall 轻量版）为主，Micro-LoRA 仅作可选 side quest | 待拍板（与 Gemini 最终建议同向，但做了减法） |
-| P-02 | 语言与工程栈用 **Node.js**（方便直接复用 CP `shared/` 中的解析/断言逻辑），独立目录存放（当前位于 CP 本地工作区下的嵌套独立仓库 `ContextPocket-neuro-exp/`，外层仓库通过 `.git/info/exclude` 忽略，互不干扰），不放进 CP 主仓库 | 目录已建（文档档案用）；是否用 Node.js 写实验代码待拍板 |
-| P-03 | 0.1 做「减法版」：不强制在线 `SurpriseGate`；默认全量快写海马体 + 简单规则识别显式推翻（`SUPERSEDES`），把「惊讶度门控」作为 A/B 对照实验组 | 待拍板 |
-| P-04 | 召回用「稀疏符号键 + BM25」混合底座（必要时再加轻量向量兜底），不一上来纯符号死磕或纯向量 | 待拍板 |
-| P-05 | 0.3 主线做「按需钻取工具（mount/verify/fetch_raw）」，Micro-LoRA 降级为可选实验，KV Cache 拼接不进近期主线 | 待拍板 |
-| P-06 | 预埋 Gemini 提出的 4 个前瞻接口（`TrustTier`、标准 `MemoryEvent` 操作流、`Provenance + CheckpointID`、载体无关 `ConsolidationTarget` IR） | 待拍板（成本低、向后兼容价值高，助手推荐预埋） |
-| P-07 | 第三轮升级项的减法吸收：0.1 修口径后上元记忆仪表盘；预埋 `branch_id` / `perspective_id` 但读路径同步过滤；预留外部锚点 `anchor` 字段；`FailureEpisode` 只接可信结构化失败事件；前瞻触发器推迟到 0.2 | 待拍板（详见 `docs/04-reply3-review.md`） |
-| P-08 | 「仿真场景」定义对齐为类脑记忆现象的「认知压测剧本」（用户在给 Gemini 的外部追问中给出该定义，见 `references/2026-12-26-gemini4neon-reply-4.md`）。0.1 优先跑 3 个微型压测剧本（地基抽离级联修订、AB-AC 显式语境切换、延迟引爆倒溯捞回），配虚拟时钟 `clock.now()` 注入、oracle/auto 双模式路由、公平作用域 RAG 基线（2b）与 StateTable 基线；暂不在 0.1 考 M0 命中率 | 仿真定义已在外部沟通中明确；0.1 剧本选型待拍板（详见 `docs/05-cognitive-sim-scenarios-review.md`） |
+| P-01 | 主线押 PGW 外置认知回路减法版（0.1 外存工作台 + 显式时间线 → 0.2 睡眠巩固 → 0.3 按需记忆钻取）；Micro-LoRA 降为可选支线，KV Cache 热拼接不进主线 | 待拍板 |
+| P-02 | 实现语言 Node.js（ESM），运行时零外部依赖（JSONL + 倒排/BM25），仿真打分器同为 Node.js（不用 Python `eval_runner.py`） | 目录已建；技术栈待拍板 |
+| P-03 | 审计流水 100% 追加写入 + 活跃派生层默认激活；不做入口不可逆丢弃；在线 `SurpriseGate` 仅作可开关 A/B 消融组 | 待拍板 |
+| P-04 | 混合召回：稀疏作用域键硬过滤 + BM25 为 0.1 底座；向量检索作可插拔 provider | 待拍板 |
+| P-05 | `branch_id` / `perspective_id` 进 0.1 schema 且读路径同步过滤；CoW 祖先继承与 MERGE 放 0.2，跨分支 Diff 只产 `proposed` 假设 | 待拍板 |
+| P-06 | `cognitive_mode` / `encoding_gain` / `BudgetProfile` 透传；高水位滚动压缩 + PinnedVariables；评测区分 oracle / auto 模式；预埋 4 个前瞻接口（`TrustTier`、操作流、`Provenance + checkpointHash`、载体无关 IR） | 待拍板 |
+| P-07 | 信任上界优先于 `encoding_gain`；`FailureEpisode` 只接结构化可信失败信号；0.1/0.2 禁止硬否决闸（0.2 仅提示卡并测误拦截率）；元记忆按修订口径进 0.1（槽位覆盖率、`source_drift_count`、冲突披露而非禁言） | 待拍板 |
+| P-08 | 0.1 靶场优先 S1 地基抽离、S2 AB-AC 显式语境切换、S3 延迟引爆（审计流水版）三剧本；虚拟时钟注入；公平基线 1a/1b/2a/2b/StateTable；不在 0.1 考 M0 命中率（「仿真场景」定义为类脑认知压测剧本已在外部追问中明确） | 仿真定义已明确；0.1 选型待拍板 |
+| P-09 | 基线预留 `Baseline-UltraLong-Native`（原生 1M/4M 直塞）对照臂，并按 W1 静态暖缓存 / W2 动态变更冷前缀双工况核算四维帕累托 | 待拍板（0.2 末期起实测，需 API 预算） |
+| P-10 | 跨模型适配层 `MemoryConsumerAdapter` 与世界模型 `transition-event/v1`（`predictionError`、内容寻址 Blob 引用、`branch_id = rollout:*` 隔离）在 0.1 只落接口与 schema | 待拍板（对应 D-08，详见 `PLAN.md` 11.3 节） |
 
 ### 2.3 明确不建议在 0.1/0.2 做的事（评审结论）
 
