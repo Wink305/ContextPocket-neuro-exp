@@ -8,6 +8,6 @@
 
 - 初始化独立本地 Git 仓库，新增 `README.md`、`CHANGELOG.md` 与 `.gitignore`。
 - 新增问题定义、范围约束与决策状态文档（`docs/00-charter-and-decisions.md`）。
-- 新增对首轮与第二轮外部架构提案的评审记录，包含混合检索、弹性预算、信任域边界与离线巩固的风险分析（`docs/01-gemini-proposal-review.md`、`docs/03-reply2-review.md`）。
+- 新增对外部架构提案的多轮评审记录，覆盖混合检索、弹性预算、信任域边界、离线巩固、分支隔离、负向知识、前瞻触发器、元记忆指标与外部锚点遗忘（`docs/01-gemini-proposal-review.md`、`docs/03-reply2-review.md`、`docs/04-reply3-review.md`）。
 - 新增 `0.1`–`0.3` 迭代路线草案、最小数据契约与对照评测设计（`docs/02-roadmap-draft.md`）。
-- 归档架构咨询提示词与两轮模型回复原文，便于追溯设计演进（`references/`）。
+- 归档架构咨询提示词与三轮模型回复原文，便于追溯设计演进（`references/`）。
