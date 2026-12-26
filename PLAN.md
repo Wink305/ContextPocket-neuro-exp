@@ -113,33 +113,34 @@
 | 编号 | 内容 |
 |---|---|
 | D-01 | 代号 `ContextPocket-neuro-exp`，版本按 `0.1` / `0.2` / `0.3` 递进 |
-| D-02 | 纯实验线：**不发 Release**；当前阶段不推远端、不打 tag，仅在本地独立 Git 仓提交 |
+| D-02 | 纯实验线：**不打 tag、不发 GitHub Release、不发 npm**；远端仅限 GitHub Private 私有仓库 `main` 分支（推送私有 `main` 前确认，严禁转 Public） |
 | D-03 | 核心目标：推翻对模型自带上下文窗口的依赖，模仿人类记忆机制解决八大痛点，重点实现**自动沉淀短期与长期记忆** |
 | D-04 | 决策、思考、评审与规划完整保存在本地仓库 |
 | D-05 | 仓库位于 `ContextPocket-git` 下独立子目录 `ContextPocket-neuro-exp/` 并单独 `git init`；与外层 CP 隔离 |
 | D-06 | `README.md` 与 `CHANGELOG.md` 必须客观、专业、克制，不写「用户说/要求/建议」等对话归因表述；内部决策文档可区分已拍板与待拍板 |
 | D-07 | **长期愿景目标**：不走单纯堆原生上下文参数（100 万、400 万 token 窗口）的路线；以 20–30 万原生窗口模型 + 本工具冲击 400–500 万乃至更大规模记忆，追求更精准、更有效、更快速、更便宜。该指标是**待实测检验的目标假设**（分工况验证，不做无条件全胜承诺，见 1.4 节） |
 | D-08 | **长期适配愿景**：消费记忆的模型主体不局限于 LLM / VLM，未来适配世界模型（World Model）等模型范式；架构现在就预留载体无关的记忆事件与适配接口（具体接口契约见 11.3 节与 P-10） |
+| D-09 | **测试执行与 API 配置延后**：真实模型评测/测试推迟到测试阶段进行，届时由人选用 Codex、反重力（Antigravity）等工具或渠道测试；`baseURL` / `model` / `apiKeyEnv` 与真实 API 冒烟、全量验收运行计划当前不锁定、不填写、不执行。0.1 编码自检仅指内置 `node:test` 与虚拟时钟 + 确定性 mock client 本地管线自测（零 API Key、零网络调用），mock 结果不作为记忆机制优于基线的效力证明 |
 
-### 2.2 推荐技术默认值（汇总 P-01～P-09，全部待拍板）
+### 2.2 推荐技术默认值（P-01～P-13 终审合并推荐稿，全部待拍板）
 
-以下默认值已吸收五轮外部提案、全部评审修正与跨模型/世界模型扩展设计（P-01～P-10 为 0.1 主干及前瞻接口默认项，P-11～P-13 为可插拔模块、对外交付形态与微型功能模型层的扩展提案，确认方式见 12.2 节）。
+以下默认值已吸收五轮外部提案、全部评审修正、微型功能模型两轮评审与外部终审建议复核合并（详见 `docs/09-decision-review-synthesis.md`；P-01～P-10 为 0.1 主干及前瞻接口默认项，P-11～P-13 为可插拔模块、对外交付形态与微型功能模型层的扩展提案，确认方式见 12.2 节，当前全部待拍板）。
 
 | 提案号 | 推荐默认值 | 来源与修正说明 |
 |---|---|---|
 | P-01 | 主线押 **PGW 外置认知回路减法版**（方案 A 主干）：0.1 外存工作台 + 显式时间线；0.2 睡眠巩固；0.3 按需记忆钻取（Memory Syscall 轻量版） | 第一轮评审；Micro-LoRA 降为可选支线，KV Cache 热拼接不进主线 |
 | P-02 | 实现语言 **Node.js（ESM `.mjs` / `.js`，`type: module`）**，原型运行时**零外部依赖**（JSONL + 自建倒排/BM25；测试用 `node:test`）；仿真打分器同为 Node.js（`eval-runner.mjs`，不用 Python `eval_runner.py`） | 复用 CP JS 生态，避免跨语言 IPC；向量检索后续作为可插拔 provider |
 | P-03 | **审计流水 100% 追加写入 + 活跃派生层默认激活**；不做入口不可逆丢弃；在线 `SurpriseGate` 仅作可开关 A/B 消融组 | 第一、三、四轮评审合并修正 |
-| P-04 | 混合召回：**稀疏作用域键硬过滤 + BM25** 为 0.1 底座；向量检索作为可插拔 provider（不绑死特定模型） | 第二轮评审 |
+| P-04 | 混合召回：0.1 必选底座为「稀疏作用域键（至少含 `branch_id`、`perspective_id` 及实体/命名空间键）等值硬过滤 + 自建 BM25」；0.1 仅预留只读异步 `VectorRetrieverProvider` 接口（默认 `null` 空实现），不引入本地 embedding 运行时；`Baseline-2b` 必须复用与被测系统完全一致的作用域硬过滤谓词以保证公平对比 | 第二轮评审；终审合并修订，待拍板 |
 | P-05 | `branch_id` / `perspective_id` 进 0.1 schema（默认 `'main'` / `'global'`），**读路径同步等值过滤**；CoW 祖先链继承与 MERGE 放 0.2，跨分支 Diff 只产 `proposed` 假设 | 第三轮评审 |
-| P-06 | `cognitive_mode` / `encoding_gain` / `BudgetProfile` 进协议；工作台用**高水位滚动压缩 + PinnedVariables 钉住区**（非「任务内绝不折叠」）；评测区分 `oracle` / `auto` 路由模式 | 第二、四轮评审 |
+| P-06 | `cognitive_mode` / `encoding_gain` / `BudgetProfile` 进 0.1 协议；工作台采用高水位滚动压缩 + `PinnedVariables` 钉住区 + 固定保留最近 2～3 轮原始对话缓冲（纳入硬保底预算，不得被滚动压缩或插件槽位挤出，上限由 Q2 规定）；`effort-router.js` 在 0.1 仅支持 `oracle`（剧本标签透传）与 `auto`（显式确定性规则粗分）两种模式并分账报告评测指标 | 第二、四轮评审；终审合并修订，待拍板 |
 | P-07 | 信任与安全：`TrustTier` 优先于 `encoding_gain`；负向记录 `FailureEpisode` 只接**结构化可信信号**（退出码/测试 runner/当前用户指令）；0.1/0.2 **禁止硬否决闸**（0.2 仅 advisory 卡片并测误拦截率） | 第三、四轮评审 |
 | P-08 | 元记忆进 0.1（修订口径）：`slot_coverage`（槽位覆盖率，主）+ `query_key_coverage`（辅）、`unresolved_conflicts`、`source_drift_count`（替代纯天数 staleness）、`pruned_high_salience_count`；冲突硬约束是**显式披露来源**而非禁言 | 第三轮评审 |
-| P-09 | 0.1 靶场优先三大剧本：**S1 地基抽离级联修订、S2 AB-AC 显式语境切换、S3 延迟引爆倒溯捞回**；虚拟时钟注入（禁 `Date.now()` 驱动业务逻辑）；基线含 1a/1b/2a/2b/StateTable，并预留 `Baseline-UltraLong-Native`（原生 1M/4M 直塞）对照臂与冷/暖缓存双工况 | 第四轮评审 + 1.4 节超长窗口对标扩展 |
-| P-10 | 跨模型适配层 `MemoryConsumerAdapter`：所有下游消费者（LLM 文本提示、VLM 图文卡片、世界模型状态/转移约束）共享同一 `MemoryRuntime` 与账本，差异只放在适配器渲染层；世界模型专用转移事件 schema `transition-event/v1` 与想象 rollout 分支隔离仅做 schema 与接口预留（0.1–0.2 不写重实现） | 11.3 节，D-08 落地接口提案 |
-| P-11 | 可插拔模块契约与候选扩展库：6 插槽（`S1`–`S6`）+ `ProposalArbiter` 单向仲裁；插件标签只写派生层不写账本原件；引入 Proposal Journal 过滤重放实现硬卸载一致性；幂等键只含触发事件 ID 不含时钟读数；时间尺度统一 `nowMs()`；重排前 `baseScore` 归一化到 `[0,1]`；插件禁用 `SYSTEM_REDLINE` 标签与持久 `activation` 乘子；grounded 锚点排除 `tool_stdout` 自由文本。首批（0.1.x）候选为 `LineageGuard` 与 `ContextCueAnchor`（均 `ZERO_LLM`），其余 6 个方向按 0.2～0.3 分批 A/B（详见 8.4 节与 `docs/06`） | 第五轮模块提案合并评审（`docs/06-pluggable-modules-review.md`）；待拍板 |
+| P-09 | 0.1 靶场优先三大主剧本（S1 地基抽离级联修订、S2 AB-AC 显式语境切换、S3 延迟引爆倒溯捞回）与注入/指代交叉测试集；全链路注入虚拟时钟 `clock.nowMs()`，禁止业务模块直接调用 `Date.now()`；基线组固定包含 Baseline-1a/1b/2a/2b/StateTable；`Baseline-UltraLong-Native`（原生超长上下文直塞）与冷/暖缓存双工况在 0.1 仅预留 runner 接口、报告字段与 mock 适配桩，不纳入 0.1 强制实跑门禁（真实 API 实跑整体按 D-09 延后到测试阶段决定） | 第四轮评审 + 1.4 节 + 终审合并修订，待拍板 |
+| P-10 | 0.1 仅定义 `MemoryConsumerAdapter` 接口规范（`render(workspaceFrame, options)`）及默认 `TextLlmAdapter` 实现，并在 `schema/` 目录落盘 `transition-event/v1` JSON Schema 草案与 `rollout_branch` 命名约定；VLM 图文卡片适配器、世界模型状态/转移约束适配器及想象 rollout 隔离运行逻辑全部延后至 0.2/0.3，不在 0.1 编写非文本渲染或模拟代码 | 11.3 节 + 终审合并拆分，待拍板 |
+| P-11 | 可插拔模块契约：保留 6 插槽命名规范，但 0.1 主干仅实装 `S2_post_ingest_derive`、`S3_recall_rerank`、`S4_workspace_slot` 三插槽调度与最小 `ProposalArbiter`，`S1_pre_ingest`/`S5_post_action_feedback`/`S6_sleep_batch` 仅留空钩子签名（不写调度队列）；插件标签只写派生层不写账本原件；Proposal Journal（`proposal-journal.jsonl`）只持久化 `PARAM_SNAPSHOT` 与 `EXTERNAL_NONDET` 两类载荷（0.1 纯主干运行时允许为空文件），硬卸载一致性通过「在同一固定审计账本上按 `excludeDerivedBy` 过滤 Journal 后，全量重跑保留的主干与模块确定性派生算子」保证；幂等键仅含模块版本、插槽、触发事件 ID 与目标键，不含时钟读数；时间尺度统一 `clock.nowMs()`；重排前 `baseScore` 归一化至 `[0,1]`；插件禁用 `SYSTEM_REDLINE` 标签与持久 `activation` 乘子；grounded 锚点只认 `USER_VERIFIED` 确定性判定与 `tool_exit_code`/`test_runner` 结构化结论，排除 `tool_stdout` 自由文本；S3 区分池内 `rerank_score_delta`（净 delta 汇总截断 `[-0.25, +0.25]`，`USER_VERIFIED` 与红线禁净负 delta）与池外 `propose_candidate_injection`（`{ eventId, priorScore01, reason }`，`priorScore01 ∈ [0,1]`，须过白名单与 `SUPERSEDES` 过滤）。`LineageGuard` 与 `ContextCueAnchor` 不进 0.1 主干，延至 0.1 主干基线验收通过后以 0.1.x 独立 A/B 接入 | `docs/06` + `docs/09` 终审合并修订，待拍板 |
 | P-12 | 对外交付形态分层：0.1 只交付与宿主无关的内核 `MemoryRuntime`（Node.js 库）+ CLI + `harness/` 压测靶场（runner 自身模拟 Hook 调用 `compileFrame` / `onToolResult`），不写特定宿主专属壳；未来接入真实 agent 采用分层外壳——Hooks（或黑盒客户端的 OpenAI 兼容反向代理）接管每轮自动落盘、工作台装帧与工具反馈回路，MCP Server 提供 0.3 按需钻取工具（查证据、钻原文、查血统），薄 Skill 仅作输出块语义与工具使用说明书 | 2026-12-26 交付形态讨论确认纳入提案，待拍板（详见 11.4 节） |
-| P-13 | 微型参数化功能模型层（**非 LLM**）：在模块内部用参数量 <= 100,000 的微型参数化模型（状态空间预测残差、Hebbian 联想矩阵、ART 原型质心、生存危险率、小逻辑回归/浅树、校准头等）替代拍脑袋硬编码常数；纯 JS 推理（单次 <= 2ms，零外部运行时），沿用 `ZERO_LLM`；遵守在线只读/离线参数快照入 Proposal Journal、训练/评测 seed 池严格隔离、特征禁含裸 `eventId`、主对照组为同模块启发式硬编码版、输出附 Top-3 特征贡献解释（详见 8.5 节、`docs/07` 与外部首轮 8 模型评审 `docs/08`） | 2026-12-26 方向初探（`docs/07`）与外部专项回复评审（`docs/08`，含梯队 A/B/C 合并选型建议与 C-14～C-18 契约补充），待拍板 |
+| P-13 | 微型参数化功能模型层（非 LLM）：可训练参数 `paramCount` 与冻结统计量 `frozenStatCount` 分别报告、合并受 `<= 100,000` 上限约束（遵守 C-15）；纯 JS `Float64Array` 推理（同步在线插槽单次 `<= 2ms`，零外部运行时），沿用 `ZERO_LLM`；在线严格只读参数，离线参数快照以 `PARAM_SNAPSHOT` 写入 Proposal Journal，重放时绝不重新训练，仅在 `appliedAfterLedgerSeq` 边界按序加载生效快照并随固定账本重跑确定性前向算子；训练 seed 池（如 `[10000,19999]`）、评测 seed 池（如 `[50000,59999]`）与独立盲测池严格隔离；特征禁含裸 `eventId`、剧本专属字符串及剧本真值答案标记；主对照组为同模块启发式硬编码版，打不过即淘汰；每个非平凡预测附 Top-3 特征贡献解释。所有 P-13 模型均不进 0.1 主干，仅在 0.1 主干基线验收通过后按 0.1.x 独立赛道接入 | `docs/07` + `docs/08` + `docs/09` 终审合并修订，待拍板 |
 
 ---
 
@@ -666,12 +667,12 @@ ContextPocket-neuro-exp/
 
 ### 8.4 可插拔扩展模块契约（候选提案 P-11，待拍板）
 
-在不重写 8.1–8.3 主干 11 项能力的前提下，可插拔功能模块统一挂在 6 个生命周期插槽：`S1_pre_ingest`（PrivacyGate 后、落盘前只读观测）、`S2_post_ingest_derive`（落盘后派生）、`S3_recall_rerank`（scope 白名单与初筛后重排/补召建议）、`S4_workspace_slot`（工作台自定义槽位申报）、`S5_post_action_feedback`（结构化反馈后建议）、`S6_sleep_batch`（离线睡眠批次，唯一允许 `LLM_OFFLINE` 调模型的插槽）。模块间禁止直接引用或回调，只返回 `Proposal[]` 给 `ProposalArbiter` 仲裁；`costClass` 分为 `ZERO_LLM`、`LOCAL_COMPUTE`、`LLM_OFFLINE`、`LLM_INLINE_BOUNDED`（本候选库中为 0 个）。每个模块独立维护调参面板、遥测字段、正反向成对 A/B 指标与模块级 Kill Criterion，可单独启用、调参、升级与关闭。
+在不重写 8.1–8.3 主干 11 项能力的前提下，可插拔功能模块统一挂在 6 个生命周期插槽：`S1_pre_ingest`（PrivacyGate 后、落盘前只读观测）、`S2_post_ingest_derive`（落盘后派生）、`S3_recall_rerank`（scope 白名单与初筛后重排/补召建议）、`S4_workspace_slot`（工作台自定义槽位申报）、`S5_post_action_feedback`（结构化反馈后建议）、`S6_sleep_batch`（离线睡眠批次，唯一允许 `LLM_OFFLINE` 调模型的插槽）。模块间禁止直接引用或回调，只返回 `Proposal[]` 给 `ProposalArbiter` 仲裁；`costClass` 分为 `ZERO_LLM`、`LOCAL_COMPUTE`、`LLM_OFFLINE`、`LLM_INLINE_BOUNDED`（本候选库中为 0 个）。每个模块独立维护调参面板、遥测字段、正反向成对 A/B 指标与模块级 Kill Criterion，可单独启用、调参、升级与关闭。**按终审合并推荐稿（待拍板，`docs/09`）：0.1 主干仅实装 `S2`/`S3`/`S4` 三插槽最小调度（其余三槽仅留空钩子签名），0.1 主干不实现任何具体插件或小模型，全部延至 0.1 主干基线验收后的 0.1.x 独立 A/B。**
 
 插件与主干契约的强制边界（候选约束，对应 `P-11`）：
 
 - **账本原件隔离**：`S1` 等插件产出的标签一律写入派生标签层（带 `derivedBy` 与 `idempotencyKey`），绝不回写 JSONL 审计账本原件字段。
-- **Proposal Journal 与硬卸载一致性**：被 Arbiter 接受的非私有状态变更 Proposal 记入本地提案流水日志（Proposal Journal）；硬卸载某模块通过 `rebuildDerived({ excludeDerivedBy })` 过滤重放审计账本与剩余 Proposal，保证派生状态哈希与「从未安装该模块」一致。`LLM_OFFLINE` 已接受载荷在重放时直接复用日志记录，不重新调用模型。
+- **Proposal Journal 与硬卸载一致性（统一重放口径，待拍板）**：Proposal Journal（`proposal-journal.jsonl`）只持久化 `PARAM_SNAPSHOT`（参数与冻结统计快照）与 `EXTERNAL_NONDET`（外部非确定性载荷）两类记录（带 `appliedAfterLedgerSeq` 与 `journalSeq`），S3 瞬时 `scoreDelta` 与 S4 工作台编排属查询期内存计算、不入 Journal。硬卸载通过 `rebuildDerived({ excludeDerivedBy })` 在**同一份固定审计账本**上过滤 X 的 Journal 记录后，按序加载到期参数快照并重跑全部保留的主干与模块确定性派生算子重建派生状态（不重调 LLM、不重跑 S3/S4、绝不重新训练），保证派生状态哈希与「从未安装该模块」一致（完整 6 步规范见 `docs/09` 3.1 节）。0.1 纯主干运行时 `proposal-journal.jsonl` 允许为空文件。
 - **幂等与时间尺度**：`idempotencyKey` 统一由模块版本、插槽、触发输入事件 ID 与目标键拼成（不含处理时 `clockNow`）；过期、窗口与遗忘衰减统一使用 `clock.nowMs()` 逻辑毫秒差，轮次序号仅用账本 `seq`（响应 `FAST_FORWARD` 时间快进）。
 - **信任与分数边界**：插件自定义槽位与标签禁止使用 `SYSTEM_REDLINE` 信任标签（用槽位 `priority` 与 `kind = "runtime_notice"` 控制展示顺序）；来源审计的 grounded 锚点只认 `USER_VERIFIED`（入口确定性规则判定）与 `tool_exit_code` / `test_runner` 结构化结论，不认 `tool_stdout` 自由文本。S3 重排前主干先把基础分归一化到 `baseScore ∈ [0,1]`，插件 `total_delta` 截断于 `[-0.25, +0.25]`，对 `USER_VERIFIED` 与红线禁止净负 delta。插件不得直接改写持久 `activation` 乘子，也不得做「召回未引用即惩罚」的负向抑制。
 - **单候选池补召与规则拆分**：S3 明确区分 `rerank_score_delta`（仅池内重排）与 `propose_candidate_injection`（补召池外候选，仍需过 Arbiter 白名单与废弃状态过滤）；图式拆分新规则一律以 `Quarantined` 进入审批，且仅在已批准子规则 `conditionScope` 并集确定性覆盖旧规则范围时才替代旧规则（反例计数按任务 Episode 去重）。
@@ -690,17 +691,17 @@ ContextPocket-neuro-exp/
 
 关键边界（详见 `docs/07-tiny-biomimetic-models.md`）：
 
-- **在线只读、离线快照更新**：在线插槽绝不边推理边改参数；离线训练产出的参数快照通过 `propose_param_snapshot` 写入 Proposal Journal，重放只按序应用快照、绝不重新训练，保证重放与硬卸载哈希一致。
+- **在线只读、离线快照更新**：在线插槽绝不边推理边改参数；离线训练产出的参数快照作为 `PARAM_SNAPSHOT` 写入 Proposal Journal；重放时绝不重新训练，仅在 `appliedAfterLedgerSeq` 边界按序加载生效快照并随固定账本重跑确定性前向算子（统一重放口径见 `docs/09` 与 8.4 节）。
 - **Seed 硬隔离防泄题**：训练只用训练 seed 池（如 `[10000, 19999]`），评测用不相交 seed 池与独立盲测池；特征禁止包含裸 `eventId` 或剧本唯一字符串，防小模型背诵测试答案。
 - **与启发式基线正面比**：主对照组必须是同一模块的硬编码启发式规则版（而非只比全关组），小模型打不过更简单启发式公式时保留启发式版；每个预测附带 Top-3 特征贡献解释。
 - **内生预测残差信号**：以小型线性状态预测器等小模型内部计算 `predictionError`（预测状态与实际观测编码残差），避免直接拿剧本 ground truth 喂门控造成 oracle 泄题，也无需消耗主模型 API。
 
-外部专项回复（8 个候选模型）评审见 `docs/08-tiny-models-reply1-review.md`。评审不采纳外部原样的首批组合（M4 双指数痕迹 + M3 分层 Beta），而建议按功能赛道守擂逐级替换（全部待拍板）：
+外部专项回复（8 个候选模型）评审见 `docs/08-tiny-models-reply1-review.md`，外部终审拍板建议与本方复核补丁（R-01～R-07，含 `T-5` 参数算术勘误为 13 参数、`rebuildDerived` 快照边界修正）见 `docs/09-decision-review-synthesis.md`。终审合并推荐（**全部待拍板**，且所有小模型均不进 0.1 主干，只在 0.1 主干基线验收后接入）：
 
-- **梯队 A（0.1.x 首批候选）**：`T-1`（272p 线性预测残差）、`T-4`（7p 生存危险率）、`T-5`（25p 逻辑回归重排）为底座，加修正后的 `M3-fixed`（语境桶 Beta 后验，改为向类型全局均值的凸组合收缩，修正冻结统计参数账）；`T-6`（2p 校准头）作元记忆配件。
-- **梯队 B（0.2 挑战者，须先完成前置修正）**：`M7-lite`（砍掉嵌入表、只留 34 参数的子模去重选槽建议器，由主干 Compiler 保底红线/PinnedVariables/近期原文/元记忆槽）、`T-5-X`（约 33～40p 显式二阶交叉逻辑回归，先验证 M5 提出的 XOR 非线性是否有效，再让去嵌入表的 `M5-fixed` 挑战）、`M4-fixed`（改为常系数双态闭式衰减演化、消除死参数与 S4 引用率自强化后挑战 `T-4`）、`T-3` ART + 小型定向转移补召头（吸收 M8 的原型倒排与转移补召思路，替代固定 100 神经元 SOM）、`M1-fixed`（删 `wm_fill_ratio` 下游回流特征并定义 HMM 语义阶段映射后挑战固定阶段规则）。
-- **梯队 C（0.3 或仅离线沙盒）**：`M6-lite`（约 4,000p 简化卡尔曼预测编码，消除 S1/S2 双次同化与观测嵌入坍缩后，0.3 挑战 `T-1`）；`M2` DDM 收手仲裁器只在离线模拟器沙盒评估，暂不挂主干（0.1 主干无多轮在线检索回路）。
-- **补充契约 C-14～C-18（待拍板）**：硬卸载/重放在**同一份固定审计账本**上比较派生状态哈希，S3 瞬时 delta 不入 Journal、确定性前向与在线滤波状态在重放时按账本序重算；`paramCount + frozenStatCount` 合并计入参数上限；禁止 S3/S4 下游结果回流为 S1/S2 在线输入特征，跨模型只读特征须声明 `featureDeps` 并入 DAG 校验；受控结构词表默认用零参数确定性编码、防观测嵌入坍缩、禁文件路径哈希桶；每个小模型必须写明唯一主干消费通道并先过「开关非零差异」防空测门禁，离线标签生成须登记最大测试/主模型调用预算。
+- **0.1.x 首发独立赛道候选**：`T-1`（272p 线性预测残差，0.1.x 先做信号质量赛道：异常突变 `AUC` 对比恒等基线 `A=I`）、`T-4`（7p 生存危险率，改挂 S4 高水位淘汰风险建议，窗口 `W=32` 事件步）、`T-5`（13p 逻辑回归重排，训练标签仅用训练池 `goldEvidenceIds(q)` 且结论不外推真实任务）、`T-6`（2p Platt 校准配件）。每个模型独立赛道对比启发式，禁止捆绑上线。
+- **0.2 梯队 B 挑战者（须先完成前置修正）**：`M3-fixed`（修正凸组合全局均值收缩与参数账后，待反馈样本充足再测）、`M7-lite`（去嵌入表的 34p 子模去重建议器）、`T-5-X`（显式二阶交叉逻辑回归，先验证 XOR 收益再让 `M5-fixed` 立项）、`M4-fixed`（常系数双态闭式演化修正版）、`T-3` ART + 小型定向转移补召头、`M1-fixed`（去下游回流的阶段 HMM）。
+- **0.3 梯队 C 与移除项**：`M6-lite` 仅在 `T-1` 于 0.1.x 跑赢恒等基线后立项；`M2` DDM 收手仲裁器从正式候选移除（若未来 0.3 多轮钻取出现过度检索再另立新卡）。
+- **补充契约 C-14～C-18（待拍板，终审修订全文见 `docs/09` 3.3 节）**：统一 `rebuildDerived` 与固定账本哈希重放、`paramCount + frozenStatCount` 合并上限、禁 S3/S4 下游信号回流 S1/S2 与跨模块 `featureDeps` DAG、受控词表默认零参数编码（区分作用域隔离键与模型特征，允许相对目录距离等零参数特征）与防空测门禁（含下游消费出口敏感性与 `offlineLabelBudget` 预算登记）。
 
 ---
 
@@ -896,7 +897,7 @@ flowchart LR
 2. **M0.1.2 派生关系与检索**：`derived-store.js`（replay 重建）、`sparse-index.js`、`bm25.js`、`supersession.js`、`dirty-bit.js`；测试覆盖多跳传播、环保护、`branch/perspective/project` 三重隔离。
 3. **M0.1.3 工作台与元记忆**：`goal-tracker.js`、`effort-router.js`（透传 + 显式规则粗分，供 oracle/auto 对比）、`recall.js`、`metamemory.js`、`compiler.js`；测试覆盖硬预算不破、红线优先、来源漂移计数、`pruned_high_salience_count` 如实性。
 4. **M0.1.4 倒溯与评测靶场**：`retro-promoter.js`、`runtime.js`；`harness/`（scenario runner、mock model client 跑通确定性链路 + OpenAI 兼容 client、5 类基线、探针打分器、健康度报表）；写出 `scenarios/` 下 S1/S2/S3 种子生成器与注入/指代交叉集。
-5. **首轮实测报告**：选定 1 个主模型 API 后，固定模型版本与采样参数（如 temperature = 0）跑完整对比表与消融表，报告带日期、token 实测值与失败案例原文。
+5. **首轮实测报告（按 D-09 延后至测试阶段）**：真实模型测试渠道（如 Codex、反重力 Antigravity 等工具/或指定 OpenAI 兼容 API）与 `baseURL`/`model`/`apiKeyEnv` 推迟到测试阶段再拍板；届时若做真实 API 测试，须固定模型版本与采样参数（如 temperature = 0）跑对比表与消融表并附日期、token 实测值与失败案例原文。0.1 编码交付仅提交本地 `node --test` 与 mock 管线自检报告，且明确标注 mock 结果不证明记忆机制优于 RAG。
 
 **0.1 Kill Criteria（满足任一触发项即按对应动作止损，不硬推复杂架构）**：
 
@@ -1061,16 +1062,16 @@ neuro-exp **既不是单纯的 Skill，也不是单一的 MCP 工具插件**；�
 | R-09 | 嵌套 Git 目录误提交进外层 CP 仓库 | 工程操作 | 外层 `git status` 出现内层目录 | 已配置外层 `.git/info/exclude`；所有 git 命令显式使用 `git -C <绝对路径>` |
 | R-10 | 跨轮模型 API 版本漂移污染实验可比性 | 实测阶段 | 同一剧本不同日期基线波动异常 | 报告记录模型完整版本快照 ID、调用日期、参数；关键对比同批次连续跑完 |
 
-### 12.2 待用户拍板的开放问题清单（附推荐答案，可一句话批复）
+### 12.2 待拍板的开放问题清单（终审去重版 Q1～Q4，附推荐答案，可一句话批复）
 
-| # | 问题 | 推荐默认（直接回复「按推荐」即视为拍板对应项） |
+P 表只描述架构与契约范围（`Q1` 一次覆盖 `P-01`～`P-13` 与 `C-14`～`C-18`），`Q2`～`Q4` 只保留运行参数、靶场规模自检与开工顺序。真实模型 API 配置与真实 API 测试计划按 **`D-09`** 整体移出当前拍板清单，推迟到测试阶段再定。一键批复方式与合并依据见 `docs/09-decision-review-synthesis.md` 第 4、5 节。
+
+| # | 问题 | 推荐默认（回复「Q1～Q4 按推荐拍板」即视为确认对应项） |
 |---|---|---|
-| Q1 | 是否确认 P-01～P-10 推荐默认值作为 0.1 实现基线？ | 确认全部 P-01～P-10（其中 P-10 仅落适配器接口与 schema，0.1 不写世界模型重逻辑） |
-| Q2 | 0.1 实现语言与包形态是否定为 Node.js ESM（零运行时依赖，`src/` + `harness/`）？ | 确认 Node.js ESM |
-| Q3 | 0.1 评测主模型 API 用哪家？本地向量检索在 0.1 是否需要真实 embedding（还是默认 BM25 + 可插拔接口，评测另补 embedding）？ | 0.1 核心默认 BM25 + 稀疏键（无向量依赖也能跑）；主模型 API 由你指定一家支持 OpenAI 兼容接口的（给出 baseURL/model 名，Key 走环境变量） |
-| Q4 | 0.1 工作台默认预算 B 定为多少？ | 默认 4096 tokens，同时跑 2048 消融档 |
-| Q5 | 首轮靶场规模：纯脚本生成 3 个主剧本各 20 个 seed 实例（共 60 个微型剧本）+ 注入/指代交叉测试集？ | 确认 60 实例 + 交叉集（单实例填充后语料按预算比 ≥ 10 倍生成） |
-| Q6 | 代码骨架什么时候开始写？ | 拍板 Q1～Q5 后立即开始写 M0.1.1～M0.1.2（不依赖 API Key，可先用 mock 跑通全链路单测） |
+| Q1 | 是否确认按终审合并修订版冻结 `P-01`～`P-13` 与 `C-14`～`C-18` 作为实现基线（含 Node.js ESM 零依赖、BM25 + 作用域硬过滤无本地向量依赖、0.1 主干仅三实装插槽骨架 + 空载合法 Journal、插件与 P-13 小模型全延至 0.1 主干验收后）？ | 确认全部终审版 `P-01`～`P-13` 与 `C-14`～`C-18`。 |
+| Q2 | 0.1 工作台默认上下文预算 `B` 与近期原文缓冲硬保底上限定为多少？ | 默认 `B = 4096` tokens（近期 2～3 轮原文缓冲硬保底上限 `1024` tokens），同时预留 `B = 2048` tokens 消融档（缓冲上限 `512` tokens，本地 mock 自检双档可跑）。 |
+| Q3 | 0.1 靶场规模与本地自检分档如何确定？ | 纯脚本生成 3 主剧本 × 20 seed（共 60 实例，单实例填充语料 `>= 10 * B`）+ 注入/指代交叉测试集；0.1 交付自检跑 `node --test` 单元测试与全量 60 实例 + 交叉集的确定性 mock 管线自检（免费、无需 API Key）；真实模型测试按 `D-09` 整体延后到测试阶段由人定夺。 |
+| Q4 | 代码开工顺序如何安排？ | 批复 `Q1`～`Q3` 后先实现 M0.1.1～M0.1.2（含统一 `rebuildDerived` 与单测），跑通后汇报，再按指令推进 M0.1.3～M0.1.4；分步交付不超前。 |
 
 ### 12.3 文档与资料索引关系
 
@@ -1084,4 +1085,5 @@ neuro-exp **既不是单纯的 Skill，也不是单一的 MCP 工具插件**；�
 - `docs/06-pluggable-modules-review.md`：第五轮可插拔模块库（两份独立提案对比合并）评审，含 13 条插件契约修正、8 组模块融合裁决与卸载一致性测试矩阵。
 - `docs/07-tiny-biomimetic-models.md`：非 LLM 微型参数化功能模型层初探（6 个首发小模型原型、参数快照重放契约与 seed 防泄题规则，对应待拍板提案 `P-13`）。
 - `docs/08-tiny-models-reply1-review.md`：外部 8 个非 LLM 微型功能模型提案的批判性评审（逐模型代码/数学硬伤、嵌入表去肥、硬卸载固定账本重放口径、合并后梯队 A/B/C 与 C-14～C-18 补充契约）。
+- `docs/09-decision-review-synthesis.md`：外部终审拍板建议的复核合并稿（复核补丁 R-01～R-07、统一 `rebuildDerived` 标准步骤、终审稿 P/C/Q 全文、`D-09` 测试延后决定与批复模板）。
 - `references/`：发给外部模型的首轮及模块化/微型小模型征集提示词、第 1～4 轮回复原文与第五轮两份模块提案原文完整存档。
