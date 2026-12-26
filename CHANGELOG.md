@@ -1,0 +1,13 @@
+# 更新日志
+
+本文件记录本仓库的重要变更，格式参考 Keep a Changelog。当前阶段仅包含设计文档与实验准备内容，不发布正式 Release 或 npm 软件包。
+
+## [Unreleased]
+
+### 新增
+
+- 初始化独立本地 Git 仓库，新增 `README.md`、`CHANGELOG.md` 与 `.gitignore`。
+- 新增问题定义、范围约束与决策状态文档（`docs/00-charter-and-decisions.md`）。
+- 新增对首轮与第二轮外部架构提案的评审记录，包含混合检索、弹性预算、信任域边界与离线巩固的风险分析（`docs/01-gemini-proposal-review.md`、`docs/03-reply2-review.md`）。
+- 新增 `0.1`–`0.3` 迭代路线草案、最小数据契约与对照评测设计（`docs/02-roadmap-draft.md`）。
+- 归档架构咨询提示词与两轮模型回复原文，便于追溯设计演进（`references/`）。
