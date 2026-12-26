@@ -17,4 +17,5 @@
 - 新增第五轮两份可插拔模块提案的对比评审与合并修正方案（`docs/06-pluggable-modules-review.md`），并在 `PLAN.md` 新增 8.4 节与待拍板提案 `P-11`（涵盖派生标签与账本原件隔离、Proposal Journal 过滤重放卸载、确定性幂等键、逻辑时钟毫秒尺度、信任标签与持久激活权重边界，以及 `LineageGuard`、`ContextCueAnchor` 等 8 组候选扩展的分批路线）；同步对齐 `docs/00` 提案编号 P-07～P-10 与 `PLAN.md` 一致。
 - 在 `PLAN.md` 新增 11.4 节与待拍板提案 `P-12`（对外交付形态分层：内核 Runtime + CLI + 靶场先行，宿主侧按 Hooks/反向代理、MCP、薄 Skill 分层接入）。
 - 新增非 LLM 微型参数化功能模型层初探文档（`docs/07-tiny-biomimetic-models.md`）与外部专项征集提示词（`references/2026-12-26-prompt-to-gemini4neon-tiny-models.md`），并在 `PLAN.md` 新增 8.5 节与待拍板提案 `P-13`（明确非语言模型、在线只读推理与离线参数快照重放、训练/评测 seed 隔离防泄题、对照同模块启发式基线等约束，及 6 个首发小模型原型方向）。
+- 新增面向 `P-01`～`P-13`、重排后 `Q` 清单及 `P-13` 梯队选型与 `C-14`～`C-18` 契约的外部终审拍板建议征集提示词（`references/2026-12-26-prompt-to-gemini4neon-decision-review.md`）。
 - 归档外部 8 个非 LLM 微型功能模型提案回复原文（`references/2026-12-26-tiny-models-reply-1.md`），新增批判性评审与合并选型文档（`docs/08-tiny-models-reply1-review.md`）：逐项指出收缩公式、闭式半群、双重滤波同化、插值边界与补召排序等代码/数学问题及参数漏算，提出参数去肥方案、梯队 A/B/C 合并路线、语义化微剧本命名映射，以及待拍板补充契约 C-14～C-18（含同一份固定账本上重放与确定性前向重算的硬卸载口径、`paramCount + frozenStatCount` 合并上限、禁下游特征回流上游等规则），同步更新 `PLAN.md` 8.5 节与 `docs/00` 待拍板条目。
