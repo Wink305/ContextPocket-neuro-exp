@@ -25,10 +25,13 @@ function walkDir(dir, out = []) {
 const srcFiles = walkDir(path.join(rootDir, 'src'));
 const testFiles = walkDir(path.join(rootDir, 'tests'));
 const scriptFiles = walkDir(path.join(rootDir, 'scripts'));
+const harnessFiles = walkDir(path.join(rootDir, 'harness'));
+const scenarioFiles = walkDir(path.join(rootDir, 'scenarios'));
 
-const rootNames = ['package.json', '.editorconfig', 'README.md', 'CHANGELOG.md'];
+const rootNames = ['package.json', '.editorconfig', 'README.md', 'CHANGELOG.md', 'CHANGELOG-DETAILED.md'];
 const rootFiles = rootNames.map((name) => path.join(rootDir, name));
-const allFiles = [...srcFiles, ...testFiles, ...scriptFiles, ...rootFiles];
+const codeFiles = [...srcFiles, ...testFiles, ...scriptFiles, ...harnessFiles, ...scenarioFiles];
+const allFiles = [...codeFiles, ...rootFiles];
 
 // 1. Encoding and EOF hygiene on all target files.
 for (const file of allFiles) {
@@ -80,8 +83,30 @@ for (const file of srcFiles) {
   }
 }
 
+// harness/ and scenarios/ are evaluated for anti-leak determinism: wall-clock and
+// unseeded randomness are forbidden (perf_hooks timing allowed in harness/ audit fields only,
+// never in scenarios/). Network/eval stay forbidden outside injected transports.
+const harnessScenarioRules = forbiddenRules.filter((r) => r.label !== 'performance.now(');
+for (const file of harnessFiles) {
+  const stripped = stripComments(fs.readFileSync(file, 'utf8'));
+  for (const rule of harnessScenarioRules) {
+    if (rule.re.test(stripped)) {
+      errors.push(`${rel(file)}: forbidden API/pattern '${rule.label}' in harness/`);
+    }
+  }
+}
+const scenarioRules = [...harnessScenarioRules, forbiddenRules.find((r) => r.label === 'performance.now(')];
+for (const file of scenarioFiles) {
+  const stripped = stripComments(fs.readFileSync(file, 'utf8'));
+  for (const rule of scenarioRules) {
+    if (rule.re.test(stripped)) {
+      errors.push(`${rel(file)}: forbidden API/pattern '${rule.label}' in scenarios/`);
+    }
+  }
+}
+
 // Relative ESM imports must include .js suffix and resolve to an existing file.
-for (const file of [...srcFiles, ...testFiles, ...scriptFiles]) {
+for (const file of codeFiles) {
   const source = fs.readFileSync(file, 'utf8');
   const specs = new Set();
   const patterns = [

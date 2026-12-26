@@ -1,5 +1,7 @@
-// Public exports for M0.1.1, M0.1.2 and M0.1.3. M0.1.4 modules (MemoryRuntime
-// facade, retro-promoter, harness) are intentionally absent.
+// Public exports for M0.1.1 through M0.1.4 (kernel MemoryRuntime, deterministic
+// derived replay, retro promoter, minimal S2/S3/S4 arbiter, consumer adapters,
+// schema-only transition IR / consolidation IR, content-addressed blob store).
+// Harness and scenario generators live under harness/ and scenarios/ respectively.
 
 export {
   ContractValidationError,
@@ -48,7 +50,12 @@ export {
   DerivedStore,
   createDerivedStore,
   rebuildDerived,
-  LATENT_GAIN_THRESHOLD
+  LATENT_GAIN_THRESHOLD,
+  DEFAULT_REINFORCE_DELTA,
+  normalizeBackboneDerivedConfig,
+  applyBackboneDerivedEvent,
+  runS2ModulesForEvent,
+  planReplayModules
 } from './store/derived-store.js';
 
 export { detectSupersede } from './graph/supersession.js';
@@ -85,6 +92,8 @@ export {
   compile,
   estimateTokens,
   arbitrateS4Proposals,
+  computeS4BudgetCap,
+  S4_CUSTOM_SLOT_BUDGET_RATIO,
   S4_PROTECTED_SLOTS,
   DEFAULT_POINTER_SUMMARY_MAX_CHARS
 } from './workspace/compiler.js';
@@ -93,3 +102,72 @@ export {
 export const S1_PRE_INGEST_HOOK = Object.freeze({ slot: 'S1_pre_ingest', enabled: false, queue: null });
 export const S5_POST_ACTION_FEEDBACK_HOOK = Object.freeze({ slot: 'S5_post_action_feedback', enabled: false, queue: null });
 export const S6_SLEEP_BATCH_HOOK = Object.freeze({ slot: 'S6_sleep_batch', enabled: false, queue: null });
+
+// M0.1.4: retro promoter, runtime facade, proposal arbiter, consumer adapters, IRs, blobs, CLI.
+export {
+  DEFAULT_RETRO_WINDOW_TURNS,
+  DEFAULT_RETRO_WINDOW_MS,
+  DEFAULT_RETRO_PROMOTED_ACTIVATION,
+  DEFAULT_RETRO_MIN_ASSOCIATION_SCORE,
+  DEFAULT_RETRO_MAX_PROMOTIONS,
+  RETRO_WINDOW_MODES,
+  RETRO_KEY_WEIGHTS,
+  normalizeRetroConfig,
+  isRetroTriggerEvent,
+  scoreRetroAssociation,
+  findRetroCandidates,
+  applyRetroPromotion,
+  createRetroPromoter
+} from './retrieve/retro-promoter.js';
+
+export {
+  MemoryRuntime,
+  createRuntime,
+  resolveRuntimeTrustTier,
+  DEFAULT_FALLBACK_START_ISO
+} from './runtime.js';
+
+export {
+  SLOT_IDS,
+  SCHEDULED_SLOTS_01,
+  EMPTY_HOOK_SLOTS_01,
+  ALL_SLOTS_01,
+  COST_CLASSES,
+  ONLINE_MODULE_COST_CLASSES,
+  buildIdempotencyKey,
+  ProposalArbiter,
+  createProposalArbiter
+} from './proposal-arbiter.js';
+
+export {
+  CONSOLIDATION_IR_SCHEMA,
+  CONSOLIDATION_KINDS,
+  CONSOLIDATION_STATUSES,
+  DEFAULT_RULE_CHECKPOINT_HASH,
+  createConsolidationCandidate,
+  normalizeConsolidationCandidate,
+  assertConsolidationCandidate,
+  checkConsolidationEvidenceReadiness,
+  CONSOLIDATION_CANDIDATE_JSON_SCHEMA
+} from './schema/ir.js';
+
+export {
+  TRANSITION_EVENT_SCHEMA,
+  ROLLOUT_BRANCH_PREFIX,
+  makeRolloutBranchId,
+  isRolloutBranch,
+  canAutoMergeBranchToMain,
+  assertTransitionEvent,
+  TRANSITION_EVENT_JSON_SCHEMA
+} from './schema/transition-event.js';
+
+export { BLOB_HASH_PREFIX, BlobStore, createBlobStore } from './store/blob-store.js';
+
+export {
+  MemoryConsumerAdapter,
+  TextLlmAdapter,
+  LLMTextAdapter,
+  createTextLlmAdapter
+} from './adapters/consumer-adapter.js';
+
+export { CLI_USAGE, runCli } from './cli.js';

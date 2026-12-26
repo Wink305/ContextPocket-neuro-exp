@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "transition-event/v1",
+  "title": "TransitionEvent (schema-only reservation, P-10)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "eventKind",
+    "branch_id",
+    "perspective_id",
+    "trustTier",
+    "recorded_sim_time",
+    "transition",
+    "sparseKeys"
+  ],
+  "properties": {
+    "schema": {
+      "const": "transition-event/v1"
+    },
+    "eventKind": {
+      "const": "transition"
+    },
+    "branch_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Real mainline uses 'main'; imagined rollouts use 'rollout:<localId>' and never auto-merge to main."
+    },
+    "perspective_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trustTier": {
+      "enum": [
+        "SYSTEM_REDLINE",
+        "USER_VERIFIED",
+        "MODEL_INFERRED",
+        "EXTERNAL_UNTRUSTED"
+      ]
+    },
+    "recorded_sim_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sparseKeys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "obsRef",
+        "action",
+        "predNextObsRef",
+        "nextObsRef",
+        "predictionError",
+        "rewardOrOutcome",
+        "horizonAnchor"
+      ],
+      "properties": {
+        "obsRef": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{16,64}$"
+        },
+        "action": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "payload": {
+              "type": "object"
+            }
+          }
+        },
+        "predNextObsRef": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{16,64}$"
+            }
+          ]
+        },
+        "nextObsRef": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{16,64}$"
+            }
+          ]
+        },
+        "predictionError": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "rewardOrOutcome": {},
+        "horizonAnchor": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "x_branch_naming_convention": {
+    "realMainline": "main",
+    "rolloutPattern": "rollout:<localId>",
+    "rolloutAutoMergeToMain": false,
+    "largePayloadStorage": "content-addressed blob store referenced by sha256; never inline raw tensors/frames in JSONL ledger"
+  }
+}

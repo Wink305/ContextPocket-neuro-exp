@@ -12,6 +12,18 @@ import {
 } from './metamemory.js';
 
 export const DEFAULT_POINTER_SUMMARY_MAX_CHARS = 160;
+export const S4_CUSTOM_SLOT_BUDGET_RATIO = 0.1;
+
+/**
+ * S4 plugin custom-slot combined token cap (docs/06 section 5): <= 10% of B,
+ * rounded down to a multiple of 10 (4096 -> 400 tokens, 2048 -> 200 tokens).
+ */
+export function computeS4BudgetCap(budgetTokens) {
+  if (!Number.isSafeInteger(budgetTokens) || budgetTokens <= 0) {
+    throw new ContractValidationError('budgetTokens must be a positive safe integer');
+  }
+  return Math.floor((budgetTokens * S4_CUSTOM_SLOT_BUDGET_RATIO) / 10) * 10;
+}
 
 // Slots that S4 plugin proposals may never write into (P-11 / docs/09 3.4 check 4).
 export const S4_PROTECTED_SLOTS = Object.freeze([
@@ -318,6 +330,13 @@ function normalizeCandidate(raw, index, options) {
     content,
     trustTier,
     kind,
+    projectId: typeof raw.project_id === 'string' ? raw.project_id
+      : (typeof raw.projectId === 'string' ? raw.projectId
+        : (isPlainObject(raw.scope) && typeof raw.scope.project_id === 'string' ? raw.scope.project_id : null)),
+    branchId: typeof raw.branch_id === 'string' ? raw.branch_id
+      : (typeof raw.branchId === 'string' ? raw.branchId : null),
+    validFrom: typeof raw.validFrom === 'string' ? raw.validFrom : null,
+    effectiveValidTo: typeof raw.effectiveValidTo === 'string' ? raw.effectiveValidTo : null,
     status,
     baseStatus: typeof raw.baseStatus === 'string' ? raw.baseStatus : status,
     sourceDrift,
@@ -339,11 +358,17 @@ function renderCandidateUnit(unit) {
   const body = unit.compressed && unit.excerpt !== null ? unit.excerpt : unit.content;
   const scoreStr = Number.isFinite(unit.score) ? unit.score.toFixed(4) : '0.0000';
   let attrs = `event_id="${escapeXml(unit.eventId)}" slot="${escapeXml(unit.slot)}" status="${escapeXml(unit.status)}" trust_tier="${escapeXml(unit.trustTier)}" score="${scoreStr}"`;
+  if (Number.isSafeInteger(unit.seq) && unit.seq !== Number.MAX_SAFE_INTEGER) attrs += ` seq="${unit.seq}"`;
   if (unit.compressed) attrs += ' compressed="true" summary_kind="deterministic_excerpt"';
   if (unit.sourceDrift) attrs += ' source_drift="true"';
   if (Array.isArray(unit.dirtySourceIds) && unit.dirtySourceIds.length > 0) {
     attrs += ` dirty_source_ids="${escapeXml(unit.dirtySourceIds.join(','))}"`;
   }
+  if (unit.projectId !== null && unit.projectId !== undefined) attrs += ` project_id="${escapeXml(unit.projectId)}"`;
+  if (unit.branchId !== null && unit.branchId !== undefined) attrs += ` branch_id="${escapeXml(unit.branchId)}"`;
+  if (unit.kind) attrs += ` kind="${escapeXml(unit.kind)}"`;
+  if (unit.validFrom) attrs += ` valid_from="${escapeXml(unit.validFrom)}"`;
+  if (unit.effectiveValidTo) attrs += ` effective_valid_to="${escapeXml(unit.effectiveValidTo)}"`;
   if (unit.anchor && unit.anchor.kind && unit.anchor.kind !== 'none') attrs += ` anchor_kind="${escapeXml(unit.anchor.kind)}"`;
   if (unit.anchor) {
     if (unit.anchor.uri !== null) attrs += ` uri="${escapeXml(unit.anchor.uri)}"`;
@@ -354,7 +379,7 @@ function renderCandidateUnit(unit) {
 }
 
 function renderS4Unit(unit) {
-  const attrs = `event_id="${escapeXml(unit.eventId)}" slot="${escapeXml(unit.slot)}" trust_tier="${escapeXml(unit.trustTier)}" score="${unit.score.toFixed(4)}" module="${escapeXml(unit.moduleName)}"`;
+  const attrs = `event_id="${escapeXml(unit.eventId)}" slot="${escapeXml(unit.slot)}" status="${escapeXml(unit.status)}" trust_tier="${escapeXml(unit.trustTier)}" score="${unit.score.toFixed(4)}" module="${escapeXml(unit.moduleName)}"`;
   return `<item ${attrs}>${wrapContentByTrust(unit.content, unit.trustTier)}</item>`;
 }
 
@@ -714,6 +739,50 @@ export function compile(input = {}, budgetProfile = undefined) {
   const occupiedIds = new Set(normalizedCandidates.map((c) => c.eventId));
   const s4Arb = arbitrateS4Proposals(s4RawEntries, { occupiedIds });
 
+  // docs/06 section 5: combined plugin custom-slot tokens are capped at <= 10% of B.
+  // Items are admitted whole or dropped whole (never half-cut text); budget overflow
+  // is excluded before memory bidding so it never inflates pruned_high_salience_count.
+  const s4BudgetTokens = input.s4BudgetTokens === undefined
+    ? computeS4BudgetCap(B)
+    : input.s4BudgetTokens;
+  if (!Number.isSafeInteger(s4BudgetTokens) || s4BudgetTokens < 0) {
+    throw new ContractValidationError('input.s4BudgetTokens must be a non-negative safe integer');
+  }
+  const s4PriorityOf = (u) => {
+    const s = String(u.slot || '').toLowerCase();
+    if (s.startsWith('lineage')) return 3;
+    if (s.includes('failure')) return 2;
+    if (s.includes('preplay')) return 1;
+    return 0;
+  };
+  const newlineTokens = measure('\n');
+  const s4Indexed = s4Arb.accepted.map((u, i) => ({
+    unit: u,
+    index: i,
+    tokens: measure(renderUnitXml(u)) + newlineTokens
+  })).sort((a, b) =>
+    (s4PriorityOf(b.unit) - s4PriorityOf(a.unit)) ||
+    (b.unit.score - a.unit.score) ||
+    (a.index - b.index)
+  );
+  const s4Accepted = [];
+  const s4BudgetRejected = [];
+  let s4BudgetUsedTokens = 0;
+  for (const item of s4Indexed) {
+    if (s4BudgetUsedTokens + item.tokens <= s4BudgetTokens) {
+      s4BudgetUsedTokens += item.tokens;
+      s4Accepted.push(item.unit);
+    } else {
+      s4BudgetRejected.push({
+        moduleName: item.unit.moduleName,
+        eventId: item.unit.eventId,
+        slot: item.unit.slot,
+        tokens: item.tokens,
+        reason: 's4_budget_cap'
+      });
+    }
+  }
+
   const declaredSlots = input.declaredSlots === undefined ? DEFAULT_DECLARED_SLOTS : input.declaredSlots;
   let querySparseKeys;
   if (input.querySparseKeys !== undefined) querySparseKeys = input.querySparseKeys;
@@ -864,7 +933,7 @@ export function compile(input = {}, budgetProfile = undefined) {
   }
 
   // Fail-Safe pre-check (before sensory hard floor and bidding): protected core must fit B.
-  biddingPool = [...normalizedCandidates, ...s4Arb.accepted];
+  biddingPool = [...normalizedCandidates, ...s4Accepted];
   const protectedOnlyFrame = buildFrame([], []);
   const protectedOnlyTokens = measure(protectedOnlyFrame.frameXml);
   if (protectedOnlyTokens > B) {
@@ -930,7 +999,7 @@ export function compile(input = {}, budgetProfile = undefined) {
   // High-water rolling compression (PLAN 7.4): only non-sensory pool compressed;
   // recent K raw sensory turns are NOT compressed by rolling summary (P-06).
   let workingCandidates = normalizedCandidates.map((c) => ({ ...c }));
-  const baseUnitsForHighWater = [...workingCandidates, ...s4Arb.accepted];
+  const baseUnitsForHighWater = [...workingCandidates, ...s4Accepted];
   const uncompressedBuild = buildFrame(selectedSensory, baseUnitsForHighWater);
   const uncompressedTokens = measure(uncompressedBuild.frameXml);
   const highWaterTriggered = uncompressedTokens > B * profile.highWaterRatio;
@@ -962,7 +1031,7 @@ export function compile(input = {}, budgetProfile = undefined) {
     }
   }
 
-  biddingPool = [...workingCandidates, ...s4Arb.accepted];
+  biddingPool = [...workingCandidates, ...s4Accepted];
   const allocationOrdered = [...biddingPool].sort(compareAllocationOrder);
   const includedUnits = [];
   for (const u of allocationOrdered) {
@@ -1047,8 +1116,11 @@ export function compile(input = {}, budgetProfile = undefined) {
     s4: {
       providerCount: s4Providers.length,
       proposalCount: s4RawEntries.length,
+      admittedAfterCapCount: s4Accepted.length,
+      budgetTokens: s4BudgetTokens,
+      budgetUsedTokens: s4BudgetUsedTokens,
       acceptedCount: includedUnits.filter((u) => u.isCustomSlot).length,
-      rejected: [...s4ProviderRejected, ...s4Arb.rejected]
+      rejected: [...s4ProviderRejected, ...s4Arb.rejected, ...s4BudgetRejected]
     },
     needsRevalCount,
     statusWarningsIncluded: includeStatusWarnings && statusWarningsXml.length > 0,

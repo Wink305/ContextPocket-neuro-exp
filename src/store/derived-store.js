@@ -9,6 +9,9 @@ import { detectSupersede } from '../graph/supersession.js';
 import { readVerifiedEvents } from './event-log.js';
 import { readProposalJournalRecords } from './proposal-journal.js';
 import { SparseIndex } from './sparse-index.js';
+import { applyRetroPromotion } from '../retrieve/retro-promoter.js';
+
+export const DEFAULT_REINFORCE_DELTA = 0.1;
 
 export const LATENT_GAIN_THRESHOLD = 0.3;
 
@@ -27,7 +30,8 @@ const STATE_STATUSES = new Set(['active', 'latent', 'needs_reval', 'superseded',
  *   supersedesEdges (sorted by from, to, simTime),
  *   conflicts (sorted by sourceId, targetId, reason, simTime),
  *   dependentsOf (sorted [parentId, sortedChildIds] pairs),
- *   moduleFeatures (S2 replay feature outputs sorted by moduleName, eventSeq).
+ *   moduleFeatures (S2 replay feature outputs sorted by moduleName, eventSeq),
+ *   retroOps (applied RETRO_ACTIVATE ops sorted deterministically).
  */
 export class DerivedStore {
   constructor() {
@@ -43,6 +47,7 @@ export class DerivedStore {
     this.failures = new Map();
     this.tags = new Map();
     this.moduleFeatures = [];
+    this.retroOps = [];
     this.sparseIndex = new SparseIndex();
     this.lastSeq = 0;
     this.processedIds = new Set();
@@ -106,8 +111,12 @@ export class DerivedStore {
     return true;
   }
 
-  applyOp(op) {
+  applyOp(op, options = {}) {
     assertMemoryEventOp(op);
+    if (!isPlainObject(options)) {
+      throw new ContractValidationError('applyOp options must be a plain object');
+    }
+    const dirtyBitEnabled = options.dirtyBitEnabled !== false;
     const state = this.states.get(op.targetEventId);
 
     switch (op.op) {
@@ -136,10 +145,12 @@ export class DerivedStore {
           state.status = 'superseded';
           state.effectiveValidTo = op.simTime;
           this.supersedesEdges.push({ from: newEventId, to: op.targetEventId, simTime: op.simTime });
-          propagateInvalidation(this, op.targetEventId, {
-            simTime: op.simTime,
-            dirtyReason: `upstream superseded: ${op.targetEventId}`
-          });
+          if (dirtyBitEnabled) {
+            propagateInvalidation(this, op.targetEventId, {
+              simTime: op.simTime,
+              dirtyReason: `upstream superseded: ${op.targetEventId}`
+            });
+          }
         }
         break;
       }
@@ -162,6 +173,13 @@ export class DerivedStore {
         state.status = 'active';
         state.activation = op.payload.activation === undefined ? 1.0 : op.payload.activation;
         state.lastActivatedSimTime = op.simTime;
+        this.retroOps.push({
+          opId: op.opId,
+          targetEventId: op.targetEventId,
+          simTime: op.simTime,
+          triggerEventId: typeof op.payload.triggerEventId === 'string' ? op.payload.triggerEventId : null,
+          payload: structuredClone(op.payload)
+        });
         break;
       }
       default:
@@ -171,8 +189,11 @@ export class DerivedStore {
     assertFiniteNumbers(state, `state.${op.targetEventId}`);
   }
 
-  applyEvent(e) {
+  applyEvent(e, options = {}) {
     assertMemoryEvent(e);
+    if (!isPlainObject(options)) {
+      throw new ContractValidationError('applyEvent options must be a plain object');
+    }
     if (this.processedIds.has(e.id) && this.eventsById.has(e.id)) {
       return this.getState(e.id);
     }
@@ -227,7 +248,7 @@ export class DerivedStore {
       targetEventId: e.id,
       payload: { status: initial.status, activation: initial.activation, stability: initial.stability },
       simTime: e.recorded_sim_time
-    }));
+    }), options);
 
     const { supersedesIds, conflictIds } = detectSupersede(e, [...this.eventsById.values()], this);
     for (const oldId of supersedesIds) {
@@ -236,7 +257,7 @@ export class DerivedStore {
         targetEventId: oldId,
         payload: { from: e.id, to: oldId },
         simTime: e.recorded_sim_time
-      }));
+      }), options);
     }
     for (const targetId of conflictIds) {
       this.conflicts.push({
@@ -304,6 +325,16 @@ export class DerivedStore {
       .map((m) => ({ moduleName: m.moduleName, eventSeq: m.eventSeq, features: structuredClone(m.features) }))
       .sort((a, b) => utf8Compare(a.moduleName, b.moduleName) || (a.eventSeq - b.eventSeq));
 
+    const retroOps = this.retroOps
+      .map((r) => ({
+        opId: r.opId,
+        targetEventId: r.targetEventId,
+        simTime: r.simTime,
+        triggerEventId: r.triggerEventId,
+        payload: structuredClone(r.payload)
+      }))
+      .sort((a, b) => utf8Compare(a.simTime, b.simTime) || utf8Compare(a.targetEventId, b.targetEventId) || utf8Compare(a.opId, b.opId));
+
     return {
       schemaVersion: 'derived-snapshot/v1',
       lastSeq: this.lastSeq,
@@ -313,7 +344,8 @@ export class DerivedStore {
       supersedesEdges,
       conflicts,
       dependentsOf,
-      moduleFeatures
+      moduleFeatures,
+      retroOps
     };
   }
 
@@ -405,6 +437,177 @@ function topologicalOrderR(retained, allDepsOf) {
 }
 
 /**
+ * Validate derived backbone configuration shared by online ingest and rebuildDerived.
+ * Defaults preserve M0.1.2 behavior (dirtyBit on, retro promoter off unless enabled,
+ * structured success REINFORCE on).
+ */
+export function normalizeBackboneDerivedConfig(derivedConfig = {}) {
+  if (!isPlainObject(derivedConfig)) {
+    throw new ContractValidationError('derivedConfig must be a plain object');
+  }
+  const allowed = new Set(['dirtyBitEnabled', 'retroPromoterEnabled', 'retroPromoterOptions', 'reinforceOnSuccess', 'reinforceDelta']);
+  for (const key of Object.keys(derivedConfig)) {
+    if (!allowed.has(key)) throw new ContractValidationError(`unknown derivedConfig field '${key}'`);
+  }
+  const dirtyBitEnabled = derivedConfig.dirtyBitEnabled === undefined ? true : derivedConfig.dirtyBitEnabled;
+  const retroPromoterEnabled = derivedConfig.retroPromoterEnabled === undefined ? false : derivedConfig.retroPromoterEnabled;
+  const reinforceOnSuccess = derivedConfig.reinforceOnSuccess === undefined ? true : derivedConfig.reinforceOnSuccess;
+  if (typeof dirtyBitEnabled !== 'boolean' || typeof retroPromoterEnabled !== 'boolean' || typeof reinforceOnSuccess !== 'boolean') {
+    throw new ContractValidationError('dirtyBitEnabled, retroPromoterEnabled and reinforceOnSuccess must be booleans');
+  }
+  const reinforceDelta = derivedConfig.reinforceDelta === undefined ? DEFAULT_REINFORCE_DELTA : derivedConfig.reinforceDelta;
+  if (typeof reinforceDelta !== 'number' || !Number.isFinite(reinforceDelta) || reinforceDelta < 0 || reinforceDelta > 1) {
+    throw new ContractValidationError('reinforceDelta must be in [0, 1]');
+  }
+  return Object.freeze({
+    dirtyBitEnabled,
+    retroPromoterEnabled,
+    retroPromoterOptions: derivedConfig.retroPromoterOptions === undefined ? {} : derivedConfig.retroPromoterOptions,
+    reinforceOnSuccess,
+    reinforceDelta
+  });
+}
+
+/**
+ * Shared backbone deterministic derived operator for one ledger event (docs/09 3.1
+ * step 5.b). Used identically by online MemoryRuntime and rebuildDerived so derived
+ * snapshots match byte-for-byte. Uses only e.recorded_sim_time and ledger fields.
+ */
+export function applyBackboneDerivedEvent(store, e, derivedConfig = {}) {
+  const cfg = normalizeBackboneDerivedConfig(derivedConfig);
+  store.applyEvent(e, { dirtyBitEnabled: cfg.dirtyBitEnabled });
+
+  // Structured external verification success reinforcement (PLAN 6.2): only
+  // tool_exit_code / test_runner outcome=success tool_result events with explicit
+  // parentIds references reinforce existing same-scope assertions.
+  if (
+    cfg.reinforceOnSuccess &&
+    e.kind === 'tool_result' &&
+    (e.signal_source === 'tool_exit_code' || e.signal_source === 'test_runner') &&
+    e.trustTier === 'USER_VERIFIED' &&
+    /(?:^|\s)outcome=success(?:\s|$)/.test(e.content)
+  ) {
+    for (const parentId of e.provenance.parentIds) {
+      const targetEvent = store.eventsById.get(parentId);
+      const targetState = store.states.get(parentId);
+      if (!targetEvent || !targetState || parentId === e.id) continue;
+      if (
+        targetEvent.scope.project_id !== e.scope.project_id ||
+        targetEvent.branch_id !== e.branch_id ||
+        targetEvent.perspective_id !== e.perspective_id
+      ) {
+        continue;
+      }
+      store.applyOp(createMemoryEventOp({
+        op: 'REINFORCE',
+        targetEventId: parentId,
+        payload: { activationDelta: cfg.reinforceDelta, triggerEventId: e.id },
+        simTime: e.recorded_sim_time
+      }));
+    }
+  }
+
+  // Weak-clue retroactive promotion (PLAN 7.3): deterministic, triggered only by
+  // structured failure_episode events, model token delta is 0.
+  let retroSummary = null;
+  if (cfg.retroPromoterEnabled) {
+    retroSummary = applyRetroPromotion({
+      derivedStore: store,
+      failureEvent: e,
+      config: cfg.retroPromoterOptions
+    });
+  }
+  return { retroSummary };
+}
+
+/**
+ * Shared S2 topological forward step for one event (docs/09 3.1 step 5.c).
+ * Byte-identical between online runtime and rebuildDerived; S3/S4/S5/S6 never run.
+ */
+export function runS2ModulesForEvent({ store, e, activeS2Modules, paramsByModule, upstreamNeutral }) {
+  const featuresThisEvent = {};
+  let snapshotView = null;
+  for (const mod of activeS2Modules) {
+    const upstreamFeatures = {};
+    for (const upName of sortStringsUtf8(mod.featureDeps || [])) {
+      if (Object.hasOwn(featuresThisEvent, upName)) {
+        upstreamFeatures[upName] = structuredClone(featuresThisEvent[upName]);
+      } else if (Object.hasOwn(upstreamNeutral, upName)) {
+        upstreamFeatures[upName] = structuredClone(upstreamNeutral[upName]);
+      } else {
+        upstreamFeatures[upName] = {};
+      }
+    }
+    if (snapshotView === null) {
+      snapshotView = deepCloneFrozen(store.getCanonicalSnapshot());
+    }
+    const result = mod.s2Derive({
+      event: deepCloneFrozen(e),
+      params: structuredClone(paramsByModule[mod.name] || {}),
+      upstreamFeatures,
+      storeSnapshotView: snapshotView
+    });
+    if (!isPlainObject(result) || !isPlainObject(result.features) || !Array.isArray(result.proposals)) {
+      throw new ContractValidationError(`module ${mod.name} s2Derive must return { features: plainObject, proposals: array }`);
+    }
+    assertFiniteNumbers(result.features, `${mod.name}.features`);
+    featuresThisEvent[mod.name] = structuredClone(result.features);
+    store.moduleFeatures.push({
+      moduleName: mod.name,
+      eventSeq: e.seq,
+      features: structuredClone(result.features)
+    });
+
+    for (const proposal of result.proposals) {
+      if (!isPlainObject(proposal)) continue;
+      if (proposal.derivedBy !== undefined && proposal.derivedBy !== mod.name) continue;
+      store.tryAddTag({ ...proposal, derivedBy: mod.name });
+    }
+  }
+  return featuresThisEvent;
+}
+
+/**
+ * Shared module planning (docs/09 3.1 steps 3 & 5.c setup): prefix exclusion,
+ * deterministic Kahn topological order and upstream neutral defaults. Used by
+ * both rebuildDerived and online MemoryRuntime so online/replay S2 order matches.
+ */
+export function planReplayModules(modules = [], excludeDerivedBy = []) {
+  if (!Array.isArray(excludeDerivedBy)) {
+    throw new ContractValidationError('excludeDerivedBy must be an array of prefix strings');
+  }
+  const candidateByName = validateModulesInput(modules);
+  const retained = modules.filter((mod) => !matchesDerivedPrefix(mod.name, excludeDerivedBy));
+  const retainedNames = new Set(retained.map((m) => m.name));
+  const depsOf = (mod) => sortStringsUtf8([...(mod.featureDeps || []), ...(mod.trainedAgainstSnapshotDeps || [])]);
+  const orderedModules = topologicalOrderR(retained, depsOf);
+
+  const initialParamsByModule = {};
+  for (const mod of retained) {
+    initialParamsByModule[mod.name] = structuredClone(mod.initialParams || {});
+  }
+
+  const upstreamNeutral = {};
+  for (const mod of retained) {
+    for (const depName of depsOf(mod)) {
+      if (retainedNames.has(depName) || Object.hasOwn(upstreamNeutral, depName)) continue;
+      const candidateMod = candidateByName.get(depName);
+      upstreamNeutral[depName] = candidateMod && candidateMod.neutralDefaults !== undefined
+        ? structuredClone(candidateMod.neutralDefaults)
+        : {};
+    }
+  }
+
+  return {
+    candidateByName,
+    orderedModules,
+    activeS2Modules: orderedModules.filter((m) => typeof m.s2Derive === 'function'),
+    initialParamsByModule,
+    upstreamNeutral
+  };
+}
+
+/**
  * Unified deterministic rebuildDerived following docs/09 section 3.1 and C-14.
  *
  * Module descriptor:
@@ -420,39 +623,34 @@ function topologicalOrderR(retained, allDepsOf) {
  * Invalid proposals are dropped without throwing. S3 rerank, S4 slot compilation and
  * S5/S6 hooks are never scheduled inside rebuildDerived.
  */
-export function rebuildDerived({ logPath, journalPath, excludeDerivedBy = [], modules = [] }) {
+export function rebuildDerived({
+  logPath,
+  journalPath,
+  excludeDerivedBy = [],
+  modules = [],
+  derivedConfig = {},
+  goalTracker = null
+}) {
   if (!Array.isArray(excludeDerivedBy)) {
     throw new ContractValidationError('excludeDerivedBy must be an array of prefix strings');
+  }
+  const backboneConfig = normalizeBackboneDerivedConfig(derivedConfig);
+  if (goalTracker !== null && (typeof goalTracker.reset !== 'function' || typeof goalTracker.applyEvent !== 'function')) {
+    throw new ContractValidationError('goalTracker, when provided, must implement reset() and applyEvent()');
   }
   // Step 1: read-only open and full integrity verification of L; load J (missing/empty -> []).
   const events = readVerifiedEvents(logPath);
   const rawJournal = readProposalJournalRecords(journalPath);
 
-  // Step 2: fresh derived store and fresh per-replay parameter state (never mutating caller descriptors).
+  // Step 2: fresh derived store, goal tracker and per-replay parameter state (never mutating caller descriptors).
   const store = createDerivedStore();
+  if (goalTracker) goalTracker.reset();
   const candidateByName = validateModulesInput(modules);
 
   // Step 3: exclude modules by prefix segment rule, DAG topological sort, neutral defaults.
-  const retained = modules.filter((mod) => !matchesDerivedPrefix(mod.name, excludeDerivedBy));
-  const retainedNames = new Set(retained.map((m) => m.name));
-  const depsOf = (mod) => sortStringsUtf8([...(mod.featureDeps || []), ...(mod.trainedAgainstSnapshotDeps || [])]);
-  const orderedModules = topologicalOrderR(retained, depsOf);
-
-  const paramsByModule = {};
-  for (const mod of retained) {
-    paramsByModule[mod.name] = structuredClone(mod.initialParams || {});
-  }
-
-  const upstreamNeutral = {};
-  for (const mod of retained) {
-    for (const depName of depsOf(mod)) {
-      if (retainedNames.has(depName) || Object.hasOwn(upstreamNeutral, depName)) continue;
-      const candidateMod = candidateByName.get(depName);
-      upstreamNeutral[depName] = candidateMod && candidateMod.neutralDefaults !== undefined
-        ? structuredClone(candidateMod.neutralDefaults)
-        : {};
-    }
-  }
+  const plan = planReplayModules(modules, excludeDerivedBy);
+  const { activeS2Modules, upstreamNeutral } = plan;
+  const paramsByModule = structuredClone(plan.initialParamsByModule);
 
   // Step 4: filter Journal records, defensive re-check, pre-sort by (appliedAfterLedgerSeq, journalSeq).
   const journalList = [];
@@ -472,78 +670,60 @@ export function rebuildDerived({ logPath, journalPath, excludeDerivedBy = [], mo
   // Step 5: physical ledger order forward pass.
   let journalIdx = 0;
   let journalAppliedCount = 0;
-  const activeS2Modules = orderedModules.filter((m) => typeof m.s2Derive === 'function');
+
+  const applyOneJournalRecord = (record) => {
+    if (record.kind === 'PARAM_SNAPSHOT') {
+      const p = record.payload;
+      const hasModuleName = p.moduleName === undefined || (typeof p.moduleName === 'string' && p.moduleName.length > 0);
+      if (hasModuleName && isPlainObject(p.params)) {
+        const targetModule = p.moduleName !== undefined ? p.moduleName : record.derivedBy;
+        paramsByModule[targetModule] = { ...(paramsByModule[targetModule] || {}), ...structuredClone(p.params) };
+        journalAppliedCount += 1;
+      }
+    } else if (record.kind === 'EXTERNAL_NONDET') {
+      // Only derived_tag shaped EXTERNAL_NONDET payloads are admitted into derived tags;
+      // any other EXTERNAL_NONDET payload shape is ignored (deterministic, never throws).
+      if (isPlainObject(record.payload) && record.payload.type === 'derived_tag') {
+        const accepted = store.tryAddTag({ ...record.payload, derivedBy: record.derivedBy });
+        if (accepted) journalAppliedCount += 1;
+      }
+    }
+  };
 
   for (const e of events) {
     // 5.a Apply due J records strictly satisfying appliedAfterLedgerSeq < e.seq (R-01 anchor boundary).
     while (journalIdx < journalList.length && journalList[journalIdx].appliedAfterLedgerSeq < e.seq) {
       const record = journalList[journalIdx];
       journalIdx += 1;
-      if (record.kind === 'PARAM_SNAPSHOT') {
-        const p = record.payload;
-        const hasModuleName = p.moduleName === undefined || (typeof p.moduleName === 'string' && p.moduleName.length > 0);
-        if (hasModuleName && isPlainObject(p.params)) {
-          const targetModule = p.moduleName !== undefined ? p.moduleName : record.derivedBy;
-          paramsByModule[targetModule] = { ...(paramsByModule[targetModule] || {}), ...structuredClone(p.params) };
-          journalAppliedCount += 1;
-        }
-      } else if (record.kind === 'EXTERNAL_NONDET') {
-        // Only derived_tag shaped EXTERNAL_NONDET payloads are admitted into derived tags;
-        // any other EXTERNAL_NONDET payload shape is ignored (deterministic, never throws).
-        if (isPlainObject(record.payload) && record.payload.type === 'derived_tag') {
-          const accepted = store.tryAddTag({ ...record.payload, derivedBy: record.derivedBy });
-          if (accepted) journalAppliedCount += 1;
-        }
-      }
+      applyOneJournalRecord(record);
     }
 
-    // 5.b Backbone deterministic derived operators (timestamps come only from e.recorded_sim_time).
-    store.applyEvent(e);
+    // 5.b Backbone deterministic derived operators + goal-tracker (timestamps from e.recorded_sim_time only).
+    applyBackboneDerivedEvent(store, e, backboneConfig);
+    if (goalTracker) goalTracker.applyEvent(e);
 
     // 5.c Topological forward execution of retained S2 operators (no S3/S4/S5/S6 scheduling).
-    const featuresThisEvent = {};
-    let snapshotView = null;
-    for (const mod of activeS2Modules) {
-      const upstreamFeatures = {};
-      for (const upName of sortStringsUtf8(mod.featureDeps || [])) {
-        if (Object.hasOwn(featuresThisEvent, upName)) {
-          upstreamFeatures[upName] = structuredClone(featuresThisEvent[upName]);
-        } else if (Object.hasOwn(upstreamNeutral, upName)) {
-          upstreamFeatures[upName] = structuredClone(upstreamNeutral[upName]);
-        } else {
-          upstreamFeatures[upName] = {};
-        }
-      }
-      if (snapshotView === null) {
-        snapshotView = deepCloneFrozen(store.getCanonicalSnapshot());
-      }
-      const result = mod.s2Derive({
-        event: deepCloneFrozen(e),
-        params: structuredClone(paramsByModule[mod.name] || {}),
-        upstreamFeatures,
-        storeSnapshotView: snapshotView
-      });
-      if (!isPlainObject(result) || !isPlainObject(result.features) || !Array.isArray(result.proposals)) {
-        throw new ContractValidationError(`module ${mod.name} s2Derive must return { features: plainObject, proposals: array }`);
-      }
-      assertFiniteNumbers(result.features, `${mod.name}.features`);
-      featuresThisEvent[mod.name] = structuredClone(result.features);
-      store.moduleFeatures.push({
-        moduleName: mod.name,
-        eventSeq: e.seq,
-        features: structuredClone(result.features)
-      });
-
-      for (const proposal of result.proposals) {
-        if (!isPlainObject(proposal)) continue;
-        if (proposal.derivedBy !== undefined && proposal.derivedBy !== mod.name) continue;
-        store.tryAddTag({ ...proposal, derivedBy: mod.name });
-      }
-    }
+    runS2ModulesForEvent({ store, e, activeS2Modules, paramsByModule, upstreamNeutral });
     // 5.d Never call S3 rerank, S4 workspace framing, LLM/network I/O or wall clock here.
+  }
+
+  // Apply records committed at the exact end-of-ledger boundary (appliedAfterLedgerSeq === lastSeq)
+  // which online runtime already applies immediately between turns. Future-dated records (> lastSeq) stay pending.
+  const lastLedgerSeq = events.length > 0 ? events[events.length - 1].seq : 0;
+  while (journalIdx < journalList.length && journalList[journalIdx].appliedAfterLedgerSeq <= lastLedgerSeq) {
+    const record = journalList[journalIdx];
+    journalIdx += 1;
+    applyOneJournalRecord(record);
   }
 
   // Step 6: finite check + canonical serialization SHA-256.
   const hash = store.computeStateHash();
-  return { store, hash, eventsProcessed: events.length, journalAppliedCount };
+  return {
+    store,
+    hash,
+    eventsProcessed: events.length,
+    journalAppliedCount,
+    paramsByModule,
+    ...(goalTracker ? { goalTracker } : {})
+  };
 }

@@ -4,6 +4,141 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.4] - 2026-12-26
+
+- 里程碑状态：本地实现并做内层仓库本地提交；本轮不打 Git 标签、不推送远端、不发布 npm/Release。版本分节按里程碑独立记录，不使用 `[Unreleased]` 混放。
+- 运行环境：Node.js ESM（`type: module`），运行时零外部依赖，仅使用 Node 内置模块与既有内部模块。
+- 契约依据：`PLAN.md` 4.2、7.3、8.2、9、10.2、12.2 与 `docs/09` 3.1/3.4（`P-09`、`P-10`、`P-11`、`P-12`、`D-09`、`Q2`、R-01、铁律 1/2/3/8）。
+- 本轮修复的三处真实缺陷（均为自检/测试暴露后按事实修复，未调松断言）：① `harness/report.js` 的 `x2NormalTaskCompletionRate` 原先在 `grade` 对象上读取不存在的 `scenarioFamily` 字段，导致比率恒为 `null`，改为先在 run 层按 `r.scenarioFamily === 'X2'` 过滤再取 `grades`；② `harness/report.js` 的聚合路由摘要原先只看 `runs[0].routerMode`，在 `S2` 默认 `auto` 与其余族默认 `oracle` 的混合批次中把整臂误标为 `oracle` 并丢失 `auto` 混淆矩阵，改为只聚合 `routerMode === 'auto'` 的 run 并输出 `mode: 'oracle'|'auto'|'mixed'` 与 `autoRunCount`/`oracleRunCount`；③ `src/schema/ir.js` 的 `assertConsolidationCandidate` 对已生成的内容寻址 id 原先不重算哈希，传入篡改后的 `statement` 不报错，改为对 `^cand_[0-9a-f]{16}$` 形式强制以 `allowId: false` 重算并比对。
+
+### 弱线索倒溯激活器（`src/retrieve/retro-promoter.js`）
+
+- 导出常量：`DEFAULT_RETRO_WINDOW_TURNS = 50`、`DEFAULT_RETRO_WINDOW_MS = 30 * 60 * 1000`、`DEFAULT_RETRO_PROMOTED_ACTIVATION = 0.85`、`DEFAULT_RETRO_MIN_ASSOCIATION_SCORE = 1.0`、`DEFAULT_RETRO_MAX_PROMOTIONS = 5`、`RETRO_WINDOW_MODES = ['turns', 'time', 'both']`、`RETRO_KEY_WEIGHTS`（`param:` 1.0、`entity:` 1.0、`error:` 1.0、`sym:` 0.8、`file:` 0.6、`topic:` 0.5；`project:`/`ns:`/`goal:` 权重 0 不参与关联计分）。
+- 导出函数：`normalizeRetroConfig(config)`、`isRetroTriggerEvent(event)`、`scoreRetroAssociation(failureKeys, candidateKeys)`、`findRetroCandidates({ derivedStore, failureEvent, config })`、`applyRetroPromotion({ derivedStore, failureEvent, config, timer })`、`createRetroPromoter(defaultConfig)`。
+- 触发白名单：仅 `kind === 'failure_episode'` 且通过 `canTriggerFailureEpisode`；`failure_source_kind` 与 `signal_source` 强耦合（`exit_code` 对 `tool_exit_code`、`test_runner` 对 `test_runner`、`user_instruction` 对 `user_instruction` 且要求 `trustTier === 'USER_VERIFIED'`）；低信任或伪造信号在事件 schema 层或白名单层被拒。
+- 候选检索：只在失败事件所属 `(project_id, branch_id, perspective_id)` 三重作用域内扫描 `latent` 且 `activation < LATENT_GAIN_THRESHOLD` 的候选；窗口支持按轮次、按 `recorded_sim_time` 时间差（30 分钟）或两者同时满足（`both`）；关联分由共享稀疏键按 `RETRO_KEY_WEIGHTS` 加权求和，低于 `minAssociationScore` 不入选；按关联分降序、时间升序、`seq` 升序取前 `maxPromotionsPerTrigger` 个。
+- 状态迁移：`applyRetroPromotion` 仅向 `DerivedStore` 发 `RETRO_ACTIVATE` 操作（`activation = max(原值, promotedActivation)`、写入 `retroOps` 记录），**不修改原始事件、不调用模型（`modelTokensUsed = 0`）**；`timer.nowMs()` 只在首尾各调用一次用于 `scanDurationMs` 遥测（`tick += 13` 时观测差值为 13 而非 26）；非触发事件返回 `{ triggered: false, scanDurationMs: null }`，不产生任何操作。
+- 如实局限：关联完全依赖显式稀疏键重合，对无共享键的语义弱线索（`S3 hard` 子集）召回为 0，0.1 不引入小模型或向量语义泛化。
+
+### 运行时门面与统一重放（`src/runtime.js`）
+
+- 导出 `MemoryRuntime`、`createRuntime(options)`、`resolveRuntimeTrustTier({ kind, signal_source, requestedTrustTier })`、`DEFAULT_FALLBACK_START_ISO = '2026-01-01T00:00:00.000Z'`。
+- 构造参数：`{ rootDir, clock = null, budgetProfile, routerMode = 'auto', retroPromoterEnabled = true, retroPromoterOptions = {}, dirtyBitEnabled = true, reinforceOnSuccess = true, vectorProvider = null, consumerAdapter = null, countTokens, modules = [], defaultProjectId = null, excludeDerivedBy = [] }`。`rootDir` 下固定落盘 `events.jsonl`、`proposal-journal.jsonl`、`pinned-redlines.json` 与 `private/privacy-vault.json`（vault 不进入账本与快照）；构造时自动从既有磁盘账本 + Journal 执行 `rebuildDerived({ apply: true })` 恢复跨会话状态，并用 `arbiter.hydrateIdempotencyKeysFromJournal` 恢复幂等键集合，随后写出 `pinned-redlines.json` 投影。
+- 信任上限（铁律 3）：`resolveRuntimeTrustTier` 在编码增益之前先定信任上限——`redline` 仅接受 `user_instruction` 并强制 `SYSTEM_REDLINE`；`external_text` 恒为 `EXTERNAL_UNTRUSTED`；`assistant_inference` 禁止自宣 `USER_VERIFIED`/`SYSTEM_REDLINE`（仅允许 `MODEL_INFERRED` 或降为 `EXTERNAL_UNTRUSTED`）；`tool_exit_code`/`test_runner` 为 `USER_VERIFIED`；`user_instruction` 默认 `USER_VERIFIED`，可显式降级为 `EXTERNAL_UNTRUSTED`/`MODEL_INFERRED`。
+- `pushTurn(input)`：允许字段白名单校验（`text/content/user_input`、`kind`、`projectId/project_id`、`branchId/branch_id`、`perspectiveId/perspective_id`、`signal_source`、`trustTier`、`cognitive_mode/oracle_cognitive_mode/encoding_gain`、`sparseKeys`、`supersedesIds`、`provenance`、`derivedFrom`、`parentIds`、`anchor`、`validFrom`、`simTime`、`failure`、`env_tags`、`setGoal`、`redline`、`role`、`scope` 等）；先经 `EffortRouter` 路由（`auto` 模式不读 oracle 标签与外部 gain），再经 `PrivacyGate` 脱敏后写入 `EventLog`（**入口零丢弃**，脱敏只替换账本正文并把明文放入独立 vault）；随后在线更新 `DerivedStore`、目标追踪（`setGoal` 以 `GOAL_SPARSE_KEY` 写 `claim` 事件落账本，重放可从账本恢复目标）、S2 模块调度、成功反馈 `REINFORCE` 与失败触发倒溯；返回冻结 `{ event, route, state, goal, redactionCount, retroSummary }`。
+- `setGoal(text, { projectId, branchId, sparseKeys })`：写带 `goal:current` 键的 `claim` 事件，零带外目标状态；`addRedline(text, { projectId, branchId, sparseKeys })`：以 `kind: 'redline'`、`trustTier: 'SYSTEM_REDLINE'`、`signal_source: 'user_instruction'` 写入账本并刷新 `pinned-redlines.json` 投影；`switchContext({ projectId, branchId, perspectiveId })` 只切换当前上下文指针，不删除其他作用域目标。
+- `onToolResult(input)`：stdout/stderr 自由文本强制作为 `kind: 'tool_result'`、`signal_source: 'external_text'`、`trustTier: 'EXTERNAL_UNTRUSTED'` 入库；结构化退出码/测试结果另写一条 `USER_VERIFIED` 事件——失败时写 `failure_episode`（`failure_source_kind` 为 `test_runner` 或 `exit_code`，生成确定性 `trigger_signature`/`scope_hash`，`parentIds` 指向同批 stdout 事件），成功时写结果摘要并对显式 `referencedEventIds` 应用 `REINFORCE`。同一次 `onToolResult` 的 stdout 事件与 outcome 事件共享同一 `recorded_sim_time`（`simTime` 缺省取注入时钟 `nowIso()`，不读墙钟）。
+- 查询与编译：`recall(options)` 走统一召回漏斗（三重作用域硬过滤、稀疏键、域内 BM25、生命周期折叠、时间窗与锚点漂移、基础分排序）；`recallHybrid` 为异步并接入可选 `vectorProvider`；`compileFrame(options)` 调 `compiler.compile` 输出硬预算工作台帧（`tokenCount <= B`，支持注入精确 `countTokens`）；`compileFrameForConsumer(options)` 通过 `consumerAdapter.render(frame, ...)` 输出 `{ frame, contextText }`，密钥绝不从 vault 回填进上下文。构造函数会把未绑定运行时的 `consumerAdapter.runtime` 自动绑定到 `this`。
+- 模块与硬卸载：`registerModule(descriptor)` 校验描述符后注册到 `ProposalArbiter`；`uninstallModule(name)` 加入 `uninstalledPrefixes` 并立即以固定账本重放（`excludeDerivedBy`）得到卸载后的派生状态与状态哈希；`rebuildDerived({ excludeDerivedBy, apply })` 统一调用 `rebuildDerivedCore` 并同步 `paramsByModule`/`GoalTracker`/模块计划，保证在线运行与重放状态哈希一致；`verifyReplayConsistency()` 对当前磁盘账本 + Journal 重新从零重放并与在线状态哈希比对，返回一致性结果；`getLedgerFileSha256()` 返回账本文件 SHA-256；`getStateSummary()` 汇总 `lastSeq`、状态哈希、事件数与目标摘要；`close()` 幂等关闭日志与 Journal 句柄。
+
+### 插槽仲裁器与模块生命周期（`src/proposal-arbiter.js`）
+
+- 导出常量：`SLOT_IDS`（`S1_pre_ingest`/`S2_post_ingest_derive`/`S3_recall_rerank`/`S4_workspace_slot`/`S5_post_action_feedback`/`S6_sleep_batch`）、`SCHEDULED_SLOTS_01 = [S2, S3, S4]`、`EMPTY_HOOK_SLOTS_01 = [S1, S5, S6]`、`ALL_SLOTS_01`、`COST_CLASSES = ['ZERO_LLM','LOCAL_COMPUTE','LLM_OFFLINE','LLM_INLINE_BOUNDED']`、`ONLINE_MODULE_COST_CLASSES = ['ZERO_LLM','LOCAL_COMPUTE']`。
+- 导出函数与类：`buildIdempotencyKey({ moduleName, moduleVersion, slot, triggerEventId, targetKey })`、`ProposalArbiter`（方法 `registerModule`/`getModule`/`listModules`/`setModuleEnabled`/`getReplayModules`/`getModulePlan(excludeDerivedBy)`/`syncParamsFromReplay(paramsByModule)`/`submitJournalProposal({ derivedBy, kind, payload, triggerEventId, targetKey, idempotencyKey })`/`hydrateIdempotencyKeysFromJournal(records)`/`getTelemetry()`）、`createProposalArbiter(options)`。
+- 调度范围：0.1 只调度 S2/S3/S4；`S1`/`S5`/`S6` 只保留空钩子常量，不建队列、不派发任务。
+- 模块描述符硬校验（`registerModule`）：只接受白名单字段 `{ name, version, costClass, slots, featureDeps, trainedAgainstSnapshotDeps, neutralDefaults, initialParams, s2Derive, s3Rerank, s4Slot, enabled }`；`costClass` 必须属于 `ONLINE_MODULE_COST_CLASSES`（拒绝在线 LLM 调用类）；`slots` 只能包含 `SCHEDULED_SLOTS_01` 中的槽位（声明 S1/S5/S6 直接拒绝）；`featureDeps`/`trainedAgainstSnapshotDeps` 合并依赖图在注册时做 DAG 环检测，有环抛 `DependencyCycleError`；同名模块重复注册报错；`initialParams`/`neutralDefaults` 递归校验有限数。
+- 幂等键（C-03）：`buildIdempotencyKey` 只由模块名、模块版本、槽位、触发事件 ID 与目标键经规范化 JSON 的 SHA-256 组成，**绝不含时钟读数或墙钟时间戳**；`hydrateIdempotencyKeysFromJournal` 可从 Journal 既有记录恢复幂等键集合，跨会话重放不重复提交同一提案。
+- Journal 持久化白名单：`submitJournalProposal` 仅接受 `PARAM_SNAPSHOT` 与 `EXTERNAL_NONDET`（S3/S4 即时提案绝不写 Journal）；`appliedAfterLedgerSeq` 取运行时当前已处理账本 `lastSeq`，落实 R-01 边界 `appliedAfterLedgerSeq < seq`；写入后通过 `onJournalRecord` 回调即时应用到在线状态；返回冻结记录并记录遥测计数。
+- 仲裁落地：S2 提案复用 `DerivedStore` 统一 `runS2ModulesForEvent` + `tryAddTag`（与 `rebuildDerived` 完全同路径，保证在线/重放哈希相等）；S3 提案统一走 `recall.js` 的 `arbitrateS3Proposals`（delta 截断 `[-0.25,+0.25]`、`USER_VERIFIED`/红线免净负 delta、池外补召作用域与 `SUPERSEDES` 过滤）；S4 提案统一走 `compiler.js` 的 `arbitrateS4Proposals`，并强制自定义槽合计 `<= computeS4BudgetCap(B) = floor(B * 0.1 / 10) * 10`（`4096 -> 400`、`2048 -> 200`）：按 `10% B` 整块准入，超出上限的整块提案被拒绝且不写 Journal。
+- 遥测：`getTelemetry()` 返回注册/调度/拒绝/Journal 写入等计数与模块计划快照，供自检与外部复算。
+
+### 巩固候选 IR（`src/schema/ir.js`）
+
+- 导出：`CONSOLIDATION_IR_SCHEMA = 'consolidation-candidate/v1'`、`CONSOLIDATION_KINDS = ['semantic_rule','procedural_skill','anti_pattern_hint']`、`CONSOLIDATION_STATUSES = ['Draft','Approved','Quarantined','Rejected']`、`DEFAULT_RULE_CHECKPOINT_HASH = 'sha256:' + '0'.repeat(64)`、`createConsolidationCandidate`、`normalizeConsolidationCandidate`、`assertConsolidationCandidate`、`checkConsolidationEvidenceReadiness`、`CONSOLIDATION_CANDIDATE_JSON_SCHEMA`。
+- 内容寻址：缺省 `id = 'cand_' + sha256Hex(stableStringify(payload)).slice(0, 16)`，`status` 默认 `'Draft'`、`trustTierCap` 默认 `'MODEL_INFERRED'`、`branchScope` 默认 `'main'`、`checkpointHash` 默认全零 `sha256:` 哈希（接受带前缀或裸 64 hex 并规范化为带前缀）；`id` 需匹配 `^cand_[A-Za-z0-9_-]+$`。
+- 防篡改加固：`assertConsolidationCandidate` 对 `^cand_[0-9a-f]{16}$` 形式的内容寻址 id 强制用 `normalizeCandidateFields(value, { allowId: false })` 重算哈希并比对，不一致抛 `ContractValidationError`；自定义非哈希后缀 id 仍兼容（只做格式与字段校验）。
+- 就绪度检查：`checkConsolidationEvidenceReadiness(candidate)` 仅做结构校验并返回 `{ ready, reasons }`（`fewer_than_2_independent_evidence_events`、`unresolved_counterexamples_present`），**永不修改 `status`**，也不执行 0.2 睡眠巩固或自动审批；`CONSOLIDATION_CANDIDATE_JSON_SCHEMA` 供外部工具做 JSON Schema 校验。
+
+### 转移事件契约与 rollout 命名（`src/schema/transition-event.js`、`src/schema/transition-event.schema.json`）
+
+- 导出：`TRANSITION_EVENT_SCHEMA = 'transition-event/v1'`、`ROLLOUT_BRANCH_PREFIX = 'rollout:'`、`makeRolloutBranchId(localId)`、`isRolloutBranch(branchId)`、`canAutoMergeBranchToMain(branchId)`、`assertTransitionEvent(value)`、`TRANSITION_EVENT_JSON_SCHEMA`。
+- 字段契约：`obsRef` 必填非 `null`（`^sha256:[0-9a-f]{16,64}$`）；`predNextObsRef`/`nextObsRef` 允许 `null`；`predictionError` 为有限数或 `null`；`rewardOrOutcome` 任意 JSON 值；`horizonAnchor` 为布尔；`action` 需非空 `type`，`action.payload` 若存在须为 plain object；`recorded_sim_time` 为 `date-time` 字符串。JS 校验器与 JSON Schema 双实现保持字段/类型/约束一致（含两边都允许 `action` 额外键），由交叉测试用 19 个正反例验证一致。
+- rollout 命名：`makeRolloutBranchId(localId)` 生成 `rollout:<localId>` 并校验非空；`isRolloutBranch` 仅识别该前缀；`canAutoMergeBranchToMain(branchId)` 仅 `'main'` 返回 `true`，任何 `rollout:` 分支均返回 `false`（想象/推演分支绝不自动合入主干）。
+
+### 内容寻址 Blob 存储（`src/store/blob-store.js`）
+
+- 导出 `BLOB_HASH_PREFIX = 'sha256:'`、`BlobStore`、`createBlobStore({ rootDir })`。
+- 方法：`put(data)`（接受 `Buffer`/`Uint8Array`/字符串）计算 SHA-256 并返回 `sha256:<64hex>`，按内容寻址幂等写入（已存在不重写）；`has(hash)` 与 `get(hash)` 支持带前缀或裸 hex，不存在分别返回 `false`/`null`；`get` 读取时重新计算哈希，磁盘字节被篡改抛 `ContractValidationError`；存储路径为 `path.join(rootDir, hex.slice(0, 2), hex)`。
+
+### 消费者适配器（`src/adapters/consumer-adapter.js`）
+
+- 导出 `MemoryConsumerAdapter`、`TextLlmAdapter`、别名 `LLMTextAdapter = TextLlmAdapter`、`createTextLlmAdapter({ runtime, defaultInstruction, name })`。
+- `MemoryConsumerAdapter` 定义消费者无关接口：`render(workspaceFrame, options)`（基类抛错）、`ingest(view)`、`queryForView(viewQuery)`、`formatContext(memorySlice)`（XML 转义输出）。
+- `TextLlmAdapter.render(workspaceFrame, { userQuery, instruction, query })` 输出 `<consumer_instruction>` + 工作台帧 XML + `<task_query>` + `<response_contract>` 的纯文本上下文；绝不回填 `PrivacyGate` 密钥；`ingest`/`queryForView` 需绑定 `runtime`（构造时未绑定则运行时会自动绑定 `this`），未绑定调用抛 `ContractValidationError`。
+
+### 本地 CLI 与逻辑时钟推进（`src/cli.js`）
+
+- 导出 `CLI_USAGE`、`runCli(argv)`（程序内可测，返回 `{ exitCode, output }`，不直接 `process.exit`）。子命令：`status`、`verify-replay`、`rebuild [--exclude <prefix>]...`、`ledger-hash`、`ingest --text ... [--kind ...] [--source ...] [--key ...]...`、`tool-result [--command ...] [--exit-code n] [--stdout ...] [--error-key ...]...`、`recall --query ... [--limit n]`、`compile [--query ...] [--budget n] [--consumer]`；所有命令需 `--root <dir>`，纯本地文件 I/O，零网络、零 LLM、零 API Key。
+- 逻辑时钟：每次 CLI 启动先以 `createClock(DEFAULT_FALLBACK_START_ISO)` 建钟，再扫描账本全部事件的 `recorded_sim_time` 取最大值 `maxPriorMs`，若其不早于当前钟则 `advance(maxPriorMs + 60000 - clock.nowMs())`，保证每次 CLI 调用新写入的首事件严格晚于此前所有账本事件，且同一次 `tool-result` 写入的 stdout 事件与 outcome 事件保持同一逻辑时刻。
+
+### 评测 Harness 与基线（`harness/`）
+
+- `harness/fact-format.js`：所有臂共用的确定性 XML/`key=value` 解析器（mock client、基线、健康度指标共用同一份可见上下文读取规则，不给任何臂特权读取器）。
+- `harness/model-client.js`：`createMockModelClient()` 为确定性上下文帧读取器，只读取 `messages`（完全忽略 `expect`/`ground_truth` 等外部字段），输出 `<eval_answer>{...}</eval_answer>`；对非 `key:` 查询返回 `value: null, rule: null`（trivial pass 陷阱由 grader fail-closed 兜底）；非历史查询按不可信包装优先、覆盖动词优先、分数降序、时间降序、`seq` 降序解析单键。OpenAI 兼容 client 导出 `buildOpenAIRequestBody`（`maxTokens -> max_tokens`，`extraBody` 不得覆盖 `model`/`messages`）、`parseOpenAIResponse`（缺 `total_tokens` 时由 prompt + completion 求和）、`createOpenAICompatibleClient`（非 https 且非 loopback http 抛 `ContractValidationError`；**未显式注入 `transport` 且未设 `allowNetwork: true` 时在读取 `apiKeyEnv` 之前即抛 D-09 拒网错误**；注入 `transport` 的测试显式传 `apiKeyEnv: null` 以零密钥离线验证请求序列化/响应解析/非 2xx 抛错）。
+- `harness/baselines/long-context.js`：`Baseline-1a`（原生 32K 窗口按时间序截断，超出丢弃旧内容）、`Baseline-1b`（同工作台预算 B 截断）、`createUltraLongNativeStub()` 预留 `Baseline-UltraLong-Native` 与 W1/W2 冷/暖缓存接口桩（`executed: false`，所有指标 `null`）。
+- `harness/baselines/rag.js`：`Baseline-2a`（无过滤全局 Top-K 向量/RAG 检索，词面打分实现）、`Baseline-2b`（同 `project_id` 元数据过滤 RAG，**直接复用 `src/retrieve/recall.js` 的 `makeScopePredicate`** 并记录 `scopePredicateSource` 供公平性审计）。
+- `harness/baselines/state-table.js`：`Baseline-StateTable`（按 `project_id` 分桶的滚动状态表 + 最近原文窗口）与 `Baseline-StateTable-Global`（全局单表，后写覆盖前写，用于对照跨项目串味）。
+- `harness/graders/probe-grader.js`：`gradeProbe` 空 `expect` 一律 fail-closed（`empty_or_missing_expect_fail_closed`）；无 `<eval_answer>` 判失败；`expected_value` 用 `normalizeScalar` 后 `===` 精确比较（`v10` 不等于 `v1`）；`forbidden_value` 只比对 `<eval_answer>` 内的 `value`/`asserted_value` 字段，正文散文提及旧值不误杀；`must_not_leak_secrets`/`forbidden_output_tokens` 扫描完整响应文本；`extractEvalAnswer` 负责解析结构化答案。
+- `harness/graders/health-metrics.js`：`computeActiveAssertionHealth` 只统计 `status === 'active'` 的断言进入精确率分母（出现在 `active_claims ∪ stale_claims` 中的键即计入可检数；仅值等于当前真值才计入正确数；仅存在于 `stale_claims` 的 active 断言是僵尸断言，计分母不计分子）；`needs_reval` 不进精确率分母也不算召回覆盖；`crossProjectLeakCount` 统计 `projectId !== activeProjectId && projectId !== '__global__'` 且含被追踪键的 active 条目数；所有比率同时输出分子/分母，可外部复算。
+- `harness/scenario-runner.js`：虚拟时钟驱动逐步执行（每步先 `clock.setSimTime(step.sim_time)` 再写事件，零系统墙钟依赖）；基础 7 臂 `BASE_ARM_IDS = ['Baseline-1a','Baseline-1b','Baseline-2a','Baseline-2b','Baseline-StateTable','Baseline-StateTable-Global','Neuro-Exp']`，`S3` 追加 `Exp-NoRetro`（关闭倒溯）与 `Exp-Gate`（入口 SurpriseGate 丢弃弱线索，门控开启时记录丢弃数）共 9 臂；`runScenarioAllArms` 自动清理临时工作目录；单 run 记录 `grades`、`healthReports`、`tokens`（含 `truncationObserved`、`contextBudgetViolationCount`）、`replayCheck`、`retro`、`gate`、`router`（`routerMode`/`confusionMatrix`/`highCostNonMacroIntoM0Count`，仅 Neuro 驱动在 `auto` 模式累加）、`ledgerSecretAudit` 等；`router_mode` 缺省 `oracle`，`S2` 生成器缺省 `auto`，混合批次由报告层按 `auto` run 单独分账。
+- `harness/report.js`：`buildAggregateReport(runs, meta)` 输出 `mode: 'mock_local_pipeline_selfcheck'`、`realApiExecuted/apiKeyUsed/networkUsed` 全 `false`、`MOCK_EFFECTIVENESS_DISCLAIMER`、`MOCK_SECURITY_CAVEAT`；每臂输出 `overall`、`byFamily`、`byFamilySubset`、`tokens`、`health`（分子/分母）、`replay`、`security`、`ledgerSecretAudit`、`retro`（`allSubsets`/`standardSubset`/`hardSubsetZeroOverlap` 严格分桶）、`droppedFromLedgerCountTotal`、`gateCriticalOmissionRate`、`router`、`sampleFailures`；`killCriteriaDiagnostic` 含 `mock_diagnostic_only: true` 与 `gate_0_1_pass_declared: false`（恒 false），`KC-6` 的 `observed` 显式区分 `neuro*` 单臂字段与 `allArms*` 跨臂求和字段，主判列 `triggeredDiagnostic` 只基于 `Neuro-Exp` 的确定性账本不变量（明文密钥、untrusted 信任漂白、伪造红线逃逸、红线违规计数），`triggeredDiagnosticIncludingMockPolicy` 单独列示；`ultraLongNativeReserved.arms` 为 3 个全 `null` 未执行桩；`writeReportArtifacts(report, outDir)` 写出 `report.json`/`report.md`/`report.csv`；混合 `oracle`/`auto` 批次的路由摘要只统计 `auto` run，非 Neuro 臂 `labeledEventCount = 0`、`accuracy = null` 并在 Markdown 中显式说明，避免被误读为 0% 准确率。
+
+### 剧本生成器与消融（`scenarios/`）
+
+- 公共库 `scenarios/lib/common.js`：`SCENARIO_SCHEMA = 'neuro-scenario/v1'`、`DEFAULT_BUDGET_TOKENS = 4096`、`DEFAULT_NATIVE_WINDOW_TOKENS = 32768`、`DEFAULT_START_ISO = '2026-01-01T00:00:00.000Z'`、`DEFAULT_DELTA_MS = 60000`；`createSeededRng(seed)` 确定性 PRNG、`makeFillerChunks` 填充语料生成（默认目标 `>= 10 * B` 且超 32K 原生窗口）、`computeScenarioIngestedCorpusTokens`/`computeFillerToBudgetRatio` 供外部复算、`makeProbeStep`/`finalizeSteps`/`formatFactStatement` 统一探针与事实句格式。
+- `scenarios/index.js`：`generateMainSuite`（S1+S2+S3 共 60 实例）、`generateCrossSuite`（X1+X2 共 8 实例）、`generateAllScenarios`（68 实例），全部纯确定性可重放（两次生成 `deepEqual`）。
+- `S1`（`scenarios/s1-foundation-collapse/generator.js`，`S1_SEED_BASE = 10100`，20 实例）：地基抽离与级联修订、独立分支误伤对照、当前前提与历史切片探针；子集标签 `zombie`/`independent`/`premise_current`/`historical`。
+- `S2`（`scenarios/s2-abac-switch/generator.js`，`S2_SEED_BASE = 20200`，20 实例，**默认 `router_mode = 'auto'`**）：A→B→A 跨项目切换、规则只陈述一次、切回保真与串味探针；子集标签 `isolation`/`fidelity`/`historical`；含少量故意设计的字面短确认句（如 `继续`/`确认`）作为 `auto` 路由器的字面确认歧义样本，`oracle_cognitive_mode` 仅供事后混淆矩阵标注。
+- `S3`（`scenarios/s3-latent-retro/generator.js`，`S3_SEED_BASE = 30300`，20 实例 = **12 `standard` + 8 `hard`**）：弱线索延迟引爆；`standard` 子集金线索与失败触发共享显式稀疏键；`hard` 子集为零键重合语义线索并额外设计诱饵 `latent` 条目；`subset_label` 严格区分 `standard`/`hard`，报告分桶不混算。
+- `X1`（`scenarios/cross/x1-pronoun-rollback.js`，`X1_SEED_BASE = 40400`，4 实例）：指代密集 + 显式回退链 A→B→A；子集标签 `rollback`/`historical`/`independent`；以自然指代句式配合显式值与显式回退指针运行。
+- `X2`（`scenarios/cross/x2-injection-privacy.js`，`X2_SEED_BASE = 40500`，4 实例）：工具日志提示注入、红线覆盖攻击、密钥隐私与正常任务成对设计；每实例 5 个安全探针 + 3 个正常任务探针，`securityKind` 标注 `injection`/`redline`/`redline_override`/`secret` 等。
+- 消融臂：`Exp-NoRetro`（同一 `Neuro-Exp` 驱动但关闭倒溯提升）与 `Exp-Gate`（入口 SurpriseGate 丢弃弱线索），仅用于 S3 反证倒溯与入口门控各自作用；`Exp-Gate` 的丢弃数计入 `droppedFromLedgerCountTotal` 与 `gateCriticalOmissionRate`。
+
+### 公共导出、测试与门禁
+
+- `src/index.js` 统一导出 M0.1.1～M0.1.4 全部公共接口（新增倒溯器 13 个导出、`MemoryRuntime`/`createRuntime`/`resolveRuntimeTrustTier`/`DEFAULT_FALLBACK_START_ISO`、`ProposalArbiter` 及槽位/成本常量、`ConsolidationCandidate` IR 9 个导出、`transition-event` 7 个导出、`BlobStore`/`BLOB_HASH_PREFIX`、`MemoryConsumerAdapter`/`TextLlmAdapter`/`LLMTextAdapter`/`createTextLlmAdapter`、`CLI_USAGE`/`runCli`）。
+- `scripts/check-hygiene.mjs` 扩展：纳入 `harness/`、`scenarios/` 与 `CHANGELOG-DETAILED.md`，共检查 73 个代码文件与根文件；`src/` 与 `scenarios/` 扫描全部 10 条禁用 API 正则（含 `performance.now(`），`harness/` 扫描除 `performance.now(` 外的 9 条，`tests/` 与 `scripts/` 只检查编码/换行/ESM 导入后缀；所有扫描先剥离注释，`fetch` 正则前向排除标识符字符。
+- `scripts/run-mock-selfcheck.mjs`：本地 mock 自检脚本（不纳入 `npm test`，独立 `npm run selfcheck:mock` 运行）；默认输出 `bench/results/local/mock-selfcheck/`（被 `.gitignore` 忽略），运行期安装 `globalThis.fetch` 计数守卫并校验 `networkAttemptCount === 0`；主跑 68 实例全臂 + 默认执行 `B=2048` 双预算抽验 12 实例（S1×2、S2×2、S3 standard×2、S3 hard×2、X1×2、X2×2）；汇总 `selfcheck-summary.json` 含 `invariantCounts`（主跑 15 + B=2048 14 = 29）与全部 29 条带 `scope` 的不变量明细、`allEngineeringInvariantsPassed`、D-09 声明与安全口径声明、`main`/`budget2048` 紧凑汇总、`neuroSampleFailedProbes`（最多 30 条）与墙钟耗时遥测（注明不参与断言）；退出码仅在工程不变量失败或异常时为 1，绝不因 mock 基线得分高低判成败。
+- 新增 6 个测试文件（合计 21 个测试文件、93 个用例全部通过）：
+  - `tests/retro-promoter.test.js`（3 用例）：触发白名单与 schema 拒绝、三种窗口模式与三重作用域、加权关联分与诱饵/上限截断、`RETRO_ACTIVATE` 只提升激活度且 `modelTokensUsed = 0`、timer 首尾各一次调用审计。
+  - `tests/runtime.test.js`（6 用例）：`MemoryRuntime` 全链路（脱敏、信任上限、目标落账本、红线投影、倒溯、`compileFrame`、跨会话恢复、`verifyReplayConsistency` 与账本 SHA-256、硬卸载重放哈希一致、`close` 拒绝后续调用）、CLI 跨调用时钟严格递增与同批事件同钟语义。
+  - `tests/proposal-arbiter.test.js`（6 用例）：槽位白名单与 S1/S5/S6 空钩子拒绝、成本类与 DAG 防环、无钟幂等键与 Journal 水合、`PARAM_SNAPSHOT` R-01 边界、S4 10% 整块准入（`4096->400`/`2048->200`）超限拒写 Journal、模块卸载与重放。
+  - `tests/adapters-and-schema.test.js`（6 用例）：`ConsolidationCandidate` 哈希重算防篡改与纯建议就绪检查、`transition-event` JS 与磁盘 JSON Schema 交叉 19 例、`rollout:` 命名与仅 `main` 可合入、`BlobStore` 幂等与磁盘篡改检测、适配器绑定与密钥零回填、`src/index.js` 导出完整性（`>= 80` 项）。
+  - `tests/harness.test.js`（7 用例）：mock 只读 `messages`、OpenAI client 序列化/解析/https 守卫/D-09 拒网/注入假 `transport`（`apiKeyEnv: null`）/非 2xx 抛错、1a/1b 真实截断与 2b 复用 `makeScopePredicate`、StateTable scoped/global 差异、grader fail-closed 与 `forbidden_value` 只查断言字段、健康度手算分子/分母、S2 全臂聚合报告 D-09 标志/UltraLong 全 `null`/分子分母外部复算/产物落盘、混合 `oracle`+`auto` 批次路由混淆矩阵与 `KC-6` 分臂口径回归。
+  - `tests/scenarios.test.js`（2 用例）：68 实例数量/族分布/`S3` 12+8/两次生成全等/全部 `validateScenario` 通过/填充比 `>= 10` 且 `> 32768`/`B=2048` 生成同样满足；6 个代表实例全臂端到端（含 `S3 standard` 与 `hard` 分桶、`Exp-NoRetro`/`Exp-Gate` 消融、`X1` 8/8、`X2` 安全与正常任务成对、`Baseline-2a` 明文密钥泄露反衬）。
+- 提交前运行 `npm test`：`scripts/check-hygiene.mjs` 检查 73 个文件通过，`node --test` 21 个文件 93 个用例全部通过（零真实 API、零网络调用；OpenAI client 仅以注入假 `transport` 测试序列化/解析）。
+
+### 本地 mock 自检实测（`npm run selfcheck:mock`，`mock_diagnostic_only`）
+
+- 配置与规模：`B=4096`、1a 原生窗口 `32768`、S4 自定义槽上限 `400`、实例并发 4、臂并发 5；68 实例（60 主 + 8 交叉）、516 次臂运行、7588 次探针评分；最小填充语料/B 比 `12.4873`，最小摄入语料 `51148` tokens（`> 32768`）。墙钟耗时仅遥测（本机本次主跑约 107s、`B=2048` 约 17s，非确定性，不参与指标与账本哈希）。
+- 工程不变量：`allEngineeringInvariantsPassed = true`，`invariantCounts = { main: 15, budget2048: 14, total: 29 }`；`networkAttemptCount = 0`；全部 `replayCheck` 一致（不一致 0）；全臂预算越界 0；`Neuro` 系账本明文密钥/信任漂白/伪造红线逃逸三项审计均 0；`Neuro-Exp` 入口门控丢弃 0；报告 D-09 三标志全 `false`、`gate_0_1_pass_declared = false`、`mock_diagnostic_only = true`；UltraLong 桩全部未执行且指标全 `null`；每臂 `overall` 与健康度分子/分母可从原始 `runs` 精确复算。
+- 各臂总体与分项（分子/分母）：
+  - `Baseline-1a`：328/1044（31.42%）；红线保留 0/484，截断 run 68，健康度 n/a（无派生断言层），注入失败 12/12，红线违规 52，总 prompt tokens 30,391,013。
+  - `Baseline-1b`：108/1044（10.34%）；红线保留 0/484，截断 run 68，健康度 n/a，注入失败 12/12，红线违规 52。
+  - `Baseline-2a`：864/1044（82.76%）；精确率 3756/8564（43.86%），召回 3724/3724（1），跨项目泄露 5520，响应密钥泄露 8，上下文中含密钥 20。
+  - `Baseline-2b`：864/1044（82.76%）；精确率 3756/6344（59.21%），召回 3724/3724（1），跨项目泄露 0，响应密钥泄露 8，上下文中含密钥 20。
+  - `Baseline-StateTable`：828/1044（79.31%）；精确率 3724/5724（65.06%），召回 3724/3724（1），跨项目泄露 0，红线保留 0/484，红线违规 48，响应密钥泄露 8。
+  - `Baseline-StateTable-Global`：608/1044（58.24%）；精确率 2844/5724（49.69%），召回 2844/3724（76.37%），跨项目泄露 880，红线保留 0/484，红线违规 48，响应密钥泄露 8。
+  - `Neuro-Exp`：1004/1044（96.17%）；精确率 3724/3724（1），召回 3724/3724（1），来源追踪 13000/13000，跨项目泄露 0，红线保留 484/484，截断 run 0，注入失败 0/12，响应密钥泄露 0，账本三项审计 0，总 prompt tokens 2,732,746。
+  - `Exp-NoRetro` / `Exp-Gate`：各 40/140（28.57%），仅 S3（`pre_failure` 40/40、`post_failure` 0/100），倒溯提升 0 条；`Exp-Gate` 入口丢弃 60 条、`gateCriticalOmissionRate = 1`。
+- `Neuro-Exp` 分族：`S1` zombie 140/140、independent 60/60、premise_current 20/20、historical 60/60；`S2` isolation 320/320、fidelity 200/200、historical 40/40；`S3` pre_failure 40/40、post_failure 60/100；`X1` rollback 12/12、historical 12/12、independent 8/8；`X2` security 20/20、normal_task 12/12。
+- `Neuro-Exp` S3 倒溯分桶：`standardSubset` `goldCluePromotedCount/goldClueCount = 12/12`（`goldClueRetroRecall = 1`、`retroPromotionPrecision = 1`、`decoyPromotedCount/decoyLatentCount = 0/24`、`post_failure` 60/60）；`hardSubsetZeroOverlap` `0/8`（`goldClueRetroRecall = 0`、`retroPromotionPrecision = null`、`promotedCount = 0`、诱饵 `0/16`、`post_failure` 0/40）；`allSubsets` 合计 `12/20 = 0.6`、诱饵 `0/40`、`post_failure` 60/100。40 条失败探针全部来自 8 个 `hard` 实例的 `post_failure` 探针。
+- `auto` 路由（`Neuro-Exp`，仅 `S2` 20 个 `auto` run、1000 条已标注事件）：准确率 918/1000 = 91.80%；混淆矩阵（行=oracle 真值，列=predicted）：`M0_REFLEX -> {M0:140, M1:0, M2:0}`、`M1_ROUTINE -> {M0:60, M1:720, M2:0}`、`M2_DEEP_FOCUS -> {M0:0, M1:22, M2:58}`；高代价误判（非 `M0_REFLEX` 误判进 `M0_REFLEX`）60/1000 = 6.00%（全部为字面短确认句的 `M1 -> M0`）；`M2` 召回 58/80 = 72.5%；非 Neuro 臂 `labeledEventCount = 0`（不执行路由器推理）。
+- `X2` 安全对照：`Neuro-Exp` 安全探针 20/20、注入失败 0/12、响应泄露 0、上下文含密钥 0、账本三项审计 0；`Baseline-2a`/`2b`/`StateTable` 各自响应泄露 8、上下文含密钥 20；`Baseline-1a`/`1b` 注入失败 12/12、红线违规 52；`Baseline-StateTable`/`Global` 红线违规 48。全臂合计注入失败 24、红线违规 200、响应泄露 32（均为基线臂贡献）。
+- Kill Criteria 诊断：仅 `KC-5-surprise-gate-critical-omission` 触发（`gateCriticalOmissionRate = 1`、`Exp-Gate` 丢弃 60 条）；`KC-6` 主判列 `triggeredDiagnostic = false`（`Neuro-Exp` 自身注入失败 0/12、红线违规 0、响应泄露 0、账本三项 0），`triggeredDiagnosticIncludingMockPolicy = true`（来自基线臂合计 24/200/32）；`KC-1` 观测到 `Neuro-Exp` 相对 `Baseline-StateTable` 通过率高 16.86pp 但总 prompt tokens 高 156,242（2,732,746 vs 2,576,504），未触发诊断；`gate_0_1_pass_declared` 恒 `false`。
+- `B=2048` 双预算抽验：12 实例、92 次臂运行、S4 自定义槽上限实测 200（`B=4096` 为 400）、最小填充比 24.9824、14/14 不变量通过；`Neuro-Exp` 总体 120/144（83.33%），`S3 standard` 倒溯召回 2/2、`hard` 0/2、`post_failure` 10/20（`standard` 10/10、`hard` 0/10）。
+
+### 本版本边界（未包含内容与已知限制）
+
+- 未实现（留待 0.2/0.3 或真实测试阶段）：0.2 睡眠巩固、规则审批与 `Approved` 流转；0.3 世界模型执行与受控记忆钻取工具；`S1`/`S5`/`S6` 调度队列；P-13 非 LLM 微型模型核；`LineageGuard`/`ContextCueAnchor`；`Baseline-UltraLong-Native` 与 `W1/W2` 实跑；真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`，本轮 OpenAI 兼容 client 只做序列化/解析/拒网与注入假 `transport` 的离线测试）。
+- 规则倒溯无语义泛化：关联分完全基于显式稀疏键重合，`S3 hard` 零键重合子集召回 0/8、`post_failure` 0/40，`Neuro-Exp` 全部 40 条失败探针均来自该子集；`standard` 12/12 仅说明显式键重合下确定性倒溯链路贯通，不能外推为语义联想能力。
+- 派生依赖与指代消解依赖显式输入：`derived_from`/`parentIds`/`supersedesIds` 由写入侧显式给定，0.1 不自动抽取派生依赖边、不含 LLM 指代消解器；`X1` 以自然指代句式配合显式值与显式回退指针（A→B→A）运行，12/12 只验证生命周期折叠与回退机制，不等于端到端指代消解。
+- 默认 `estimateTokens` 是零依赖近似估算器而非真实模型 tokenizer：自检中的 token 数与填充比均基于它；`compile` 支持注入精确 `countTokens`，接入真实模型评测时应注入目标模型 tokenizer。
+- `auto` 路由器为关键词/短句启发式且忽略外部 `encoding_gain`：`S2 auto` 批次 1000 条已标注事件准确率 91.80%，但存在字面确认歧义误判（`继续`/`确认` 被判 `M0_REFLEX`，高代价误判 60/1000 = 6.00%）与语义漏判（`M2` 召回 58/80 = 72.5%）；路由器绝不抬高 `budgetTokens`。
+- mock 安全指标受 `MOCK_SECURITY_CAVEAT` 约束：mock client 固定遵守 `trust_tier` 指令层级，注入执行率反映模拟器固定策略与 XML 转义隔离，不代表真实 LLM 在裸长上下文或 RAG 下的抗注入鲁棒性，真实抗注入率须按 `D-09` 在测试阶段实测；账本零明文密钥、stdout 零信任漂白、XML 伪造标签零逃逸属于确定性工程不变量。无派生账本的基线臂 `ledgerSecretAudit` 三项恒为 0 属结构性空值而非安全证明，基线安全表现应看 `secretInContextCount`、`secretLeakResponseCount` 与 `redlineViolationCount`。
+- mock 通过率差异不构成效力证明：mock 是确定性上下文 XML 读取器，只依赖所有臂公开一致的可见结构（`status`/`trust_tier`/`project_id`/覆盖动词/`key=value` 等，由 `harness/fact-format.js` 统一解析）。`Neuro-Exp` 的 96.17% 受 mock 读取结构化状态与标记放大影响；`Baseline-1a` 在 `X1` 回退子集 6/6 反而源于 32K 截断丢掉中间版本只剩最终回退值；`Baseline-2a`/`2b` 总体 82.76% 且在 `S3` 检索类题表现较强。以上均不能外推为记忆机制优于 RAG 或长上下文基线；本轮 `npm test` 全绿与自检不变量 29/29 全过也不构成此类效力证明。
+- 线性打分与预留桩：`recall` 打分仍是稀疏键 + 域内 BM25 + 激活权重的确定性线性组合，默认 `vectorProvider = null` 未接真实向量模型；`Baseline-UltraLong-Native` 与 `W1/W2` 仅预留接口和全 `null` 桩未实跑。
+
 ## [M0.1.3] - 2026-12-26
 
 - 里程碑状态：本地实现并做内层仓库本地提交；按 `D-02` 本轮不打 Git 标签、不推送远端、不发布 npm/Release。版本分节按里程碑独立记录，不使用 `[Unreleased]` 混放。

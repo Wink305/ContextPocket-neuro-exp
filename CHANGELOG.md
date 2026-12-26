@@ -4,6 +4,18 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [M0.1.4] - 2026-12-26
+
+- 里程碑状态：本地实现并做内层仓库本地提交（本轮未打 Git 标签、未推送远端、未发布 npm/Release）。
+- **弱线索倒溯激活器（`src/retrieve/retro-promoter.js`）**：`failure_episode` 结构化失败触发（`tool_exit_code`/`test_runner` 或 `USER_VERIFIED` 指令，伪造/低信任拒绝）；`turns`/`time`/`both` 三窗口模式（默认 50 轮 / 30 分钟）；三重作用域 + 稀疏键加权关联分（`param:`/`entity:`/`error:` 1.0、`sym:` 0.8、`file:` 0.6、`topic:` 0.5，`project:`/`ns:`/`goal:` 不计）；零模型 token，仅发 `RETRO_ACTIVATE` 提升激活度，不改原始事件。
+- **`MemoryRuntime` 门面与统一重放（`src/runtime.js`）**：串起 `PrivacyGate` → `TrustTier` → `EffortRouter` → `EventLog` → `DerivedStore`/`GoalTracker`/倒溯 → `ProposalArbiter` S2 → `recall`/`compileFrame`；`pushTurn`/`onToolResult`（同批事件共享逻辑时刻、脱敏、成功 `REINFORCE`、失败触发倒溯）、`setGoal`/`addRedline`/`switchContext`、`recall`/`recallHybrid`/`compileFrame`/`compileFrameForConsumer`、`rebuildDerived`、`verifyReplayConsistency`、`registerModule`/`uninstallModule` 固定账本硬卸载重放哈希一致；入口零丢弃、密钥不回填。
+- **最小 `ProposalArbiter` 插槽生命周期（`src/proposal-arbiter.js`）**：0.1 仅调度 S2/S3/S4，S1/S5/S6 仅空钩子常量不建队列；在线成本类只允许 `ZERO_LLM`/`LOCAL_COMPUTE`；模块 DAG 防环、无钟幂等键；Journal 白名单仅 `PARAM_SNAPSHOT`（R-01 边界）与 `EXTERNAL_NONDET`；S4 自定义槽合计 `<= 10% B` 整块准入（`4096->400`、`2048->200`），超限整块拒写 Journal，S3/S4 即时提案绝不写 Journal。
+- **IR、适配器、Blob 与 CLI**：`ConsolidationCandidate`（内容寻址 `cand_<16hex>` 校验强制重算哈希防篡改、纯建议性就绪检查不改 `status`）；`transition-event/v1` JS + JSON Schema 双实现交叉一致；`rollout:<localId>` 命名且仅 `main` 允许自动合入；内容寻址 `BlobStore`（幂等写入、读取校验防篡改）；`MemoryConsumerAdapter`/`TextLlmAdapter`（别名 `LLMTextAdapter`）；本地 CLI（`status`/`verify-replay`/`rebuild`/`ledger-hash`/`ingest`/`tool-result`/`recall`/`compile`，跨调用按账本最大 `recorded_sim_time + 60000ms` 推进逻辑时钟，零网络/零 API Key）。
+- **评测 Harness 与 5 类基线（`harness/`）**：虚拟时钟 `scenario-runner.js`；`model-client.js`（确定性 mock 只读 `messages` + OpenAI 兼容 client，未注入 `transport` 时强制拒网）；`Baseline-1a`/`1b`、`Baseline-2a`/`2b`（复用 `makeScopePredicate`）、`Baseline-StateTable` scoped 与 `Baseline-StateTable-Global`（共 6 个基线臂，加 `Neuro-Exp` 为 7 基础臂，S3 加 `Exp-NoRetro`/`Exp-Gate` 共 9 臂）；`probe-grader.js`（空 `expect` fail-closed、精确标量、`forbidden_value` 只查断言字段）；`health-metrics.js`（分子/分母可复算）；`report.js`（JSON/MD/CSV、混合 `oracle`/`auto` 批次路由混淆矩阵只统计 `auto` run、Kill Criteria 仅接线诊断、UltraLong/W1/W2 全 `null` 桩）；修复 `x2NormalTaskCompletionRate` 取错 `scenarioFamily` 的真实 bug 并修复混合批次路由模式误标为 `oracle` 的报告缺陷。
+- **剧本与消融（`scenarios/`）**：68 实例 = `S1` ×20（seed 10100 起）+ `S2` ×20（seed 20200 起，默认 `router_mode='auto'`）+ `S3` ×20（seed 30300 起，12 `standard` + 8 `hard` 零键重合）+ `X1` ×4（seed 40400 起，A→B→A 回退）+ `X2` ×4（seed 40500 起，注入/密钥与正常任务成对）；单实例填充语料 `>= 10 * B` 且 `> 32768` 使 1a 真实截断。
+- **自测与自检**：`npm test` 卫生门禁检查 73 个文件通过，21 个测试文件共 93 个用例全部通过；`npm run selfcheck:mock` 68 实例 516 臂运行 7588 次评分，工程不变量 29/29 全过、`fetch` 拦截 0 次、replay 不一致 0、预算越界 0、账本三项审计 0，`B=2048` 抽验 12 实例 92 臂 S4 上限 200 全部通过。`Neuro-Exp` 总体 `1004/1044 = 96.17%`；`S3 standard` 倒溯召回 `12/12`、`hard` 零重合 `0/8`（precision `null`、`post_failure` `0/40`）；`auto` 路由 `S2` 1000 事件准确率 `918/1000 = 91.80%`、高代价误判 `60/1000 = 6.00%`；仅 `KC-5` 诊断触发（`Exp-Gate` 漏记率 `1`），`gate_0_1_pass_declared` 恒 `false`、`mock_diagnostic_only = true`。
+- **边界与诚实声明**：按 `D-09` 零真实 API Key、零网络调用；mock 通过率与安全指标不构成记忆机制优于 RAG/长上下文基线的效力证明；规则倒溯无语义泛化（`hard` 零键重合召回 0）、派生依赖与指代依赖写入侧显式给定、默认 `estimateTokens` 非真实 tokenizer、`auto` 路由为关键词启发式存在字面确认误判、基线无派生账本时 `ledgerSecretAudit` 为结构性空值、`Baseline-UltraLong-Native` 与 `W1/W2` 未实跑。完整口径与分子/分母见 `README.md` 与 `CHANGELOG-DETAILED.md`。
+
 ## [M0.1.3] - 2026-12-26
 
 - 里程碑状态：本地实现与本地提交（本轮未打 Git 标签、未推送远端）。

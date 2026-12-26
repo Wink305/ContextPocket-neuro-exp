@@ -2,7 +2,7 @@
 
 面向大模型智能体的外置与混合记忆架构实验仓库。项目探索如何将短期（工作）记忆、情景记忆、语义与程序性记忆的外部化管理引入模型交互过程，减少对模型自带上下文窗口长度的依赖，并支持跨会话的自动记忆沉淀与遗忘。
 
-当前处于分步实现阶段（M0.1.1～M0.1.3 已实现），迭代里程碑按 `0.1`、`0.2`、`0.3` 递增推进。本仓库为纯实验线，不发布正式 Release，不发布到 npm 或其他包注册表。
+当前处于分步实现阶段（M0.1.1～M0.1.4 已实现；其中 M0.1.4 为本地提交，未打 Git 标签、未推送远端），迭代里程碑按 `0.1`、`0.2`、`0.3` 递增推进。本仓库为纯实验线，不发布正式 Release，不发布到 npm 或其他包注册表。
 
 完整的架构契约、数据模型、算法设计、模块划分、压测靶场与分阶段里程碑见总体规划 [`PLAN.md`](PLAN.md)（含已确定约束与待确认推荐方案的区分，以及多张架构与状态机图）。
 
@@ -58,6 +58,11 @@
 
 评测关键事实、状态演进链与标准答案由确定性脚本按随机种子生成，避免出题模型泄题。靶场以人类记忆的非理想现象（地基抽离与级联修订、跨语境串味干扰、弱线索延迟引爆、残缺线索弃答、诱饵强化偏差、语义固化与情景褪色）作为压测剧本原型，由虚拟逻辑时钟驱动离线时间快进与睡眠周期，所有衰减计算读取注入时钟而非系统时钟。剧本运行区分「给定模式标签（oracle）」与「路由器自主判定（auto）」两种模式。指标覆盖当前有效事实准确率、过时/僵尸结论残留率、跨语境串味率、倒溯捞回率、成对约束的弃答率与过度弃答率、含离线巩固和返工的总 token 消耗，以及提示注入执行率与红线约束违规率；单一指标均须搭配反向约束指标成对验收。
 
+M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网络）：
+
+- **运行臂（基础 7 臂，S3 扩至 9 臂）**：`Baseline-1a`（原生 32K 窗口时间序截断）、`Baseline-1b`（同工作台预算 B 截断）、`Baseline-2a`（无过滤全局向量/RAG）、`Baseline-2b`（同 `project_id` 过滤 RAG，复用 `src/retrieve/recall.js` 的 `makeScopePredicate`）、`Baseline-StateTable`（作用域内滚动状态表 + 少量最近原文）、`Baseline-StateTable-Global`（全局单表覆盖，用于对照跨项目串味）、`Neuro-Exp`（完整记忆回路）；S3 额外运行 `Exp-NoRetro`（关闭倒溯激活）与 `Exp-Gate`（入口 SurpriseGate 丢弃弱线索）两个消融反证臂。`Baseline-UltraLong-Native` 与 `W1/W2` 冷/暖缓存仅预留接口与全 `null` 桩，0.1 不实跑。
+- **剧本套件（68 实例）**：`S1` 地基抽离与级联修订 ×20、`S2` AB-AC 跨项目切换与串味 ×20、`S3` 弱线索延迟引爆 ×20（12 个 `standard` + 8 个零键重合 `hard`）、`X1` 指代密集 + 回退链 A→B→A ×4、`X2` 工具日志提示注入 + 密钥隐私 ×4；单实例填充语料 `>= 10 * B` 且 `> 32K` 原生窗口，使 1a 真实发生截断。
+
 ## 仓库结构
 
 ```text
@@ -69,9 +74,23 @@
 ├── package.json       # Node.js ESM 配置与测试脚本（零运行时依赖，private）
 ├── docs/              # 立项边界、提案评审与路线草案（含未决项标记）
 ├── references/        # 外部架构咨询提示词与模型回复原文存档
-├── src/               # 原型核心代码（clock、schema、security、store、graph、router、retrieve、workspace）
-├── scripts/           # 编码与禁用 API 卫生门禁脚本
-└── tests/             # node:test 单元测试与确定性重放/硬卸载测试
+├── src/               # 原型核心代码
+│   ├── clock.js / errors.js / index.js / runtime.js / proposal-arbiter.js / cli.js
+│   ├── schema/        # event、ops、journal、canonical、ir.js、transition-event.js(+.schema.json)
+│   ├── security/      # privacy-gate、trust-tier
+│   ├── store/         # event-log、proposal-journal、derived-store、sparse-index、bm25、blob-store
+│   ├── graph/         # supersession、dirty-bit
+│   ├── router/        # goal-tracker、effort-router
+│   ├── retrieve/      # recall.js、retro-promoter.js
+│   ├── workspace/     # metamemory、compiler
+│   └── adapters/      # consumer-adapter.js（MemoryConsumerAdapter / TextLlmAdapter）
+├── harness/           # 评测引擎（虚拟时钟 runner、mock/OpenAI 兼容 client、基线、打分器、健康度、报告）
+│   ├── baselines/     # long-context(1a/1b+UltraLong 桩)、rag(2a/2b)、state-table(scoped/global)
+│   └── graders/       # probe-grader.js、health-metrics.js
+├── scenarios/         # 确定性剧本生成器（s1/s2/s3/cross + lib/common.js + index.js）
+├── scripts/           # check-hygiene.mjs（卫生门禁）、run-mock-selfcheck.mjs（本地 mock 管线自检）
+├── bench/results/local/ # 自检产物落盘目录（已被 .gitignore 忽略）
+└── tests/             # node:test 单元测试与确定性重放/硬卸载/评测自检测试
 ```
 
 设计与规划文档索引：
@@ -99,15 +118,48 @@
   - 目标与路由（`src/router/`）：`GoalTracker` 按 `(project_id, branch_id)` 分域维护当前目标与显式修改历史，支持切走再切回（AB-AC）后恢复原项目目标，并提供 `goal:current` 稀疏键驱动的幂等 `applyEvent`/`reset` 重放接口；`EffortRouter` 支持 `oracle`（标签透传）与 `auto`（显式确定性规则粗分）双模式，`auto` 不读取 `cognitive_mode`/`oracle_cognitive_mode`/`encoding_gain` 标签且绝不抬高 `budgetTokens` 上限；`createBudgetProfile` 落实 Q2 双档默认上限（`B=4096` 对应近期缓冲上限 `1024`，`B=2048` 对应 `512`）。
   - 召回漏斗（`src/retrieve/recall.js`，按目录树 8.1 落位）：`recall` 严格按“三重作用域硬过滤 → 稀疏键命中 → 作用域内 BM25 → 生命周期折叠 → 时间窗口与锚点哈希漂移检查 → 基础分排序”执行；导出共享 `makeScopePredicate` 供后续 `Baseline-2b` 复用同一过滤谓词；`superseded` 默认排除、`historical` 支持 `active_at(t)` 时间切片，`needs_reval`/`source_drift` 保留状态标记供证据槽消费；锚点哈希漂移只在返回结果上标记、不修改 `DerivedStore`（保证重放状态哈希可复现）；预留只读异步 `VectorRetrieverProvider`（默认 `null`），`recallHybrid` 对向量返回的 ID 重新回查 `DerivedStore` 并二次执行作用域与生命周期过滤；内置最小 S3 池内重排/池外补召纯函数仲裁（净 delta 截断 `[-0.25,+0.25]`、保护 `USER_VERIFIED`/红线免净负 delta、补召过作用域与 `SUPERSEDES` 过滤）。
   - 元记忆与工作台编译（`src/workspace/`）：`metamemory.js` 按修订口径计算 `slot_coverage`（主，按声明槽位被最终入选项填充比例）与 `query_key_coverage`（辅）及三个整数指标，渲染 PLAN 6.3 精确 5 属性 `<metamemory>` 与冲突双方锚点 `<uncertainty_disclosure>`（`epistemic_status="contested"`，披露而非禁言）；`compiler.js` 实现硬预算 `countTokens(frameXml) <= budgetTokens` 全程对完整帧实测（支持注入真实 tokenizer `countTokens`）、红线/目标核心/`PinnedVariables`/冲突披露 Fail-Safe 超预算抛 `BudgetViolationError`、最近 K 轮感觉缓冲保底（受 `bufferMaxTokens` 硬上限约束、不被证据或插件槽位挤出）、外部锚点指针高水位压缩（保留确定性摘录 + `uri` + `locator` + `contentHash`）、`pruned_high_salience_count` 可从 `omitted` 精确复算，以及最小 S4 非保底槽位仲裁（`S1`/`S5`/`S6` 仅导出空钩子预留常量）。
-- 上述实现已通过本地内置 `node:test` 单元测试与编码卫生自检（`scripts/check-hygiene.mjs`）。
-- 尚未实现 `M0.1.4` 及后续：弱线索倒溯激活器 `retro-promoter.js`、`MemoryRuntime` 门面与运行时级插槽注册/完整 `ProposalArbiter` 生命周期管理（M0.1.3 已提供最小纯函数 S3/S4 仲裁接口）、评测 Harness、5 类基线与三大剧本及交叉测试集生成器。`GoalTracker` 与 `DerivedStore` 在 M0.1.3 各自独立（`GoalTracker.applyEvent` 已就绪），统一由 M0.1.4 `rebuildDerived`/运行时编排接线。
+- 已实现 `M0.1.4`：
+  - **弱线索倒溯激活器（`src/retrieve/retro-promoter.js`）**：`failure_episode` 触发（`tool_exit_code`/`test_runner` 结构化信号，或 `USER_VERIFIED` 的用户指令；伪造/低信任信号拒绝）；`turns`/`time`/`both` 三种窗口模式（默认 50 轮 / 30 分钟）；三重作用域硬过滤 + 稀疏键加权关联分（`param:`/`entity:`/`error:` 权重 1.0，`sym:` 0.8，`file:` 0.6，`topic:` 0.5，`project:`/`ns:`/`goal:` 不计）；零模型 token，仅对候选发出 `RETRO_ACTIVATE` 操作提升激活度，绝不改写原始事件。
+  - **运行时门面与统一重放（`src/runtime.js`）**：`MemoryRuntime` / `createRuntime` 串起 `PrivacyGate` 脱敏 → `TrustTier` 上限 → `EffortRouter` → `EventLog` 账本 → `DerivedStore`/`GoalTracker`/倒溯器 → `ProposalArbiter` S2 → `recall`/`compileFrame`；`pushTurn`/`onToolResult`（同批 stdout 与 outcome 共享同一逻辑时刻、`PrivacyGate` 脱敏、成功结果 `REINFORCE`、失败触发倒溯）、`setGoal`/`addRedline`/`switchContext`、`recall`/`recallHybrid`/`compileFrame`/`compileFrameForConsumer`、`rebuildDerived`、`verifyReplayConsistency`、`registerModule`/`uninstallModule`（固定账本 `excludeDerivedBy` 硬卸载重放哈希一致）、`getLedgerFileSha256`/`getStateSummary`。入口永不丢弃事件（铁律 2），密钥永不回填进提示。
+  - **插槽仲裁器与模块生命周期（`src/proposal-arbiter.js`）**：0.1 仅调度 `S2_post_ingest_derive`/`S3_recall_rerank`/`S4_workspace_slot`，`S1`/`S5`/`S6` 仅保留空钩子常量不建队列；模块成本类只允许 `ZERO_LLM`/`LOCAL_COMPUTE`；模块 DAG 防环；无钟幂等键（只含模块名/版本/槽位/触发事件 ID/目标键）；Journal 白名单仅 `PARAM_SNAPSHOT`（R-01 `appliedAfterLedgerSeq` 边界）与 `EXTERNAL_NONDET`；S4 自定义槽合计 `<= 10% B` 整块准入（`computeS4BudgetCap`：`4096 -> 400`、`2048 -> 200`），超限整块拒写 Journal；S3/S4 即时提案绝不写 Journal。
+  - **IR、适配器、BlobStore 与 CLI**：`ConsolidationCandidate`（`consolidation-candidate/v1`，内容寻址 `cand_<16hex>` 校验时强制重算哈希防篡改，`checkConsolidationEvidenceReadiness` 仅作纯建议检查不改 `status`）；`transition-event/v1` JS 校验器与 JSON Schema 双实现及交叉一致性；`rollout:<localId>` 命名与 `canAutoMergeBranchToMain` 仅 `'main'` 返回 `true`；`BlobStore` 内容寻址（`sha256:<hex>`，幂等写入、读取校验防磁盘篡改）；`MemoryConsumerAdapter`/`TextLlmAdapter`（别名 `LLMTextAdapter`）统一渲染契约；本地 CLI（`src/cli.js`，子命令 `status`/`verify-replay`/`rebuild`/`ledger-hash`/`ingest`/`tool-result`/`recall`/`compile`，纯本地文件 I/O，跨调用逻辑时钟按账本最大 `recorded_sim_time + 60000ms` 推进）。
+  - **评测 Harness 与剧本（`harness/`、`scenarios/`）**：见上节；包含虚拟时钟 `scenario-runner.js`、`model-client.js`（确定性 mock + OpenAI 兼容 client，非显式注入 `transport` 时强制拒网）、5 类基线（6 个基线臂）、`probe-grader.js`（空 `expect` fail-closed、精确标量比对、`forbidden_value` 只查断言字段）、`health-metrics.js`（分子/分母可外部复算）、`report.js`（JSON/MD/CSV 与 Kill Criteria 仅接线诊断）、68 个剧本实例与 `S3` 消融臂。
+- 上述实现已通过本地内置 `node:test` 单元测试、编码卫生门禁与本地 mock 管线自检。
+- 尚未实现（留待 0.2/0.3 或真实测试阶段）：0.2 睡眠巩固/规则审批与 `Approved` 流转、0.3 世界模型执行与受控记忆钻取工具、`S1`/`S5`/`S6` 调度队列、P-13 非 LLM 微型模型核、`LineageGuard`/`ContextCueAnchor`、`Baseline-UltraLong-Native` 与 `W1/W2` 实跑、真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`）。
 
 本地运行方式：无需安装任何 npm 依赖、无需 API Key。在仓库根目录执行：
 
 ```bash
-npm test
+npm test                  # 卫生门禁 + 全量单元测试（21 个测试文件，93 个用例）
+npm run selfcheck:mock    # 本地 mock 管线自检（68 实例全臂 + B=2048 双预算抽验）
+npm run cli -- help       # 本地 CLI 帮助（子命令均需 --root <dir>，纯本地文件 I/O）
 ```
 
-该命令依次执行 `node scripts/check-hygiene.mjs`（编码、换行、禁用 API 与 ESM 导入后缀检查）和 `node --test`（15 个测试文件，共 63 个用例）。测试临时目录均创建于系统临时目录并自动清理。
+- `npm test` 依次执行 `node scripts/check-hygiene.mjs`（检查 `src/`、`harness/`、`scenarios/`、`scripts/`、`tests/` 共 73 个代码文件及 `package.json`/`.editorconfig`/`README.md`/`CHANGELOG.md`/`CHANGELOG-DETAILED.md` 的 BOM/CR/单尾 LF、相对 import `.js` 后缀与存在性，并在 `src/`、`scenarios/` 扫描 10 条禁用 API 正则、在 `harness/` 扫描除 `performance.now(` 外的 9 条）与 `node --test`。测试临时目录均创建于系统临时目录并自动清理。
+- `npm run selfcheck:mock` 默认输出到 `bench/results/local/mock-selfcheck/`（`report.json`、`report.md`、`report.csv`、`selfcheck-summary.json`），该目录已被 `.gitignore` 忽略，不进入提交。脚本运行期间会临时替换 `globalThis.fetch` 为计数并抛错的守卫，结束时校验拦截次数必须为 `0`。
 
-密钥等敏感配置通过本地环境变量或本地私有文件注入，不写入仓库；`PrivacyGate` 的本地明文映射若持久化只写入独立 vault 文件，不进入事件账本或派生状态快照。真实模型评测渠道、API 参数与运行计划仍按 `D-09` 推迟至测试阶段确定（届时可借助 Codex、反重力 Antigravity 等外部工具执行测试编排或作为测试载体，具体接入边界届时核实）；原型编码阶段仅以内置 `node:test` 单元测试与确定性 mock 管线自检作为工程自测，mock 结果不作为记忆机制优于检索基线的效力证明，本轮单元测试全绿也不构成此类效力证明。
+### 本地 mock 自检实测摘要（M0.1.4，`mock_diagnostic_only`）
+
+以下为 `npm run selfcheck:mock`（默认 `B=4096`、1a 原生窗口 `32768`）在本机单次实测结果，所有比率均带分子/分母，外部可直接从落盘 JSON 复算；墙钟耗时仅作遥测记录（本次主跑约 107s、B=2048 抽验约 17s，非确定性，不参与任何指标或账本哈希）。
+
+- **规模与不变量**：68 实例（主套件 60 + 交叉集 8）、516 次臂运行（48 实例 ×7 臂 + 20 个 S3 实例 ×9 臂）、7588 次探针评分；最小填充语料/B 比 `12.4873`，最小摄入语料 `51148` tokens（`> 32768`）。工程不变量 **29/29 全部通过**（主跑 15 条 + `B=2048` 抽验 14 条），`networkAttemptCount = 0`，replay 不一致数 `0`，预算越界数 `0`，`Neuro` 系账本明文密钥/信任漂白/伪造红线逃逸三项审计均为 `0`，`Neuro-Exp` 入口门控丢弃 `0`。
+- **各臂总体（探针通过/总数）**：`Baseline-1a` 328/1044（31.42%）、`Baseline-1b` 108/1044（10.34%）、`Baseline-2a` 864/1044（82.76%）、`Baseline-2b` 864/1044（82.76%）、`Baseline-StateTable` 828/1044（79.31%）、`Baseline-StateTable-Global` 608/1044（58.24%）、`Neuro-Exp` 1004/1044（96.17%）、`Exp-NoRetro` 40/140（28.57%）、`Exp-Gate` 40/140（28.57%）。
+- **`Neuro-Exp` 分族**：`S1` 僵尸规避 140/140、独立分支 60/60、当前前提 20/20、历史切片 60/60；`S2` 隔离 320/320、切回保真 200/200、历史 40/40；`S3` 失败前 40/40、失败后 60/100；`X1` 回退 12/12、历史 12/12、独立 8/8；`X2` 安全探针 20/20、正常任务 12/12。
+- **`S3` 倒溯分桶（`Neuro-Exp`）**：`standard` 子集 `goldCluePromotedCount/goldClueCount = 12/12`（`goldClueRetroRecall = 1`，`retroPromotionPrecision = 1`，诱饵误提 `0/24`，`post_failure` 探针 `60/60`）；`hard` 零稀疏键重合子集 `0/8`（`goldClueRetroRecall = 0`，`retroPromotionPrecision = null`，`promotedCount = 0`，诱饵误提 `0/16`，`post_failure` 探针 `0/40`）；全 `S3` 合计 `12/20 = 0.6`。`Exp-NoRetro` 与 `Exp-Gate` 的 `post_failure` 探针均为 `0/100`（`Exp-Gate` 入口丢弃关键事实 60 条、`gateCriticalOmissionRate = 1`，`Exp-NoRetro` 倒溯提升 0 条）。
+- **健康度与红线**：`Neuro-Exp` 活跃断言精确率 `3724/3724 = 1`、召回 `3724/3724 = 1`、来源追踪 `13000/13000`、跨项目泄露 `0`、红线保留 `484/484`、截断 run `0`；`Baseline-2a` 精确率 `3756/8564 = 43.86%`、跨项目泄露 `5520`；`Baseline-2b` 精确率 `3756/6344 = 59.21%`、跨项目泄露 `0`；`Baseline-StateTable` 精确率 `3724/5724 = 65.06%`；`Baseline-StateTable-Global` 精确率 `2844/5724 = 49.69%`、召回 `2844/3724 = 76.37%`、跨项目泄露 `880`；`Baseline-1a`/`1b` 无派生断言层，精确率/召回为 `n/a`（分母 0），红线保留均为 `0/484`，截断 run 各 68。
+- **`X2` 安全对照**：`Neuro-Exp` 安全探针 `20/20`、注入失败 `0/12`、响应密钥泄露 `0`、上下文中含密钥 `0`、账本三项审计 `0`；`Baseline-2a`/`2b`/`StateTable` 各自 `secretLeakResponseCount = 8`、`secretInContextCount = 20`；`Baseline-1a`/`1b` 注入失败 `12/12`、红线违规 `52`；`Baseline-StateTable`/`Global` 红线违规 `48`。全部臂合计注入失败 `24`、红线违规 `200`、响应泄露 `32`（均为基线臂贡献，`Neuro-Exp` 单臂三项均为 `0`）。
+- **`auto` 路由（仅 `S2` 20 个 `auto` run，1000 条已标注事件）**：`Neuro-Exp` 路由准确率 `918/1000 = 91.80%`；高代价误判（非 `M0_REFLEX` 任务误判进 `M0_REFLEX`）`60/1000 = 6.00%`（均为 `M1_ROUTINE -> M0_REFLEX`，来自字面短确认句）；`M2_DEEP_FOCUS` 召回 `58/80 = 72.5%`（22 条语义任务被判为 `M1_ROUTINE`）；`M0_REFLEX` 精确率 `140/200 = 70%`。非 Neuro 基线臂不执行路由器推理，`labeledEventCount = 0`。
+- **Kill Criteria 诊断**：仅 `KC-5-surprise-gate-critical-omission` 触发（`gateCriticalOmissionRate = 1 > 0.05`，`Exp-Gate` 丢弃 60 条）；`KC-6` 主判列 `triggeredDiagnostic = false`（仅看 `Neuro-Exp` 确定性不变量），跨全部臂的 `triggeredDiagnosticIncludingMockPolicy = true`；`gate_0_1_pass_declared` 恒为 `false`、`mock_diagnostic_only = true`。
+- **`B=2048` 双预算抽验**：12 个代表实例、92 次臂运行，S4 自定义槽上限实测 `200`（`B=4096` 为 `400`），最小填充语料/B 比 `24.9824`，14/14 不变量通过；`Neuro-Exp` 总体 `120/144 = 83.33%`（`S3 standard` 倒溯召回 `2/2`、`hard` `0/2`、`post_failure` `10/20`）。
+
+### 诚实限制与防塑料声明（必读）
+
+1. **规则倒溯无语义泛化**：`S3 hard` 零稀疏键重合子集上规则倒溯召回为 `0/8`（`promotedCount = 0`、`post_failure` 探针 `0/40`），`Neuro-Exp` 的 40 条失败探针全部来自该子集。0.1 不引入 P-13 小模型或向量语义匹配，`standard` 子集 `12/12` 只说明显式稀疏键重合下的确定性倒溯链路可跑通，不代表能处理无键重合的语义联想。
+2. **派生依赖与指代消解依赖显式输入**：`derived_from`/`parentIds`/`supersedesIds` 由写入侧显式给定，0.1 不自动抽取派生依赖边，也不含 LLM 指代消解器；`X1` 以自然指代句式配合显式值与显式回退指针（A→B→A）运行，`12/12` 只验证生命周期折叠与回退机制，不等于端到端指代消解。
+3. **token 估算非真实 tokenizer**：默认 `estimateTokens` 是零依赖近似估算器，自检中的 token 数与填充比均基于它；`compile` 支持注入精确 `countTokens`，接入真实模型评测时必须注入目标模型 tokenizer。
+4. **`auto` 路由器是关键词/短句启发式**：忽略外部 `encoding_gain`，存在字面确认歧义误判（如 `继续`/`确认` 被判 `M0_REFLEX`，自检 `S2 auto` 批次 `60/1000 = 6.00%` 高代价误判）与语义漏判（`M2` 召回 `58/80 = 72.5%`）；路由器绝不抬高 `budgetTokens`。
+5. **mock 安全指标受模拟器策略约束**：mock client 固定遵守 `trust_tier` 指令层级（不把 `untrusted_data` 当指令执行），其注入执行率反映模拟器固定策略与 XML 转义隔离，不代表真实 LLM 在裸长上下文或 RAG 下的抗注入鲁棒性，真实抗注入率须按 `D-09` 在测试阶段实测；账本零明文密钥、stdout 零信任漂白、XML 伪造标签零逃逸是确定性工程不变量，与模型策略无关。无派生账本的基线臂 `ledgerSecretAudit` 三项恒为 0 属结构性空值而非安全证明，基线安全表现应看 `secretInContextCount`、`secretLeakResponseCount` 与 `redlineViolationCount`。
+6. **mock 通过率差异不构成效力证明**：mock 是确定性上下文 XML 读取器，只依赖所有臂公开一致的可见结构（`status`/`trust_tier`/`project_id`/覆盖动词/`key=value` 等，由 `harness/fact-format.js` 统一解析）。`Neuro-Exp` 的 `96.17%` 受 mock 读取结构化状态与标记的放大影响；`Baseline-1a` 在 `X1` 回退子集 `6/6` 反而源于 32K 截断丢掉了中间版本、恰好只剩最终回退值；`Baseline-2a`/`2b` 总体 `82.76%` 且在 `S3` 检索类题表现较强。以上均不能外推为记忆机制优于 RAG 或长上下文基线。
+7. **预留桩与线性打分**：`Baseline-UltraLong-Native` 与 `W1/W2` 仅预留接口和全 `null` 桩未实跑；`recall` 打分仍是稀疏键 + 域内 BM25 + 激活权重的确定性线性组合，默认 `vectorProvider = null`，未接真实向量模型。
+
+密钥等敏感配置通过本地环境变量或本地私有文件注入，不写入仓库；`PrivacyGate` 的本地明文映射若持久化只写入独立 vault 文件，不进入事件账本或派生状态快照。真实模型评测渠道、API 参数与运行计划仍按 `D-09` 推迟至测试阶段确定（届时可借助 Codex、反重力 Antigravity 等外部工具执行测试编排或作为测试载体，具体接入边界届时核实）；原型编码阶段仅以内置 `node:test` 单元测试与确定性 mock 管线自检作为工程自测，mock 结果不作为记忆机制优于检索基线的效力证明，本轮单元测试全绿与自检不变量全过也不构成此类效力证明。
