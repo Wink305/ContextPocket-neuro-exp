@@ -80,6 +80,7 @@
 - `docs/05-cognitive-sim-scenarios-review.md`：对第四轮「类脑记忆压测场景与仿真引擎」提案的技术评审与 0.1 剧本选型修正建议。
 - `docs/06-pluggable-modules-review.md`：对第五轮两份可插拔仿生记忆模块库提案的对比评审、13 条插件契约修正与 8 组候选模块融合方案（对应待拍板提案 `P-11`）。
 - `docs/07-tiny-biomimetic-models.md`：非 LLM 微型参数化功能模型（模块内部可训练小算法核）的初探设计与参数重放、seed 隔离契约（对应待拍板提案 `P-13`）。
+- `docs/08-tiny-models-reply1-review.md`：外部 8 个非 LLM 微型功能模型提案的对比评审、代码与数学硬伤修正、参数去肥与分梯队合并选型建议（对应待拍板提案 `P-13` 及 `P-11` 补充契约）。
 
 ## 运行时与开发环境
 

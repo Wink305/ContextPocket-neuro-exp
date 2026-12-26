@@ -64,7 +64,7 @@
 | P-10 | 跨模型适配层 `MemoryConsumerAdapter`：所有下游消费者共享同一 `MemoryRuntime` 与账本，差异只放在适配器渲染层；世界模型转移事件 schema `transition-event/v1` 与想象 rollout 分支隔离仅做 schema 与接口预留 | 待拍板（对应 D-08，详见 `PLAN.md` 11.3 节） |
 | P-11 | 可插拔模块契约与候选扩展库：6 插槽 + `ProposalArbiter` 单向仲裁、插件标签只写派生层、Proposal Journal 过滤重放实现硬卸载一致、幂等键不含时钟读数、时间统一 `nowMs()`、重排前基础分归一化、插件禁用 `SYSTEM_REDLINE` 与持久 `activation` 乘子；首批（0.1.x）候选 `LineageGuard` + `ContextCueAnchor`（`ZERO_LLM`），其余 6 方向 0.2～0.3 分批 A/B | 待拍板（详见 `docs/06-pluggable-modules-review.md` 与 `PLAN.md` 8.4 节） |
 | P-12 | 对外交付形态分层：0.1 只交付宿主无关的内核 `MemoryRuntime`（Node.js 库）+ CLI + `harness/` 压测靶场，不写特定宿主专属壳；接入真实 agent 时分层组合——Hooks（黑盒客户端用 OpenAI 兼容反向代理）接管每轮自动记忆循环，MCP Server 提供按需钻取工具，薄 Skill 仅作语义与使用说明 | 待拍板（详见 `PLAN.md` 11.4 节） |
-| P-13 | 微型参数化功能模型层（非 LLM）：模块内部允许用参数量 <= 100,000 的微型参数化模型替代硬编码常数，纯 JS 推理零外部进程；遵守在线只读/离线参数快照入 Proposal Journal 重放、训练与评测 seed 池严格隔离且特征不含裸 `eventId`、主对照为同模块启发式硬编码版、输出附 Top-3 特征贡献 | 待拍板（初探见 `docs/07-tiny-biomimetic-models.md`；外部专项征集提示词已存档 `references/`） |
+| P-13 | 微型参数化功能模型层（非 LLM）：模块内部允许用参数量 <= 100,000 的微型参数化模型替代硬编码常数，纯 JS 推理零外部进程；遵守在线只读/离线参数快照入 Proposal Journal 重放、训练与评测 seed 池严格隔离且特征不含裸 `eventId`、主对照为同模块启发式硬编码版、输出附 Top-3 特征贡献；外部首轮 8 模型评审给出梯队 A/B/C 合并选型建议与 C-14～C-18 补充契约 | 待拍板（初探见 `docs/07-tiny-biomimetic-models.md`；外部专项回复评审与合并选型见 `docs/08-tiny-models-reply1-review.md`） |
 
 ### 2.3 明确不建议在 0.1/0.2 做的事（评审结论）
 
