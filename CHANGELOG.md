@@ -15,3 +15,5 @@
 - 归档架构咨询提示词与四轮模型回复原文，便于追溯设计演进（`references/`）。
 - 归档可插拔模块设计征集提示词（`references/2026-12-26-prompt-to-gemini4neon-modules.md`）及两份独立模块库提案原文（`references/2026-12-26-modules-reply-1.md`、`references/2026-12-26-modules-reply-2.md`）。
 - 新增第五轮两份可插拔模块提案的对比评审与合并修正方案（`docs/06-pluggable-modules-review.md`），并在 `PLAN.md` 新增 8.4 节与待拍板提案 `P-11`（涵盖派生标签与账本原件隔离、Proposal Journal 过滤重放卸载、确定性幂等键、逻辑时钟毫秒尺度、信任标签与持久激活权重边界，以及 `LineageGuard`、`ContextCueAnchor` 等 8 组候选扩展的分批路线）；同步对齐 `docs/00` 提案编号 P-07～P-10 与 `PLAN.md` 一致。
+- 在 `PLAN.md` 新增 11.4 节与待拍板提案 `P-12`（对外交付形态分层：内核 Runtime + CLI + 靶场先行，宿主侧按 Hooks/反向代理、MCP、薄 Skill 分层接入）。
+- 新增非 LLM 微型参数化功能模型层初探文档（`docs/07-tiny-biomimetic-models.md`）与外部专项征集提示词（`references/2026-12-26-prompt-to-gemini4neon-tiny-models.md`），并在 `PLAN.md` 新增 8.5 节与待拍板提案 `P-13`（明确非语言模型、在线只读推理与离线参数快照重放、训练/评测 seed 隔离防泄题、对照同模块启发式基线等约束，及 6 个首发小模型原型方向）。
