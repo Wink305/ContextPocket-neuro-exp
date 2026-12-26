@@ -64,7 +64,8 @@
 .
 ├── README.md          # 项目概览与当前设计方向
 ├── PLAN.md            # 整合版总体规划（含架构与流程 Mermaid 图）
-├── CHANGELOG.md       # 变更记录
+├── CHANGELOG.md       # 版本更新速览（按里程碑要点快速浏览）
+├── CHANGELOG-DETAILED.md # 详细变更日志（含模块、接口与契约细节）
 ├── package.json       # Node.js ESM 配置与测试脚本（零运行时依赖，private）
 ├── docs/              # 立项边界、提案评审与路线草案（含未决项标记）
 ├── references/        # 外部架构咨询提示词与模型回复原文存档
