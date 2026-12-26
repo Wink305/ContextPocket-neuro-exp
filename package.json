@@ -1,0 +1,14 @@
+{
+  "name": "contextpocket-neuro-exp",
+  "version": "0.1.0",
+  "description": "Experimental external and hybrid memory architecture for agents (research prototype)",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:hygiene": "node scripts/check-hygiene.mjs",
+    "test": "node scripts/check-hygiene.mjs && node --test"
+  }
+}

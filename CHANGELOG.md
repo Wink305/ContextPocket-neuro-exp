@@ -6,6 +6,7 @@
 
 ### 新增
 
+- 实现里程碑 `M0.1.1` 与 `M0.1.2`（Node.js ESM 零外部依赖）：新增 `createClock` 单调虚拟时钟、`memory-event/v1` 事件与操作校验器、Append-only JSONL `EventLog`（fsync、seq/id 校验、前缀哈希链与截断尾恢复）、Proposal Journal 追加/排除读取器与两类载荷 schema、`PrivacyGate` 密钥/PII/高熵脱敏与本地 vault、`TrustTier` 权限矩阵与 XML 包装、`DerivedStore` 派生状态/快照与规范化 SHA-256、`SparseIndex` 三重作用域硬过滤、`BM25` 域内排序、`SUPERSEDES` 检测与冲突记录、`derived_from` 多跳脏标记传播与防环，以及统一 `rebuildDerived`（含 `featureDeps`/`trainedAgainstSnapshotDeps` 拓扑排序、中性默认值、`appliedAfterLedgerSeq` 锚点边界与最小 S2 标签校验）。新增 `scripts/check-hygiene.mjs` 门禁与 10 个 `node:test` 测试文件覆盖上述模块及确定性重放、硬卸载哈希一致性、R-01 边界和 C-16 中性默认用例；未包含 M0.1.3～M0.1.4 模块与真实模型 API 测试。
 - 拍板冻结 `P-01`～`P-13`、`C-14`～`C-18` 与 `Q1`～`Q4` 推荐方案作为 0.1 实现基线（见 `PLAN.md` 2.2 与 12.2 节），并做编码契约补充勘误：`memory-event/v1` 新增持久化字段 `supersedesIds`（默认 `[]`）保证推翻关系可凭账本确定性重放，派生层时间统一取事件 `recorded_sim_time` 或显式查询时间参数，时钟接口统一为 `clock.nowMs()`/`clock.nowIso()`，同步清理 `PLAN.md` 1.1 节残留的「不推远端」旧文字。
 - 归档面向外部编程模型的 M0.1.1～M0.1.2 开工交接提示词（`references/2026-12-26-prompt-handoff-m0.1.1-m0.1.2.md`），限定先交付时钟/schema/账本/PrivacyGate/TrustTier/派生层与统一 `rebuildDerived`/Proposal Journal/BM25/supersession/dirty-bit 与本地 `node:test` 自测，不包含 M0.1.3～M0.1.4 与真实模型 API 测试。
 
