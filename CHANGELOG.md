@@ -13,3 +13,5 @@
 - 新增对外部架构提案的多轮评审记录，覆盖混合检索、弹性预算、信任域边界、离线巩固、分支隔离、负向知识、前瞻触发器、元记忆指标、外部锚点遗忘与认知压测靶场设计（`docs/01-gemini-proposal-review.md`、`docs/03-reply2-review.md`、`docs/04-reply3-review.md`、`docs/05-cognitive-sim-scenarios-review.md`）。
 - 新增 `0.1`–`0.3` 迭代路线草案、最小数据契约与对照评测设计（`docs/02-roadmap-draft.md`）。
 - 归档架构咨询提示词与四轮模型回复原文，便于追溯设计演进（`references/`）。
+- 归档可插拔模块设计征集提示词（`references/2026-12-26-prompt-to-gemini4neon-modules.md`）及两份独立模块库提案原文（`references/2026-12-26-modules-reply-1.md`、`references/2026-12-26-modules-reply-2.md`）。
+- 新增第五轮两份可插拔模块提案的对比评审与合并修正方案（`docs/06-pluggable-modules-review.md`），并在 `PLAN.md` 新增 8.4 节与待拍板提案 `P-11`（涵盖派生标签与账本原件隔离、Proposal Journal 过滤重放卸载、确定性幂等键、逻辑时钟毫秒尺度、信任标签与持久激活权重边界，以及 `LineageGuard`、`ContextCueAnchor` 等 8 组候选扩展的分批路线）；同步对齐 `docs/00` 提案编号 P-07～P-10 与 `PLAN.md` 一致。

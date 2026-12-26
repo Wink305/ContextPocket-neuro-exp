@@ -123,7 +123,7 @@
 
 ### 2.2 推荐技术默认值（汇总 P-01～P-09，全部待拍板）
 
-以下默认值已吸收四轮外部提案、全部评审修正与跨模型/世界模型扩展设计（共 P-01～P-10，确认方式见 12.2 节）。
+以下默认值已吸收五轮外部提案、全部评审修正与跨模型/世界模型扩展设计（P-01～P-10 为 0.1 主干及前瞻接口默认项，P-11 为 0.1.x 起分批接入的可插拔模块契约与路线，确认方式见 12.2 节）。
 
 | 提案号 | 推荐默认值 | 来源与修正说明 |
 |---|---|---|
@@ -137,6 +137,7 @@
 | P-08 | 元记忆进 0.1（修订口径）：`slot_coverage`（槽位覆盖率，主）+ `query_key_coverage`（辅）、`unresolved_conflicts`、`source_drift_count`（替代纯天数 staleness）、`pruned_high_salience_count`；冲突硬约束是**显式披露来源**而非禁言 | 第三轮评审 |
 | P-09 | 0.1 靶场优先三大剧本：**S1 地基抽离级联修订、S2 AB-AC 显式语境切换、S3 延迟引爆倒溯捞回**；虚拟时钟注入（禁 `Date.now()` 驱动业务逻辑）；基线含 1a/1b/2a/2b/StateTable，并预留 `Baseline-UltraLong-Native`（原生 1M/4M 直塞）对照臂与冷/暖缓存双工况 | 第四轮评审 + 1.4 节超长窗口对标扩展 |
 | P-10 | 跨模型适配层 `MemoryConsumerAdapter`：所有下游消费者（LLM 文本提示、VLM 图文卡片、世界模型状态/转移约束）共享同一 `MemoryRuntime` 与账本，差异只放在适配器渲染层；世界模型专用转移事件 schema `transition-event/v1` 与想象 rollout 分支隔离仅做 schema 与接口预留（0.1–0.2 不写重实现） | 11.3 节，D-08 落地接口提案 |
+| P-11 | 可插拔模块契约与候选扩展库：6 插槽（`S1`–`S6`）+ `ProposalArbiter` 单向仲裁；插件标签只写派生层不写账本原件；引入 Proposal Journal 过滤重放实现硬卸载一致性；幂等键只含触发事件 ID 不含时钟读数；时间尺度统一 `nowMs()`；重排前 `baseScore` 归一化到 `[0,1]`；插件禁用 `SYSTEM_REDLINE` 标签与持久 `activation` 乘子；grounded 锚点排除 `tool_stdout` 自由文本。首批（0.1.x）候选为 `LineageGuard` 与 `ContextCueAnchor`（均 `ZERO_LLM`），其余 6 个方向按 0.2～0.3 分批 A/B（详见 8.4 节与 `docs/06`） | 第五轮模块提案合并评审（`docs/06-pluggable-modules-review.md`）；待拍板 |
 
 ---
 
@@ -661,6 +662,26 @@ ContextPocket-neuro-exp/
 - **零依赖目标**：0.1 核心 `src/` 只用 Node 内置模块（`node:fs`、`node:crypto`、`node:path`、`node:test`）；若未来引入向量 provider 或 SQLite，放进可插拔 adapter 并记入 `package.json` 可选依赖。
 - **可复现哈希**：`computePrefixHash` 与内容哈希统一对稳定序列化（key 字典序排序）的 UTF-8 字符串做 SHA-256，消除对象键顺序差异导致的假漂移。
 
+### 8.4 可插拔扩展模块契约（候选提案 P-11，待拍板）
+
+在不重写 8.1–8.3 主干 11 项能力的前提下，可插拔功能模块统一挂在 6 个生命周期插槽：`S1_pre_ingest`（PrivacyGate 后、落盘前只读观测）、`S2_post_ingest_derive`（落盘后派生）、`S3_recall_rerank`（scope 白名单与初筛后重排/补召建议）、`S4_workspace_slot`（工作台自定义槽位申报）、`S5_post_action_feedback`（结构化反馈后建议）、`S6_sleep_batch`（离线睡眠批次，唯一允许 `LLM_OFFLINE` 调模型的插槽）。模块间禁止直接引用或回调，只返回 `Proposal[]` 给 `ProposalArbiter` 仲裁；`costClass` 分为 `ZERO_LLM`、`LOCAL_COMPUTE`、`LLM_OFFLINE`、`LLM_INLINE_BOUNDED`（本候选库中为 0 个）。每个模块独立维护调参面板、遥测字段、正反向成对 A/B 指标与模块级 Kill Criterion，可单独启用、调参、升级与关闭。
+
+插件与主干契约的强制边界（候选约束，对应 `P-11`）：
+
+- **账本原件隔离**：`S1` 等插件产出的标签一律写入派生标签层（带 `derivedBy` 与 `idempotencyKey`），绝不回写 JSONL 审计账本原件字段。
+- **Proposal Journal 与硬卸载一致性**：被 Arbiter 接受的非私有状态变更 Proposal 记入本地提案流水日志（Proposal Journal）；硬卸载某模块通过 `rebuildDerived({ excludeDerivedBy })` 过滤重放审计账本与剩余 Proposal，保证派生状态哈希与「从未安装该模块」一致。`LLM_OFFLINE` 已接受载荷在重放时直接复用日志记录，不重新调用模型。
+- **幂等与时间尺度**：`idempotencyKey` 统一由模块版本、插槽、触发输入事件 ID 与目标键拼成（不含处理时 `clockNow`）；过期、窗口与遗忘衰减统一使用 `clock.nowMs()` 逻辑毫秒差，轮次序号仅用账本 `seq`（响应 `FAST_FORWARD` 时间快进）。
+- **信任与分数边界**：插件自定义槽位与标签禁止使用 `SYSTEM_REDLINE` 信任标签（用槽位 `priority` 与 `kind = "runtime_notice"` 控制展示顺序）；来源审计的 grounded 锚点只认 `USER_VERIFIED`（入口确定性规则判定）与 `tool_exit_code` / `test_runner` 结构化结论，不认 `tool_stdout` 自由文本。S3 重排前主干先把基础分归一化到 `baseScore ∈ [0,1]`，插件 `total_delta` 截断于 `[-0.25, +0.25]`，对 `USER_VERIFIED` 与红线禁止净负 delta。插件不得直接改写持久 `activation` 乘子，也不得做「召回未引用即惩罚」的负向抑制。
+- **单候选池补召与规则拆分**：S3 明确区分 `rerank_score_delta`（仅池内重排）与 `propose_candidate_injection`（补召池外候选，仍需过 Arbiter 白名单与废弃状态过滤）；图式拆分新规则一律以 `Quarantined` 进入审批，且仅在已批准子规则 `conditionScope` 并集确定性覆盖旧规则范围时才替代旧规则（反例计数按任务 Episode 去重）。
+
+候选扩展方向与分批 A/B 顺序（详细裁决与 13 条修正见 `docs/06-pluggable-modules-review.md`）：
+
+| 批次 | 候选模块（暂定融合名） | 成本级别 | 目标剧本与定位 |
+|---|---|---|---|
+| 首批（0.1.x，0.1 主干验收后） | `LineageGuard`（来源血统审计）、`ContextCueAnchor`（IDF 加权情境线索重排） | `ZERO_LLM` | 防幻觉自举与 stdout 注入漂白（微剧本 `M-Echo`、`M-InjectLaunder`）；同项目跨子域串味抑制（`S2` 子域变体、`S6`） |
+| 0.2 批 | `EpisodeBoundary`（事件边界切分）、`TopologyLoci`（轻量文件拓扑补召）、`SpacingPolicy`（间隔排程衰减）；可选低优先级实验 `ReconsolidationReval`（纠错相关标脏） | `ZERO_LLM` / `LOCAL_COMPUTE` | 滚动压缩对齐语义边界、零词重叠邻域召回（`M-ZeroOverlap`）、冷门高危规则跨月保持（`S7` 时间快进） |
+| 0.2 末–0.3 批 | `SchemaRefactor`（图式顺应拆分）、`FuturePreplay`（离线情景未来预演） | `LLM_OFFLINE`（在线零模型开销） | 规则条件范围拆分与演进（`M-Paradigm`）、复合陷阱变体前瞻避坑（`M-NearMiss`）；预演卡严格隔离于 `rollout:efs_*` 分支 |
+
 ---
 
 ## 9. 认知压测靶场（Cognitive Sim Harness）
@@ -1027,4 +1048,5 @@ flowchart TB
 - `docs/03-reply2-review.md`：第二轮（M0/M1/M2 努力路由、反射降级、仿真约束弹性化）评审。
 - `docs/04-reply3-review.md`：第三轮（CoW 分支、负向记忆否决闸、前瞻触发、元记忆仪表盘、可重构遗忘）评审。
 - `docs/05-cognitive-sim-scenarios-review.md`：第四轮（6 类认知压测剧本与 Cognitive Sim Harness）评审。
-- `references/`：发给外部模型的首轮提示词及第 1～4 轮回复原文完整存档。
+- `docs/06-pluggable-modules-review.md`：第五轮可插拔模块库（两份独立提案对比合并）评审，含 13 条插件契约修正、8 组模块融合裁决与卸载一致性测试矩阵。
+- `references/`：发给外部模型的首轮及模块化征集提示词、第 1～4 轮回复原文与第五轮两份模块提案原文完整存档。

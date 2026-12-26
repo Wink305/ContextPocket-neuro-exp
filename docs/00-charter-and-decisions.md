@@ -58,10 +58,11 @@
 | P-04 | 混合召回：稀疏作用域键硬过滤 + BM25 为 0.1 底座；向量检索作可插拔 provider | 待拍板 |
 | P-05 | `branch_id` / `perspective_id` 进 0.1 schema 且读路径同步过滤；CoW 祖先继承与 MERGE 放 0.2，跨分支 Diff 只产 `proposed` 假设 | 待拍板 |
 | P-06 | `cognitive_mode` / `encoding_gain` / `BudgetProfile` 透传；高水位滚动压缩 + PinnedVariables；评测区分 oracle / auto 模式；预埋 4 个前瞻接口（`TrustTier`、操作流、`Provenance + checkpointHash`、载体无关 IR） | 待拍板 |
-| P-07 | 信任上界优先于 `encoding_gain`；`FailureEpisode` 只接结构化可信失败信号；0.1/0.2 禁止硬否决闸（0.2 仅提示卡并测误拦截率）；元记忆按修订口径进 0.1（槽位覆盖率、`source_drift_count`、冲突披露而非禁言） | 待拍板 |
-| P-08 | 0.1 靶场优先 S1 地基抽离、S2 AB-AC 显式语境切换、S3 延迟引爆（审计流水版）三剧本；虚拟时钟注入；公平基线 1a/1b/2a/2b/StateTable；不在 0.1 考 M0 命中率（「仿真场景」定义为类脑认知压测剧本已在外部追问中明确） | 仿真定义已明确；0.1 选型待拍板 |
-| P-09 | 基线预留 `Baseline-UltraLong-Native`（原生 1M/4M 直塞）对照臂，并按 W1 静态暖缓存 / W2 动态变更冷前缀双工况核算四维帕累托 | 待拍板（0.2 末期起实测，需 API 预算） |
-| P-10 | 跨模型适配层 `MemoryConsumerAdapter` 与世界模型 `transition-event/v1`（`predictionError`、内容寻址 Blob 引用、`branch_id = rollout:*` 隔离）在 0.1 只落接口与 schema | 待拍板（对应 D-08，详见 `PLAN.md` 11.3 节） |
+| P-07 | 信任与安全：`TrustTier` 优先于 `encoding_gain`；负向记录 `FailureEpisode` 只接**结构化可信信号**（退出码/测试 runner/当前用户指令）；0.1/0.2 **禁止硬否决闸**（0.2 仅 advisory 卡片并测误拦截率） | 待拍板 |
+| P-08 | 元记忆进 0.1（修订口径）：`slot_coverage`（槽位覆盖率，主）+ `query_key_coverage`（辅）、`unresolved_conflicts`、`source_drift_count`（替代纯天数 staleness）、`pruned_high_salience_count`；冲突硬约束是**显式披露来源**而非禁言 | 待拍板 |
+| P-09 | 0.1 靶场优先三大剧本：**S1 地基抽离级联修订、S2 AB-AC 显式语境切换、S3 延迟引爆倒溯捞回**；虚拟时钟注入（禁 `Date.now()` 驱动业务逻辑）；基线含 1a/1b/2a/2b/StateTable，并预留 `Baseline-UltraLong-Native`（原生 1M/4M 直塞）对照臂与冷/暖缓存双工况 | 仿真定义已明确；0.1 选型待拍板 |
+| P-10 | 跨模型适配层 `MemoryConsumerAdapter`：所有下游消费者共享同一 `MemoryRuntime` 与账本，差异只放在适配器渲染层；世界模型转移事件 schema `transition-event/v1` 与想象 rollout 分支隔离仅做 schema 与接口预留 | 待拍板（对应 D-08，详见 `PLAN.md` 11.3 节） |
+| P-11 | 可插拔模块契约与候选扩展库：6 插槽 + `ProposalArbiter` 单向仲裁、插件标签只写派生层、Proposal Journal 过滤重放实现硬卸载一致、幂等键不含时钟读数、时间统一 `nowMs()`、重排前基础分归一化、插件禁用 `SYSTEM_REDLINE` 与持久 `activation` 乘子；首批（0.1.x）候选 `LineageGuard` + `ContextCueAnchor`（`ZERO_LLM`），其余 6 方向 0.2～0.3 分批 A/B | 待拍板（详见 `docs/06-pluggable-modules-review.md` 与 `PLAN.md` 8.4 节） |
 
 ### 2.3 明确不建议在 0.1/0.2 做的事（评审结论）
 
