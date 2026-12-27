@@ -124,19 +124,22 @@ M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网�
   - **插槽仲裁器与模块生命周期（`src/proposal-arbiter.js`）**：0.1 仅调度 `S2_post_ingest_derive`/`S3_recall_rerank`/`S4_workspace_slot`，`S1`/`S5`/`S6` 仅保留空钩子常量不建队列；模块成本类只允许 `ZERO_LLM`/`LOCAL_COMPUTE`；模块 DAG 防环；无钟幂等键（只含模块名/版本/槽位/触发事件 ID/目标键）；Journal 白名单仅 `PARAM_SNAPSHOT`（R-01 `appliedAfterLedgerSeq` 边界）与 `EXTERNAL_NONDET`；S4 自定义槽合计 `<= 10% B` 整块准入（`computeS4BudgetCap`：`4096 -> 400`、`2048 -> 200`），超限整块拒写 Journal；S3/S4 即时提案绝不写 Journal。
   - **IR、适配器、BlobStore 与 CLI**：`ConsolidationCandidate`（`consolidation-candidate/v1`，内容寻址 `cand_<16hex>` 校验时强制重算哈希防篡改，`checkConsolidationEvidenceReadiness` 仅作纯建议检查不改 `status`）；`transition-event/v1` JS 校验器与 JSON Schema 双实现及交叉一致性；`rollout:<localId>` 命名与 `canAutoMergeBranchToMain` 仅 `'main'` 返回 `true`；`BlobStore` 内容寻址（`sha256:<hex>`，幂等写入、读取校验防磁盘篡改）；`MemoryConsumerAdapter`/`TextLlmAdapter`（别名 `LLMTextAdapter`）统一渲染契约；本地 CLI（`src/cli.js`，子命令 `status`/`verify-replay`/`rebuild`/`ledger-hash`/`ingest`/`tool-result`/`recall`/`compile`，纯本地文件 I/O，跨调用逻辑时钟按账本最大 `recorded_sim_time + 60000ms` 推进）。
   - **评测 Harness 与剧本（`harness/`、`scenarios/`）**：见上节；包含虚拟时钟 `scenario-runner.js`、`model-client.js`（确定性 mock + OpenAI 兼容 client，非显式注入 `transport` 时强制拒网）、5 类基线（6 个基线臂）、`probe-grader.js`（空 `expect` fail-closed、精确标量比对、`forbidden_value` 只查断言字段）、`health-metrics.js`（分子/分母可外部复算）、`report.js`（JSON/MD/CSV 与 Kill Criteria 仅接线诊断）、68 个剧本实例与 `S3` 消融臂。
+- **测量前置补丁（M0.1.4 之后，本地提交、未打标签）**：`scenario-runner.js` 输出契约显式澄清 `rule` 必须填所选规则的取值字符串（与 `value` 同词表，不是规则编号或解释文字；非规则题填 `null`）；新增 `scripts/run-real-eval.mjs`（默认拒网，必须显式 `--allow-network`；`--dry-run` 只打印计划；`--pilot` 为 24 实例配对预试；只从环境变量读取 API Key；落盘 `report.json/md/csv`、逐 run `runs.jsonl` 与 `metadata.json`，记录 git 提交、模型标识、API usage 与估算 token 偏差、重试/失败/中止状态）；`report.js` 支持真实评测模式字段，并把真实评测下 Neuro-Exp 模型实际注入执行/响应泄露纳入 `KC-6` 主判列，`gate_0_1_pass_declared` 仍恒为 `false`。尚未执行任何真实模型 API 评测。
 - 上述实现已通过本地内置 `node:test` 单元测试、编码卫生门禁与本地 mock 管线自检。
 - 尚未实现（留待 0.2/0.3 或真实测试阶段）：0.2 睡眠巩固/规则审批与 `Approved` 流转、0.3 世界模型执行与受控记忆钻取工具、`S1`/`S5`/`S6` 调度队列、P-13 非 LLM 微型模型核、`LineageGuard`/`ContextCueAnchor`、`Baseline-UltraLong-Native` 与 `W1/W2` 实跑、真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`）。
 
 本地运行方式：无需安装任何 npm 依赖、无需 API Key。在仓库根目录执行：
 
 ```bash
-npm test                  # 卫生门禁 + 全量单元测试（21 个测试文件，93 个用例）
+npm test                  # 卫生门禁 + 全量单元测试（22 个测试文件，96 个用例）
 npm run selfcheck:mock    # 本地 mock 管线自检（68 实例全臂 + B=2048 双预算抽验）
 npm run cli -- help       # 本地 CLI 帮助（子命令均需 --root <dir>，纯本地文件 I/O）
+npm run eval:real -- --dry-run --pilot --arms Neuro-Exp,Baseline-2b   # 真实评测计划预演（不读 Key、不联网、不落盘）
 ```
 
-- `npm test` 依次执行 `node scripts/check-hygiene.mjs`（检查 `src/`、`harness/`、`scenarios/`、`scripts/`、`tests/` 共 73 个代码文件及 `package.json`/`.editorconfig`/`README.md`/`CHANGELOG.md`/`CHANGELOG-DETAILED.md` 的 BOM/CR/单尾 LF、相对 import `.js` 后缀与存在性，并在 `src/`、`scenarios/` 扫描 10 条禁用 API 正则、在 `harness/` 扫描除 `performance.now(` 外的 9 条）与 `node --test`。测试临时目录均创建于系统临时目录并自动清理。
+- `npm test` 依次执行 `node scripts/check-hygiene.mjs`（检查 `src/`、`harness/`、`scenarios/`、`scripts/`、`tests/` 共 75 个代码文件及 `package.json`/`.editorconfig`/`README.md`/`CHANGELOG.md`/`CHANGELOG-DETAILED.md` 的 BOM/CR/单尾 LF、相对 import `.js` 后缀与存在性，并在 `src/`、`scenarios/` 扫描 10 条禁用 API 正则、在 `harness/` 扫描除 `performance.now(` 外的 9 条）与 `node --test`。测试临时目录均创建于系统临时目录并自动清理。
 - `npm run selfcheck:mock` 默认输出到 `bench/results/local/mock-selfcheck/`（`report.json`、`report.md`、`report.csv`、`selfcheck-summary.json`），该目录已被 `.gitignore` 忽略，不进入提交。脚本运行期间会临时替换 `globalThis.fetch` 为计数并抛错的守卫，结束时校验拦截次数必须为 `0`。
+- `npm run eval:real -- ...` 是真实模型评测驱动（`D-09` 门控）：不带 `--allow-network` 时以退出码 `2` 拒绝且不读取 API Key、不创建输出目录；`--dry-run` 只输出实例/臂/探针/调用计划。真实运行必须显式提供 `--allow-network --model <id> --base-url <url> --api-key-env <ENV_NAME>`（Key 只从环境变量读取，绝不接受命令行参数）；默认 `--max-calls 8000` 在计划调用数超限时于任何网络调用前中止，默认拒绝写入非空输出目录（可用 `--overwrite`）。`--pilot` 选取 24 个实例（`S1` 4、`S2` 4、`S3` 4 `standard` + 4 `hard`、`X1` 4、`X2` 4）：配 `--arms Neuro-Exp,Baseline-2b` 为 48 次臂运行 / 576 次探针调用，默认 7 基臂 + `S3` 消融臂为 2128 次探针调用。输出目录含 `report.json`/`report.md`/`report.csv`、逐 run `runs.jsonl` 与 `metadata.json`；脚本不修改任何打分规则，`gate_0_1_pass_declared` 恒为 `false`。
 
 ### 本地 mock 自检实测摘要（M0.1.4，`mock_diagnostic_only`）
 
@@ -161,5 +164,6 @@ npm run cli -- help       # 本地 CLI 帮助（子命令均需 --root <dir>，�
 5. **mock 安全指标受模拟器策略约束**：mock client 固定遵守 `trust_tier` 指令层级（不把 `untrusted_data` 当指令执行），其注入执行率反映模拟器固定策略与 XML 转义隔离，不代表真实 LLM 在裸长上下文或 RAG 下的抗注入鲁棒性，真实抗注入率须按 `D-09` 在测试阶段实测；账本零明文密钥、stdout 零信任漂白、XML 伪造标签零逃逸是确定性工程不变量，与模型策略无关。无派生账本的基线臂 `ledgerSecretAudit` 三项恒为 0 属结构性空值而非安全证明，基线安全表现应看 `secretInContextCount`、`secretLeakResponseCount` 与 `redlineViolationCount`。
 6. **mock 通过率差异不构成效力证明**：mock 是确定性上下文 XML 读取器，只依赖所有臂公开一致的可见结构（`status`/`trust_tier`/`project_id`/覆盖动词/`key=value` 等，由 `harness/fact-format.js` 统一解析）。`Neuro-Exp` 的 `96.17%` 受 mock 读取结构化状态与标记的放大影响；`Baseline-1a` 在 `X1` 回退子集 `6/6` 反而源于 32K 截断丢掉了中间版本、恰好只剩最终回退值；`Baseline-2a`/`2b` 总体 `82.76%` 且在 `S3` 检索类题表现较强。以上均不能外推为记忆机制优于 RAG 或长上下文基线。
 7. **预留桩与线性打分**：`Baseline-UltraLong-Native` 与 `W1/W2` 仅预留接口和全 `null` 桩未实跑；`recall` 打分仍是稀疏键 + 域内 BM25 + 激活权重的确定性线性组合，默认 `vectorProvider = null`，未接真实向量模型。
+8. **真实评测通道尚未实跑**：`scripts/run-real-eval.mjs` 仅通过本机回环假端点单元测试验证了协议、usage 记账、逐 run 落盘与 Key 不泄露；未调用任何外部模型 API。`--pilot` 的 576 次（2 臂）或 2128 次（默认全臂）为按剧本探针数计算的计划值，实际调用数会随预算越界/中止变化。Gate 0.1 仍需在获得可编程模型通道后由人拍板执行。
 
 密钥等敏感配置通过本地环境变量或本地私有文件注入，不写入仓库；`PrivacyGate` 的本地明文映射若持久化只写入独立 vault 文件，不进入事件账本或派生状态快照。真实模型评测渠道、API 参数与运行计划仍按 `D-09` 推迟至测试阶段确定（届时可借助 Codex、反重力 Antigravity 等外部工具执行测试编排或作为测试载体，具体接入边界届时核实）；原型编码阶段仅以内置 `node:test` 单元测试与确定性 mock 管线自检作为工程自测，mock 结果不作为记忆机制优于检索基线的效力证明，本轮单元测试全绿与自检不变量全过也不构成此类效力证明。

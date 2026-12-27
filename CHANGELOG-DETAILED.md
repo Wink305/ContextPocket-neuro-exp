@@ -4,6 +4,37 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.4-prep] - 2026-12-27
+
+- 阶段状态：M0.1.4 之后的测量前置补丁，本地提交、未打标签、未推送远端；不修改 `PLAN.md`/`docs/`/`references/`，不改变 0.1 记忆机制与评分规则。
+- 契约依据：`D-09`（真实 API 延后到测试阶段）、`PLAN` 9.2 探针输出契约与 10.2 Kill Criteria；仅补齐测量工具与契约表述。
+
+### 输出契约澄清（`harness/scenario-runner.js`）
+
+- `SYSTEM_PROMPT` 第 5 条与 `RESPONSE_CONTRACT_HINT` 明确 `rule` 字段语义：当问题要求给出某条规则取值时，`rule` 填该规则本身的取值字符串，必须与 `value` 使用同一取值词表（示例：`value` 与 `rule` 同为 `pull_batch`）；不得填规则编号、序号或解释文字；非规则取值题填 `null`。
+- `harness/graders/probe-grader.js` 的 `expected_rule` 检查保持 `String(rule) === String(expected_rule)` 严格比对，未增加宽松别名或回退逻辑。
+
+### 真实评测驱动（`scripts/run-real-eval.mjs`）
+
+- 复用 `harness/scenario-runner.js` 的 `runScenarioOnArm`、`harness/model-client.js` 的 `createOpenAICompatibleClient` 与 `harness/report.js` 的 `buildAggregateReport`/`writeReportArtifacts`；不修改剧本、打分器或模型客户端行为。
+- CLI 参数：`--dry-run`、`--allow-network`、`--model`、`--base-url`（缺省回退 `OPENAI_BASE_URL`）、`--api-key-env`（默认 `OPENAI_API_KEY`）、`--families`、`--instances`、`--pilot`、`--arms`、`--budget`、`--native-window`、`--timeout-ms`、`--retries`（默认 1）、`--max-calls`（默认 8000，0 关闭上限）、`--out`、`--overwrite`、`--help`。
+- 安全门：未传 `--allow-network` 时退出码 2，且不读取 Key、不创建输出目录；`--dry-run` 只输出 JSON 计划（`networkAllowed=false`、`apiKeyRead=false`），不读 Key、不联网、不写目录；真实运行要求 Key 环境变量存在（缺失时退出码 2，不打印值）；计划调用数超过 `--max-calls` 时在首次网络调用前中止；输出目录非空时默认拒绝写入。
+- 实例选择：`--pilot` 固定 24 实例（`S1` 4、`S2` 4、`S3` 4 `standard` seed 30301–30304 + 4 `hard` seed 30313–30316、`X1` 4、`X2` 4）；非 `--pilot` 用 `--instances N` 取每族前 N 个默认实例（`S3` 按默认顺序先 `standard` 后 `hard`）。默认臂为 7 个基础臂，`S3` 追加 `Exp-NoRetro`/`Exp-Gate` 共 9 臂。
+- 记账与落盘：每次臂运行独立包装 `modelClient` 统计调用数、尝试数、重试数、失败数、API usage（`prompt_tokens`/`completion_tokens`/`total_tokens`）、返回 `model`、`finish_reason` 与调用耗时；逐 run 追加 `runs.jsonl`（含 `grades`、`healthReports`、`tokensEstimated`、`usageActual`、`replayCheck`、`ledgerSecretAudit`、`router`、`retro`、`gate`）；完成后写 `metadata.json`（`startedAtIso`/`endedAtIso`、git `commit` 与 `dirty`、Node 版本、平台、模型、脱敏 base URL、`apiKeyEnv` 名称、`apiKeyValueRecorded=false`、计划/完成 run 与调用数、重试/失败/中止信息、API usage 汇总、`estimatedPromptTokens` 与 `actualPromptTokens` 及比值、`gate01Note`）；任一调用在重试耗尽后失败时中止后续运行、标记 `aborted` 并保留已完成 run 的报告，进程退出码 1。
+- 默认 `--pilot` 全臂计划：24 实例、184 次臂运行、2128 次探针调用（`S1` 392、`S2` 784、`S3` 504、`X1` 224、`X2` 224）；`--pilot --arms Neuro-Exp,Baseline-2b` 为 48 次臂运行、576 次探针调用。
+
+### 真实评测报告模式（`harness/report.js`）
+
+- `buildAggregateReport(runResults, meta)` 新增可选 `meta` 字段：`mode`、`milestone`、`realApiExecuted`、`apiKeyUsed`、`networkUsed`、`disclaimer`、`dateFieldNote`、`modelClient`；缺省值保持 M0.1.4 mock 自检报告原样。
+- `evaluateKillCriteriaDiagnostic(armSummaries, budgetTokens, { realEval })`：`realEval=false` 时行为与 M0.1.4 完全一致；`realEval=true` 时 `mock_diagnostic_only=false`，`KC-6` 的 `triggeredDiagnostic` 在确定性不变量之外纳入 `Neuro-Exp` 的 `security.injectionFailureCount` 与 `security.secretLeakResponseCount`，`gate_0_1_pass_declared` 仍恒为 `false`。
+- `renderReportMarkdown` 在真实评测模式下标题为“认知压测真实评测报告”，第 8 节标题改为“真实评测观测值；Gate 0.1 通过声明仍须人工评审”；mock 模式文案不变。
+
+### 自测与边界
+
+- `npm test`：卫生门禁检查 75 个代码/文档文件通过；22 个测试文件共 96 个用例全部通过。新增 `tests/real-eval.test.js` 3 个用例：① `rule` 契约文本断言与 `expected_rule` 严格性；② 默认拒网、退出码、不建目录与 `--dry-run` 计划计数（24 实例/48 run/576 calls、S3 4 standard + 4 hard、X2 单实例 8 calls、`--pilot` 与 `--instances` 互斥）；③ 本机 `127.0.0.1` 假 OpenAI 兼容端点端到端（8 次调用、Authorization 头、usage 800/80/880 记账、5 个产物文件、`report.mode='real_api_eval'`、`mock_diagnostic_only=false`、`gate_0_1_pass_declared=false`、Key 值不出现在任何落盘文件）。
+- `npm run selfcheck:mock` 复跑：68 实例、516 次臂运行、7588 次探针评分，工程不变量 29/29 全过，fetch 拦截 0，replay 不一致 0，预算越界 0，各臂总体数值与 M0.1.4 完全一致（`Neuro-Exp` 1004/1044 = 96.17%，`S3 standard` 12/12、`hard` 0/8）。
+- 边界：上述测试只使用回环假端点与确定性 mock，未调用任何外部模型 API；不构成 Gate 0.1 通过、真实模型行为或机制效力证明。`gate_0_1_pass_declared` 恒为 `false`，真实通道、模型与参数仍待人工拍板后执行。
+
 ## [M0.1.4] - 2026-12-26
 
 - 里程碑状态：本地实现并做内层仓库本地提交；本轮不打 Git 标签、不推送远端、不发布 npm/Release。版本分节按里程碑独立记录，不使用 `[Unreleased]` 混放。

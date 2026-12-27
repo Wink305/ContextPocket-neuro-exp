@@ -4,6 +4,14 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [M0.1.4-prep] - 2026-12-27
+
+- 阶段状态：M0.1.4 之后的测量前置补丁（本地提交、未打 Git 标签、未推送远端）；不改变 0.1 主干记忆机制、不修改 `PLAN.md`/`docs/`/`references/`，也不放宽任何评分断言。
+- **输出契约澄清**：`harness/scenario-runner.js` 的 `SYSTEM_PROMPT` 与 `RESPONSE_CONTRACT_HINT` 明确 `rule` 必须填所选规则的取值字符串（与 `value` 同词表，例如两者同为 `pull_batch`），不得填规则编号、序号或解释文字，非规则题填 `null`；`probe-grader.js` 的 `expected_rule` 严格字符串比对保持不变。
+- **真实评测驱动（`scripts/run-real-eval.mjs`）**：默认拒网（未传 `--allow-network` 以退出码 2 拒绝，不读 Key、不建输出目录）；`--dry-run` 只打印实例/臂/探针/调用计划；Key 只从 `--api-key-env` 指定环境变量读取，绝不接受命令行参数；`--max-calls` 默认 8000 超限前置中止；`--pilot` 为 24 实例（`S1` 4、`S2` 4、`S3` 4 `standard` + 4 `hard`、`X1` 4、`X2` 4），配 `--arms Neuro-Exp,Baseline-2b` 计划 48 次臂运行/576 次探针调用，默认全臂 2128 次；输出 `report.json`/`report.md`/`report.csv`、逐 run `runs.jsonl` 与 `metadata.json`（git 提交与 dirty、模型、base URL 脱敏、API usage、估算 token 偏差、重试/失败/中止）。`package.json` 增加 `eval:real` 脚本。
+- **真实评测报告模式**：`harness/report.js` 支持 `meta` 覆盖 `mode`/`realApiExecuted`/`apiKeyUsed`/`networkUsed`/`modelClient`/`disclaimer`；真实评测下 `killCriteriaDiagnostic.mock_diagnostic_only=false`，`KC-6` 主判列纳入 Neuro-Exp 模型实际注入执行与响应泄露，`gate_0_1_pass_declared` 仍恒为 `false`（不自动宣布 Gate 0.1 通过）。
+- **自测与边界**：`npm test` 卫生门禁检查 75 个文件通过，22 个测试文件共 96 个用例全部通过（新增 3 个用例覆盖契约、拒网/dry-run 计划、回环假端点端到端与 Key 不落盘）；`npm run selfcheck:mock` 保持 68 实例/516 臂运行/7588 次评分、工程不变量 29/29 全过、fetch 拦截 0、`Neuro-Exp` 1004/1044，数值与 M0.1.4 一致。未执行任何外部模型 API 调用；脚本与单测不构成 Gate 0.1 通过或机制效力证明，真实通道仍待拍板。
+
 ## [M0.1.4] - 2026-12-26
 
 - 里程碑状态：本地实现并做内层仓库本地提交（本轮未打 Git 标签、未推送远端、未发布 npm/Release）。
