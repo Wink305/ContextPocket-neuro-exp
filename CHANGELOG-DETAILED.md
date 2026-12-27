@@ -4,6 +4,46 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.5-1] - 2026-12-27
+
+- 阶段状态：M0.1.5-1 测量口径升级，本地提交、未打 Git 标签、未推送远端；不修改 `PLAN.md`/`docs/`/`references/`，不改变 0.1 记忆机制与评分规则，不放宽任何打分断言。
+- 口径依据：Gate 0.1 主判统一去上帝视角（`router_mode=auto`），`oracle` 仅作上限诊断；干扰侵入率与配对统计纳入 Gate 0.1 强制项机器检查；`PLAN` 10.2 的 `KC-1`～`KC-6` 判定公式本身未改动。
+
+### 配对统计模块（`harness/paired-stats.js`，新建）
+
+- 导出常量：`PAIRED_STATS_SCHEMA = 'neuro-paired-stats/v1'`、`DEFAULT_BOOTSTRAP_RESAMPLES = 2000`、`DEFAULT_BOOTSTRAP_SEED = 20261227`、`PREREGISTERED_COMPARATORS = ['Baseline-2b', 'Baseline-StateTable', 'Baseline-2a', 'Baseline-1a']`。
+- 导出函数：`mcnemarExact({ b, c })`、`createSeededPrng(seed)`、`buildPairedProbeOutcomes(runResults, armA, armB)`、`clusterBootstrapPairedDiff(pairs, options)`、`buildPairedComparisons(runResults, options)`。
+- `mcnemarExact`：双侧精确二项检验，只统计不一致对（`b` = A 过 B 不过，`c` = A 不过 B 过）；`n = b + c = 0` 或 `b === c` 返回 `1`；用 log-gamma 与对数组合数累加避免大数溢出，结果上限截断为 `1`。已知值校验：`{b:10,c:0} -> 0.001953125`、`{b:5,c:0} -> 0.0625`、`{b:2,c:5} -> 0.453125`。
+- 配对键：按 `${scenarioKey}::${probeId}` 取唯一探针结果（同键重复只取首次），返回 `{ pairs, unpairedA, unpairedB, armAProbeCount, armBProbeCount }`。
+- `clusterBootstrapPairedDiff`：按 `scenarioKey` 聚合为簇并按簇键排序，用固定 seed 的确定性 PRNG（`mulberry32` 风格）有放回重采样 `clusterCount` 个簇，默认 `2000` 次、`alpha = 0.05`，用线性插值取 `2.5%`/`97.5%` 百分位作为 95% CI；空输入返回全 `null` 与 `resamples: 0`。
+- `buildPairedComparisons`：默认对比臂为四个预注册基线加非预注册消融臂 `Exp-NoRetro`/`Exp-Gate` 共 6 项；缺臂时返回 `available: false, reason: 'missing_arm_runs'`；可用项返回 `pairedProbeCount`、`unpairedProbeCountA/B`、`bothPassCount`、`aOnlyPassCount`、`bOnlyPassCount`、`bothFailCount`、`passRateA/B`、`diffAminusB`、`mcnemarExactP`（6 位有效数字）与 `clusterBootstrap` 对象；顶层含 `schema`、`primaryArm`、`preregisteredComparators` 与说明 `note`。
+
+### 报告口径升级（`harness/report.js`）
+
+- 路由条件：`buildAggregateReport` 从 runs 的 `routerMode` 集合派生 `routerCondition`（单值 `auto`/`oracle`、混合 `mixed`、无 run `none`），可被 `meta.routerCondition` 覆盖；报告顶层新增 `routerCondition`，Markdown 顶部新增“路由条件”行，第 12 节重复展示。
+- 干扰侵入率：`summarizeArmResults` 的 `health` 新增 `activeAssertionIntrusionCount`（`precisionDen - precisionNum`，`precisionDen === 0` 时为 `null` 而非 `0`）、`activeAssertionIntrusionRate`（`intrusionCount / precisionDen`，即 `1 - active_assertion_precision`，分母 0 时 `null`）、`intrusionProbeCount`（至少含一条错误/过时活跃断言的检查点数）、`intrusionProbeDenominator`（有活跃断言的检查点数）、`intrusionProbeRate`（分母 0 时 `null`）；Markdown 第 4 节新增“侵入计数 (den-num) | 侵入率 | 侵入检查点 (count/den)”三列并注明该指标为帧内结构 proxy、与模型回答无关；CSV 新增 `active_intrusion_count`、`active_intrusion_rate`、`intrusion_probe_count`、`intrusion_probe_rate` 四列（位于 `active_recall` 与 `cross_project_leak_count` 之间）。
+- 配对比较：报告顶层新增 `pairedComparisons`（`primaryArm = 'Neuro-Exp'`）；Markdown 新增第 11 节“配对比较（预注册：精确 McNemar + 按剧本实例 cluster bootstrap）”，逐臂列出配对探针数、A 独过、B 独过、通过率 A/B、差值 `(A-B)`、McNemar 精确 `p` 与 95% cluster bootstrap CI。
+- Gate 0.1 强制项机器检查：新增导出 `evaluateGate01MandatoryChecks(armSummaries, killCriteriaDiagnostic, { routerCondition, realEval, pairedComparisons })`，返回 `schema = 'neuro-gate01-mandatory-checks/v1'`、`mock_diagnostic_only`（`!realEval`）、`gate_0_1_pass_declared: false`、`humanSignoffRequired: true`、`routerCondition`、`checks`、`allPassed`、`note`。四项检查：`G0-1-no-oracle-primary`（`routerCondition === 'auto'`）、`G0-2-intrusion-zero`（`Neuro-Exp` 侵入计数与侵入检查点数均为 `0`，缺失或 `null` 按 fail-closed 处理）、`G0-3-kc-neuro-clear`（`KC-1/2/3/4/6` 未触发、五条必需臂 `Neuro-Exp`/`Baseline-StateTable`/`Baseline-2b`/`Baseline-2a`/`Baseline-1a` 齐备；`KC-5` 仅针对 `Exp-Gate` 入口门控消融，不作为 `Neuro-Exp` 失败项）、`G0-4-paired-comparisons-present`（四个预注册对比臂配对统计均可用）。报告顶层新增 `gate01MandatoryChecks`，Markdown 新增第 12 节；`allPassed = true` 不等于 Gate 0.1 通过。
+- 默认 `milestone` 更新为 `'M0.1.5-1'`；真实评测模式下 `gate01MandatoryChecks.mock_diagnostic_only = false`，但 `gate_0_1_pass_declared` 仍恒为 `false`。
+
+### 真实评测驱动（`scripts/run-real-eval.mjs`）
+
+- 新增 `--router-mode auto|oracle|scenario`（默认 `auto`）：`auto`/`oracle` 向 `runScenarioOnArm` 显式传 `routerMode`，`scenario` 不传并沿用各剧本默认值；非法取值抛 `unknown router mode` 并以退出码 `2` 拒绝。
+- `buildEvalPlan` 每个实例条目带生效后的 `routerMode`，`summarizePlan` 输出顶层 `routerMode` 与逐实例生效值；`--dry-run` 即可对比 `auto` 与 `oracle` 条件的计划调用数（调用数本身不随路由条件变化）。
+- `runRealEval` 统计实际观测到的 `routerModesObserved` 与派生 `routerCondition`；`buildAggregateReport` meta 的 `milestone` 改为 `'M0.1.5-1'`；`metadata.json` 新增 `routerModeRequested`、`routerCondition`、`routerModesObserved`；`summary` 新增 `routerCondition` 与 `report.gate01AllPassed`；`runs.jsonl` 每行记录实际生效的 `routerMode`。
+
+### Mock 自检脚本（`scripts/run-mock-selfcheck.mjs`）
+
+- 新增 `--router-mode auto|oracle|scenario`（默认 `scenario`，保持原有混合批次语义）；非 `scenario` 时主跑与 `B=2048` 抽验均向 `runScenarioAllArms` 显式传 `routerMode`。
+- 版本标识与 `summary.milestone` 更新为 `'M0.1.5-1'`/`'0.1.5-1'`；`summary.config` 新增 `routerMode`、`routerCondition`、`gate01MandatoryChecksAllPassed`。`collectHardInvariants` 29 条工程不变量未改动。
+
+### 测试与自测
+
+- `npm test`：卫生门禁检查 77 个文件通过；23 个测试文件共 99 个用例全部通过。新增 `tests/paired-stats.test.js` 3 个用例：① McNemar 精确值、对称性与边界；② 配对结果、cluster bootstrap 确定性与缺臂 `available: false`；③ `evaluateGate01MandatoryChecks` 对 `mixed` 条件、侵入非零、`KC-6` 触发与缺臂的失败判定及 `gate_0_1_pass_declared: false`。扩展 `tests/harness.test.js`（`routerCondition`、`gate01MandatoryChecks`、配对比较可用性、侵入五字段复算、Markdown 第 11/12 节与 CSV 新列、混合批次 `mixed`）与 `tests/real-eval.test.js`（默认 `auto` 计划、`--router-mode oracle`、非法值退出码 `2`、端到端 `metadata.routerCondition = 'auto'` 与 `gate01MandatoryChecks` 字段、`runs.jsonl` 的 `routerMode`）。
+- 默认 `npm run selfcheck:mock`（`--router-mode scenario`）：68 实例、516 次臂运行、7588 次探针评分，工程不变量 29/29 全过（主跑 15 + `B=2048` 抽验 14），`fetch` 拦截 0，各臂通过数与 M0.1.4 完全一致（`Neuro-Exp` 1004/1044 = 96.17%）。侵入口径：`Neuro-Exp` `0/3724`（侵入率 `0`，检查点 `0/1044`）、`Baseline-2b` `2588/6344 = 40.79%`（`564/1044 = 54.02%`）、`Baseline-StateTable` `2000/5724 = 34.94%`（`320/1044 = 30.65%`）、`Baseline-2a` `4808/8564 = 56.14%`（`924/1044 = 88.51%`）、`Baseline-StateTable-Global` `2880/5724 = 50.31%`（`540/1044 = 51.72%`）；`Baseline-1a`/`1b` 为 `null`（分母 0）；`Exp-NoRetro`/`Exp-Gate` 为 `0/140`。配对比较（mock 诊断）：相对 `Baseline-2b` A 独过 `180`/B 独过 `40`、`+13.41pp`、`p = 2.12e-22`、CI `[7.73pp, 19.42pp]`；相对 `Baseline-StateTable` `216`/`40`、`+16.86pp`、`p = 2.22e-30`、CI `[10.93pp, 23.15pp]`；相对 `Baseline-2a` 与 `2b` 相同；相对 `Baseline-1a` `676`/`0`、`+64.75pp`、`p = 6.38e-204`、CI `[61.09pp, 68.67pp]`；`Exp-NoRetro`/`Exp-Gate` 各 `140` 对、`60`/`0`、`+42.86pp`、`p = 1.73e-18`、CI `[28.57pp, 57.14pp]`。`gate01MandatoryChecks`：`routerCondition = mixed`、`G0-1 = false`（预期诊断）、`G0-2/3/4 = true`、`allPassed = false`、`gate_0_1_pass_declared = false`。
+- `--router-mode auto` 验证路径（本机单次，`--skip-budget2048`）：68 实例、516 臂、7588 探针，15/15 不变量通过，`fetch` 拦截 0；`routerCondition = auto`，`G0-1`～`G0-4` 全部 `true`、`allPassed = true`、`gate_0_1_pass_declared = false`。同时暴露 `S3` 弱线索编码耦合：`WEAK_CLUE_1` 的 `encoding_gain = 0.15` 仅在 `oracle` 模式由 runner 透传，`auto` 下自动路由按 `M1_ROUTINE` 默认增益 `0.5` 编码，线索自始活跃，导致倒溯提升 `0/12`、`S3 pre_failure` `20/40`、`post_failure` `100/100`（无需倒溯）、`Exp-NoRetro`/`Exp-Gate` 与 `Neuro-Exp` 在 `S3` 同为 `120/140 = 85.71%` 而失去消融对比，`KC-5` 不触发；`Neuro-Exp` 总体 `1024/1044 = 98.08%`。全族 `auto` 路由：标注事件 `1716`、准确率 `1586/1716 = 92.42%`、高代价误判 `60/1716 = 3.50%`、`M2_DEEP_FOCUS` 召回 `58/128 = 45.31%`、`M0_REFLEX` 精确率 `140/200 = 70%`。
+- 边界：所有自检仅使用虚拟时钟、确定性 mock model client 与本机回环假端点，未调用任何外部模型 API；mock 数值、配对统计与 `gate01MandatoryChecks` 只验证工程管线与口径接线，不构成 Gate 0.1 通过或机制效力证明；`S3` 在 `auto` 下的弱线索编码耦合列为 M0.1.5-2 去上帝视角路由补齐的待修项。
+
 ## [M0.1.4-prep] - 2026-12-27
 
 - 阶段状态：M0.1.4 之后的测量前置补丁，本地提交、未打标签、未推送远端；不修改 `PLAN.md`/`docs/`/`references/`，不改变 0.1 记忆机制与评分规则。

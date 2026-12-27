@@ -81,6 +81,7 @@ Options:
   --instances <n>           First n instances per family (non-pilot; S3 first n in default order, i.e. standard then hard).
   --pilot                   Curated 24-instance pilot: S1 4, S2 4, S3 4 standard + 4 hard, X1 4, X2 4.
   --arms <csv>              Override arms (default: 7 base arms; S3 adds Exp-NoRetro,Exp-Gate).
+  --router-mode <mode>      auto (default, Gate 0.1 no-oracle primary), oracle (ceiling diagnostic), or scenario (use each scenario default).
   --budget <n>              Budget B in tokens (default 4096).
   --native-window <n>       Baseline-1a native window tokens (default 32768).
   --timeout-ms <n>          Per-request timeout in ms (default 60000).
@@ -133,6 +134,7 @@ export function parseArgs(argv) {
     families: [...ALL_FAMILIES],
     instances: null,
     arms: null,
+    routerMode: 'auto',
     budgetTokens: 4096,
     nativeWindowTokens: 32768,
     timeoutMs: 60000,
@@ -157,6 +159,13 @@ export function parseArgs(argv) {
     else if (a === '--api-key-env') opts.apiKeyEnv = next();
     else if (a === '--families') opts.families = parseList(next(), 'families', ALL_FAMILIES);
     else if (a === '--arms') opts.arms = parseList(next(), 'arms', [...KNOWN_ARMS]);
+    else if (a === '--router-mode') {
+      const mode = next();
+      if (!['auto', 'oracle', 'scenario'].includes(mode)) {
+        throw new Error(`unknown router mode '${mode}' (allowed: auto, oracle, scenario)`);
+      }
+      opts.routerMode = mode;
+    }
     else if (a === '--instances') opts.instances = parsePositiveInt('instances', next());
     else if (a === '--budget') opts.budgetTokens = parsePositiveInt('budget', next());
     else if (a === '--native-window') opts.nativeWindowTokens = parsePositiveInt('native-window', next());
@@ -243,7 +252,8 @@ export function buildEvalPlan(opts) {
       const fam = scenario.scenario_family || inferScenarioFamily(scenario.scenario_id);
       const arms = resolveArmsForPlan(fam, opts);
       const probeCount = scenario.steps.filter((st) => st.eval_probe).length;
-      scenarios.push({ scenario, family: fam, arms, probeCount });
+      const effectiveRouterMode = opts.routerMode === 'scenario' ? (scenario.router_mode || 'oracle') : opts.routerMode;
+      scenarios.push({ scenario, family: fam, arms, probeCount, routerMode: effectiveRouterMode });
       armsByFamily[fam] = arms;
       plannedRuns += arms.length;
       plannedCalls += arms.length * probeCount;
@@ -274,6 +284,7 @@ export function summarizePlan(plan, opts) {
     model: opts.model,
     baseUrlSanitized: opts.baseUrl ? sanitizeUrl(opts.baseUrl) : null,
     apiKeyEnv: opts.apiKeyEnv,
+    routerMode: opts.routerMode,
     budgetTokens: opts.budgetTokens,
     nativeWindowTokens: opts.nativeWindowTokens,
     outputDir: opts.out,
@@ -291,7 +302,7 @@ export function summarizePlan(plan, opts) {
       seed: entry.scenario.seed,
       probeCount: entry.probeCount,
       armCount: entry.arms.length,
-      routerMode: entry.scenario.router_mode || 'oracle'
+      routerMode: entry.routerMode
     })),
     note: 'dry-run 只生成计划：不读取 API Key、不调用网络、不写入输出目录。'
   };
@@ -424,11 +435,13 @@ async function runRealEval(opts, plan) {
       runIndex += 1;
       const acct = createAccountingClient(baseClient, opts);
       try {
-        const run = await runScenarioOnArm(entry.scenario, armId, {
+        const runOptions = {
           modelClient: acct.client,
           budgetTokens: opts.budgetTokens,
           nativeWindowTokens: opts.nativeWindowTokens
-        });
+        };
+        if (opts.routerMode !== 'scenario') runOptions.routerMode = opts.routerMode;
+        const run = await runScenarioOnArm(entry.scenario, armId, runOptions);
         allRuns.push(run);
         accumulateUsage(globalUsage, acct.state);
         const passedCount = run.grades.filter((g) => g.passed).length;
@@ -499,6 +512,8 @@ async function runRealEval(opts, plan) {
   const completedCalls = allRuns.reduce((a, r) => a + r.modelCallCount, 0);
   const estimatedPromptTokens = allRuns.reduce((a, r) => a + r.tokens.totalPromptTokens, 0);
   const estimatedCompletionTokens = allRuns.reduce((a, r) => a + r.tokens.totalCompletionTokens, 0);
+  const routerModesObserved = [...new Set(allRuns.map((r) => r.routerMode || 'oracle'))].sort();
+  const routerCondition = routerModesObserved.length === 0 ? 'none' : (routerModesObserved.length === 1 ? routerModesObserved[0] : 'mixed');
   let report = null;
   let artifactPaths = null;
   if (allRuns.length > 0) {
@@ -506,7 +521,7 @@ async function runRealEval(opts, plan) {
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
       mode: 'real_api_eval',
-      milestone: 'M0.1.4',
+      milestone: 'M0.1.5-1',
       realApiExecuted: true,
       apiKeyUsed: true,
       networkUsed: true,
@@ -539,6 +554,9 @@ async function runRealEval(opts, plan) {
     apiKeyValueRecorded: false,
     allowNetworkFlag: true,
     networkUsed: true,
+    routerModeRequested: opts.routerMode,
+    routerCondition,
+    routerModesObserved,
     budgetTokens: opts.budgetTokens,
     nativeWindowTokens: opts.nativeWindowTokens,
     pilot: opts.pilot,
@@ -587,6 +605,7 @@ async function runRealEval(opts, plan) {
     abortReason,
     outDir: opts.out,
     artifacts: metadata.artifacts,
+    routerCondition,
     completedRuns: allRuns.length,
     completedCalls,
     usage: metadata.usage,
@@ -594,6 +613,8 @@ async function runRealEval(opts, plan) {
       mode: report.mode,
       armIds: report.armIds,
       overall: Object.fromEntries(report.armIds.map((id) => [id, report.arms[id].overall])),
+      routerCondition: report.routerCondition,
+      gate01AllPassed: report.gate01MandatoryChecks ? report.gate01MandatoryChecks.allPassed : null,
       gate_0_1_pass_declared: report.killCriteriaDiagnostic.gate_0_1_pass_declared
     } : null,
     artifactPaths

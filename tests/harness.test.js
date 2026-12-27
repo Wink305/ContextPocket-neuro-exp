@@ -312,6 +312,12 @@ test('aggregate report and artifacts keep D-09 flags false and counters external
   assert.equal(report.killCriteriaDiagnostic.mock_diagnostic_only, true);
   assert.equal(report.killCriteriaDiagnostic.gate_0_1_pass_declared, false);
   assert.equal(report.disclaimer, MOCK_EFFECTIVENESS_DISCLAIMER);
+  assert.equal(report.routerCondition, 'auto', 'S2 scenario defaults to auto router_mode');
+  assert.equal(report.gate01MandatoryChecks.gate_0_1_pass_declared, false);
+  assert.equal(report.gate01MandatoryChecks.checks.length, 4);
+  assert.equal(report.gate01MandatoryChecks.checks.find((c) => c.id === 'G0-1-no-oracle-primary').passed, true);
+  assert.equal(report.pairedComparisons.comparisons.find((c) => c.armB === 'Baseline-2b').available, true);
+  assert.equal(report.pairedComparisons.comparisons.find((c) => c.armB === 'Exp-NoRetro').available, false);
 
   assert.equal(report.ultraLongNativeReserved.arms.length, 3);
   for (const u of report.ultraLongNativeReserved.arms) {
@@ -332,6 +338,13 @@ test('aggregate report and artifacts keep D-09 flags false and counters external
     assert.equal(h.activeAssertionPrecisionDenominator, sum('activeAssertionPrecisionDenominator'));
     assert.equal(h.activeAssertionRecallNumerator, sum('activeAssertionRecallNumerator'));
     assert.equal(h.activeAssertionRecallDenominator, sum('activeAssertionRecallDenominator'));
+    if (h.activeAssertionPrecisionDenominator > 0) {
+      assert.equal(h.activeAssertionIntrusionCount, h.activeAssertionPrecisionDenominator - h.activeAssertionPrecisionNumerator);
+      assert.equal(h.intrusionProbeDenominator, rawHealth.filter((r) => (r.activeAssertionPrecisionDenominator || 0) > 0).length);
+      assert.equal(h.intrusionProbeCount, rawHealth.filter((r) => (r.activeAssertionPrecisionDenominator || 0) > 0 && (r.activeAssertionPrecisionNumerator || 0) < r.activeAssertionPrecisionDenominator).length);
+    } else {
+      assert.equal(h.activeAssertionIntrusionCount, null);
+    }
     assert.equal(report.arms[armId].overall.total, armRuns.reduce((a, r) => a + r.grades.length, 0));
     assert.equal(report.arms[armId].overall.passed, armRuns.reduce((a, r) => a + r.grades.filter((g) => g.passed).length, 0));
   }
@@ -345,8 +358,12 @@ test('aggregate report and artifacts keep D-09 flags false and counters external
   const md = fs.readFileSync(paths.mdPath, 'utf8');
   assert.ok(md.includes('D-09 声明'));
   assert.ok(md.includes(MOCK_SECURITY_CAVEAT));
+  assert.ok(md.includes('## 11. 配对比较'));
+  assert.ok(md.includes('## 12. Gate 0.1 强制项机器检查'));
+  assert.ok(md.includes('侵入率'));
   const csv = fs.readFileSync(paths.csvPath, 'utf8');
   assert.ok(csv.endsWith('\n'));
+  assert.ok(csv.split('\n')[0].includes('active_intrusion_rate'));
   assert.equal(csv.trim().split('\n').length, 1 + report.armIds.length);
 });
 
@@ -361,6 +378,7 @@ test('aggregate report handles mixed oracle/auto router runs and separates Neuro
   const report = buildAggregateReport(mixedRuns, { budgetTokens: 4096, nativeWindowTokens: 32768 });
 
   const neuroRouter = report.arms['Neuro-Exp'].router;
+  assert.equal(report.routerCondition, 'mixed');
   assert.equal(neuroRouter.mode, 'mixed');
   assert.equal(neuroRouter.autoRunCount, 1);
   assert.equal(neuroRouter.oracleRunCount, 1);

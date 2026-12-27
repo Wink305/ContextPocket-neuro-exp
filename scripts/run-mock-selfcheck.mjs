@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local cognitive-sim harness pipeline self-check (M0.1.4, D-09 strict).
+// Local cognitive-sim harness pipeline self-check (M0.1.5-1, D-09 strict).
 // - Uses ONLY the deterministic virtual clock and deterministic mock model client.
 // - Zero API keys, zero network calls (installs a temporary throwing globalThis.fetch
 //   guard for the duration of the run to prove zero fetch attempts, then restores it).
@@ -41,6 +41,7 @@ function parseCliArgs(argv) {
     nativeWindowTokens: 32768,
     instanceConcurrency: 4,
     armConcurrency: 5,
+    routerMode: 'scenario',
     skipBudget2048: false
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -49,6 +50,11 @@ function parseCliArgs(argv) {
     else if (a === '--budget') opts.budgetTokens = Number(argv[++i]);
     else if (a === '--instance-concurrency') opts.instanceConcurrency = Number(argv[++i]);
     else if (a === '--arm-concurrency') opts.armConcurrency = Number(argv[++i]);
+    else if (a === '--router-mode') {
+      const mode = argv[++i];
+      if (!['auto', 'oracle', 'scenario'].includes(mode)) throw new Error(`Invalid router mode: ${mode}`);
+      opts.routerMode = mode;
+    }
     else if (a === '--skip-budget2048') opts.skipBudget2048 = true;
     else throw new Error(`Unknown argument '${a}'`);
   }
@@ -265,7 +271,8 @@ async function main() {
         modelClient,
         budgetTokens: opts.budgetTokens,
         nativeWindowTokens: opts.nativeWindowTokens,
-        concurrency: opts.armConcurrency
+        concurrency: opts.armConcurrency,
+        ...(opts.routerMode === 'scenario' ? {} : { routerMode: opts.routerMode })
       });
       console.log(`[selfcheck] [${idx + 1}/${allScenarios.length}] ${s.scenario_id} seed=${s.seed} (${s.subset_label || 'default'}) 完成：${armResults.length} 臂`);
       return armResults;
@@ -274,10 +281,10 @@ async function main() {
     const mainWallMs = performance.now() - mainStart;
 
     const mainReport = buildAggregateReport(mainRuns, {
-      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.4' },
+      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-1' },
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
-      routerMode: 'mixed_per_scenario',
+      routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
       generatedAtSimTimeIso: '2026-01-01T00:00:00.000Z'
     });
     const mainChecks = collectHardInvariants({
@@ -298,7 +305,8 @@ async function main() {
           modelClient,
           budgetTokens: 2048,
           nativeWindowTokens: opts.nativeWindowTokens,
-          concurrency: opts.armConcurrency
+          concurrency: opts.armConcurrency,
+          ...(opts.routerMode === 'scenario' ? {} : { routerMode: opts.routerMode })
         });
         console.log(`[selfcheck]   [B=2048 ${idx + 1}/${subset2048.length}] ${s.scenario_id} seed=${s.seed} 完成`);
         return r;
@@ -306,9 +314,10 @@ async function main() {
       budget2048WallMs = performance.now() - b2048Start;
       const b2048Runs = b2048Res.flat();
       budget2048Report = buildAggregateReport(b2048Runs, {
-        modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.4' },
+        modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-1' },
         budgetTokens: 2048,
         nativeWindowTokens: opts.nativeWindowTokens,
+        routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
         generatedAtSimTimeIso: '2026-01-01T00:00:00.000Z'
       });
       budget2048Checks = collectHardInvariants({
@@ -340,7 +349,7 @@ async function main() {
     // Attach engineering invariant block into the persisted JSON/Markdown companions.
     const summary = {
       schema: 'neuro-mock-selfcheck-summary/v1',
-      milestone: 'M0.1.4',
+      milestone: 'M0.1.5-1',
       disclaimer: MOCK_EFFECTIVENESS_DISCLAIMER,
       securityCaveat: MOCK_SECURITY_CAVEAT,
       d09: {
@@ -357,6 +366,9 @@ async function main() {
         s4CustomSlotCapTokens: computeS4BudgetCap(opts.budgetTokens),
         instanceConcurrency: opts.instanceConcurrency,
         armConcurrency: opts.armConcurrency,
+        routerMode: opts.routerMode,
+        routerCondition: mainReport.routerCondition,
+        gate01MandatoryChecksAllPassed: mainReport.gate01MandatoryChecks?.allPassed ?? null,
         mainInstanceCount: mainScenarios.length,
         crossInstanceCount: crossScenarios.length,
         totalInstanceCount: allScenarios.length,

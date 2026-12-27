@@ -4,6 +4,15 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [M0.1.5-1] - 2026-12-27
+
+- 阶段状态：M0.1.5-1 测量口径升级（本地提交、未打 Git 标签、未推送远端）；不改变 0.1 记忆机制、不修改 `PLAN.md`/`docs/`/`references/`，不放宽任何评分断言。
+- **Gate 0.1 主判统一去上帝视角**：`scripts/run-real-eval.mjs` 新增 `--router-mode auto|oracle|scenario`（默认 `auto`），计划/元数据/摘要记录 `routerCondition`，`oracle` 仅作上限诊断；`harness/report.js` 从 run 集合派生 `routerCondition`（`auto`/`oracle`/`mixed`/`none`）并在 Markdown 顶部显式标注。
+- **干扰侵入率口径**：`health` 新增 `activeAssertionIntrusionCount`（`den - num`，分母为 0 时为 `null`）、`activeAssertionIntrusionRate`（`1 - precision`）、`intrusionProbeCount`/`intrusionProbeDenominator`/`intrusionProbeRate`；Markdown 第 4 节与 CSV 同步新增列；`Neuro-Exp` 侵入计数必须为 0。
+- **配对统计（`harness/paired-stats.js`）**：按 `scenarioKey::probeId` 配对探针结果；精确双侧 McNemar 检验（仅不一致对）+ 按剧本实例 cluster bootstrap（固定 seed `20261227`、2000 次重采样、95% 百分位 CI）；预注册对比臂 `Baseline-2b`/`Baseline-StateTable`/`Baseline-2a`/`Baseline-1a`，另列非预注册 `Exp-NoRetro`/`Exp-Gate`；报告新增第 11 节配对比较。
+- **Gate 0.1 强制项机器检查**：`report.js` 新增 `gate01MandatoryChecks`（`G0-1` 主判必须全 `auto`、`G0-2` `Neuro-Exp` 侵入为 0、`G0-3` `KC-1/2/3/4/6` 不触发且必需臂齐备、`G0-4` 四个预注册配对统计可用），`gate_0_1_pass_declared` 仍恒为 `false`、`humanSignoffRequired = true`，报告新增第 12 节。
+- **自测**：`npm test` 卫生门禁检查 77 个文件通过，23 个测试文件共 99 个用例全部通过（新增 `tests/paired-stats.test.js` 3 个用例，扩展报告与真实评测驱动断言）；`npm run selfcheck:mock` 68 实例/516 臂/7588 探针、工程不变量 29/29 全过、`fetch` 拦截 0，各臂通过数与 M0.1.4 完全一致。`Neuro-Exp` 侵入 `0/3724`（检查点 `0/1044`），`Baseline-2b` 侵入 `2588/6344 = 40.79%`（检查点 `564/1044 = 54.02%`）、`Baseline-StateTable` `2000/5724 = 34.94%`、`Baseline-2a` `4808/8564 = 56.14%`；默认 mock 自检路由条件为 `mixed`，`G0-1` 为 `false` 属诊断预期。`--router-mode auto` 验证路径 68 实例/516 臂/7588 探针、15/15 不变量通过（跳过 `B=2048`）、`G0-1`～`G0-4` 全 `true`；但该路径暴露 `S3` 弱线索在 `auto` 下不再潜隐（`encoding_gain=0.15` 仅 `oracle` 透传），倒溯提升 `0/12`、`pre_failure` 弃答 `20/40`、`post_failure` `100/100`、`Exp-NoRetro`/`Exp-Gate` 与 `Neuro-Exp` 同为 `120/140` 而失去消融对比，列为 M0.1.5-2 待修项。未执行任何真实模型 API 调用；mock 数值与机器检查不构成 Gate 0.1 通过或机制效力证明。
+
 ## [M0.1.4-prep] - 2026-12-27
 
 - 阶段状态：M0.1.4 之后的测量前置补丁（本地提交、未打 Git 标签、未推送远端）；不改变 0.1 主干记忆机制、不修改 `PLAN.md`/`docs/`/`references/`，也不放宽任何评分断言。

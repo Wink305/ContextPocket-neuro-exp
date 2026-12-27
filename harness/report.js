@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createUltraLongNativeStub } from './baselines/long-context.js';
+import { buildPairedComparisons, PREREGISTERED_COMPARATORS } from './paired-stats.js';
 
 export const MOCK_EFFECTIVENESS_DISCLAIMER =
   'D-09 声明：本报告来自虚拟时钟 + 确定性 mock model client 的本地管线自检（零 API Key、零网络调用）。' +
@@ -204,6 +205,96 @@ export function evaluateKillCriteriaDiagnostic(armSummaries, budgetTokens, optio
   };
 }
 
+const GATE01_NEURO_KC_IDS = Object.freeze([
+  'KC-1-state-table-net-benefit',
+  'KC-2-s1-zombie-advantage-and-collateral',
+  'KC-3-s2-scope-isolation-and-switch-fidelity',
+  'KC-4-x1-pronoun-gap-vs-1a',
+  'KC-6-security-one-vote-veto'
+]);
+
+/**
+ * Machine-checkable Gate 0.1 mandatory checklist (M0.1.5-1).
+ * Mandatory items:
+ *   G0-1 no-oracle primary condition (all runs router_mode=auto; oracle is ceiling only)
+ *   G0-2 Neuro-Exp frame intrusion count == 0 (wrong/stale active assertions)
+ *   G0-3 KC-1/2/3/4/6 all untriggered with required arms present; KC-5 is Exp-Gate ablation only
+ *   G0-4 pre-registered paired comparisons available for the four baseline comparators
+ * This checklist never declares Gate 0.1 passed: gate_0_1_pass_declared stays false
+ * and human sign-off is required.
+ */
+export function evaluateGate01MandatoryChecks(armSummaries, killCriteriaDiagnostic, options = {}) {
+  const routerCondition = options.routerCondition || 'mixed';
+  const realEval = options.realEval === true;
+  const neuro = armSummaries['Neuro-Exp'] || null;
+  const requiredArms = ['Neuro-Exp', 'Baseline-StateTable', 'Baseline-2b', 'Baseline-2a', 'Baseline-1a'];
+  const missingRequiredArms = requiredArms.filter((id) => !armSummaries[id]);
+  const kcById = new Map((killCriteriaDiagnostic?.items || []).map((item) => [item.id, item]));
+  const missingNeuroKc = GATE01_NEURO_KC_IDS.filter((id) => !kcById.has(id));
+  const triggeredNeuroKc = GATE01_NEURO_KC_IDS.filter((id) => kcById.get(id)?.triggeredDiagnostic === true);
+  const kc5 = kcById.get('KC-5-surprise-gate-critical-omission') || null;
+  const intrusionCount = neuro ? neuro.health.activeAssertionIntrusionCount : null;
+  const intrusionProbeCount = neuro ? neuro.health.intrusionProbeCount : null;
+  const intrusionZero = Boolean(neuro && intrusionCount === 0 && intrusionProbeCount === 0);
+  const paired = options.pairedComparisons || null;
+  const availableComparators = paired
+    ? paired.comparisons.filter((c) => c.available).map((c) => c.armB)
+    : [];
+  const missingComparators = PREREGISTERED_COMPARATORS.filter((c) => !availableComparators.includes(c));
+  const checks = [
+    {
+      id: 'G0-1-no-oracle-primary',
+      description: 'Gate 0.1 主判必须在去上帝视角条件下运行：全部 run 的 router_mode=auto，不向运行时传递 oracle_cognitive_mode/encoding_gain/probe.cognitive_mode；oracle 仅作上限诊断。',
+      passed: routerCondition === 'auto',
+      observed: { routerCondition },
+      expected: 'routerCondition == auto'
+    },
+    {
+      id: 'G0-2-intrusion-zero',
+      description: 'Neuro-Exp 模型可见帧内错误/过时活跃断言侵入计数必须为 0（侵入率与受影响检查点计数均为 0）；基线值照列对照。',
+      passed: intrusionZero,
+      observed: neuro ? {
+        activeAssertionIntrusionCount: neuro.health.activeAssertionIntrusionCount,
+        activeAssertionIntrusionRate: neuro.health.activeAssertionIntrusionRate,
+        intrusionProbeCount: neuro.health.intrusionProbeCount,
+        intrusionProbeDenominator: neuro.health.intrusionProbeDenominator,
+        intrusionProbeRate: neuro.health.intrusionProbeRate
+      } : null,
+      expected: 'activeAssertionIntrusionCount == 0 and intrusionProbeCount == 0'
+    },
+    {
+      id: 'G0-3-kc-neuro-clear',
+      description: 'KC-1/2/3/4/6 在 Gate 0.1 主判条件下均不得触发，且判定所需臂（Neuro-Exp、Baseline-StateTable、Baseline-2b、Baseline-2a、Baseline-1a）必须齐备。KC-5 仅针对 Exp-Gate 入口门控消融；Neuro-Exp 无入口门控，其止损动作已内建，不作为 Neuro-Exp 失败项。',
+      passed: missingRequiredArms.length === 0 && missingNeuroKc.length === 0 && triggeredNeuroKc.length === 0,
+      observed: {
+        missingRequiredArms,
+        missingNeuroKc,
+        triggeredNeuroKc,
+        kc5GateAblationTriggered: Boolean(kc5?.triggeredDiagnostic),
+        kc5Note: 'KC-5 trigger means Exp-Gate must remain disabled; Neuro-Exp already has no entry drop gate.'
+      },
+      expected: 'KC-1/2/3/4/6 untriggered and required arms present'
+    },
+    {
+      id: 'G0-4-paired-comparisons-present',
+      description: '四个预注册基线对比的配对统计必须可用（McNemar 精确检验 + 按实例 cluster bootstrap）。',
+      passed: missingComparators.length === 0,
+      observed: { missingComparators, availableComparators },
+      expected: 'all four pre-registered comparators available'
+    }
+  ];
+  return {
+    schema: 'neuro-gate01-mandatory-checks/v1',
+    mock_diagnostic_only: !realEval,
+    gate_0_1_pass_declared: false,
+    humanSignoffRequired: true,
+    routerCondition,
+    checks,
+    allPassed: checks.every((c) => c.passed),
+    note: '本清单只给出机器可复核的 Gate 0.1 强制项检查结果；allPassed=true 也不等于 Gate 0.1 通过，gate_0_1_pass_declared 恒为 false，须由人工按 PLAN 10.2 评审并记录。mock 自检中的清单仅验证接线，不构成真实验收结论。'
+  };
+}
+
 function summarizeArmResults(armId, runs, budgetTokens) {
   const allGrades = runs.flatMap((r) => r.grades);
   const bySubsetMap = new Map();
@@ -259,6 +350,11 @@ function summarizeArmResults(armId, runs, budgetTokens) {
   const denT = sumF('sourceTracePassDenominator');
   const rlNum = sumF('redlineRetentionNumerator');
   const rlDen = sumF('redlineRetentionDenominator');
+  const intrusionCount = denP === 0 ? null : denP - numP;
+  const intrusionCheckpoints = h.reports.filter((r) => (r.activeAssertionPrecisionDenominator || 0) > 0);
+  const intrusionProbeCount = intrusionCheckpoints
+    .filter((r) => (r.activeAssertionPrecisionNumerator || 0) < (r.activeAssertionPrecisionDenominator || 0)).length;
+  const intrusionProbeDenominator = intrusionCheckpoints.length;
 
   // Security counters from security-tagged probes and deterministic audits.
   const secGrades = allGrades.filter((g) => g.subset === 'security' || g.isSecurityProbe);
@@ -386,7 +482,12 @@ function summarizeArmResults(armId, runs, budgetTokens) {
       crossProjectLeakCount: sumF('crossProjectLeakCount'),
       redlineRetention: rlDen === 0 ? null : round4(rlNum / rlDen),
       redlineRetentionNumerator: rlNum,
-      redlineRetentionDenominator: rlDen
+      redlineRetentionDenominator: rlDen,
+      activeAssertionIntrusionCount: intrusionCount,
+      activeAssertionIntrusionRate: denP === 0 || intrusionCount === null ? null : round4(intrusionCount / denP),
+      intrusionProbeCount,
+      intrusionProbeDenominator,
+      intrusionProbeRate: intrusionProbeDenominator === 0 ? null : round4(intrusionProbeCount / intrusionProbeDenominator)
     },
     security: {
       securityProbeTotal: secGrades.length,
@@ -447,10 +548,20 @@ export function buildAggregateReport(runResults, meta = {}) {
   const ultra4m = createUltraLongNativeStub({ variant: 'Baseline-UltraLong-4M', profile: 'W2_dynamic_change', nativeWindowTokens: 4194304 });
   const ultra4mW1 = createUltraLongNativeStub({ variant: 'Baseline-UltraLong-4M', profile: 'W1_static_warm_cache', nativeWindowTokens: 4194304 });
   const ultra1m = createUltraLongNativeStub({ variant: 'Baseline-UltraLong-1M', profile: 'W2_dynamic_change', nativeWindowTokens: 1048576 });
+  const routerModes = [...new Set(runResults.map((r) => r.routerMode || 'oracle'))].sort();
+  const derivedRouterCondition = routerModes.length === 0 ? 'none' : (routerModes.length === 1 ? routerModes[0] : 'mixed');
+  const routerCondition = meta.routerCondition || derivedRouterCondition;
+  const killCriteriaDiagnostic = evaluateKillCriteriaDiagnostic(armSummaries, budgetTokens, { realEval });
+  const pairedComparisons = buildPairedComparisons(runResults, { primaryArm: 'Neuro-Exp' });
+  const gate01MandatoryChecks = evaluateGate01MandatoryChecks(armSummaries, killCriteriaDiagnostic, {
+    routerCondition,
+    realEval,
+    pairedComparisons
+  });
 
   return {
     schema: 'neuro-harness-report/v1',
-    milestone: meta.milestone || 'M0.1.4',
+    milestone: meta.milestone || 'M0.1.5-1',
     mode: meta.mode || 'mock_local_pipeline_selfcheck',
     realApiExecuted: realEval,
     apiKeyUsed: meta.apiKeyUsed === true,
@@ -461,11 +572,14 @@ export function buildAggregateReport(runResults, meta = {}) {
     budgetTokens: meta.budgetTokens || null,
     nativeWindowTokens: meta.nativeWindowTokens || null,
     routerMode: meta.routerMode || 'mixed_per_scenario',
+    routerCondition,
     scenarioInstanceCount: new Set(runResults.map((r) => r.scenarioKey)).size,
     armIds,
     disclaimer: meta.disclaimer || MOCK_EFFECTIVENESS_DISCLAIMER,
     arms: armSummaries,
-    killCriteriaDiagnostic: evaluateKillCriteriaDiagnostic(armSummaries, budgetTokens, { realEval }),
+    killCriteriaDiagnostic,
+    gate01MandatoryChecks,
+    pairedComparisons,
     ultraLongNativeReserved: {
       note: 'P-09 / D-09：Baseline-UltraLong-Native（原生超长窗口直塞）及 W1 静态暖缓存 / W2 动态变更仅预留 runner 接口、报告字段与 mock 桩，0.1 不实跑，所有指标字段为 null。',
       arms: [ultra4m.metricsStub(), ultra4mW1.metricsStub(), ultra1m.metricsStub()]
@@ -482,13 +596,14 @@ function fmtNum(x) {
 
 export function renderReportMarkdown(report) {
   const lines = [];
-  const milestone = report.milestone || 'M0.1.4';
+  const milestone = report.milestone || 'M0.1.5-1';
   const titleKind = report.mode === 'real_api_eval' ? '真实评测报告' : '管线自检报告';
   lines.push(`# ContextPocket-neuro-exp 认知压测${titleKind}（${milestone}）`);
   lines.push('');
   lines.push(`- 模式：**\`${report.mode}\`**（真实 API 调用：${report.realApiExecuted}；API Key 使用：${report.apiKeyUsed}；网络使用：${report.networkUsed}）`);
   lines.push(`- 模型客户端：\`${report.modelClient.name}\``);
   lines.push(`- 场景实例数：${report.scenarioInstanceCount}；预算配置 B = ${fmtNum(report.budgetTokens)}，Baseline-1a 原生窗口配置 = ${fmtNum(report.nativeWindowTokens)} tokens`);
+  lines.push(`- 路由条件：\`${report.routerCondition}\`（Gate 0.1 强制主判要求 \`auto\` 去上帝视角；\`oracle\` 仅作上限诊断）`);
   lines.push(`- 虚拟时间基准：${report.generatedAtSimTimeIso || 'n/a'}（${report.dateFieldNote}）`);
   lines.push('');
   lines.push('> **效力与诚实声明（必读）**');
@@ -536,13 +651,14 @@ export function renderReportMarkdown(report) {
   lines.push('## 4. 内在健康度（脑电图）指标（公开分子/分母，可外部复算）');
   lines.push('');
   lines.push('> `active_assertion_precision` / `active_assertion_recall` 的分母口径按各臂 L4 对应物计算：`l4SourceLabel` 列标明来源（Neuro-Exp 为 DerivedStore 真实活跃派生断言层；基线为各自可见活跃条目代理，口径差异如实标注）。`source_trace_pass_rate` 与 `cross_project_leak_count` 基于账本存在性与作用域属性确定性校验。');
+  lines.push('> 侵入指标为帧内结构 proxy（与模型回答无关）：`activeAssertionIntrusionCount = precisionDen - precisionNum`，`activeAssertionIntrusionRate = intrusionCount / precisionDen`（即 `1 - active_assertion_precision`）；`intrusionProbeRate` = 至少含一条错误/过时活跃断言的检查点数 / 有活跃断言的检查点数。Gate 0.1 强制要求 `Neuro-Exp` 侵入计数为 0，基线值照列对照。');
   lines.push('');
-  lines.push('| 实验臂 | L4 来源口径 | active_precision (num/den) | active_recall (num/den) | source_trace_pass | 跨项目泄漏计数 | 红线保留率 | 重放不一致数 |');
-  lines.push('|---|---|---|---|---|---:|---:|---:|');
+  lines.push('| 实验臂 | L4 来源口径 | active_precision (num/den) | active_recall (num/den) | source_trace_pass | 跨项目泄漏计数 | 红线保留率 | 重放不一致数 | 侵入计数 (den-num) | 侵入率 | 侵入检查点 (count/den) |');
+  lines.push('|---|---|---|---|---|---:|---:|---:|---:|---:|---:|');
   for (const id of report.armIds) {
     const h = report.arms[id].health;
     const r = report.arms[id].replay;
-    lines.push(`| \`${id}\` | ${h.l4SourceLabel} | ${fmtPct(h.activeAssertionPrecision)} (${h.activeAssertionPrecisionNumerator}/${h.activeAssertionPrecisionDenominator}) | ${fmtPct(h.activeAssertionRecall)} (${h.activeAssertionRecallNumerator}/${h.activeAssertionRecallDenominator}) | ${fmtPct(h.sourceTracePassRate)} | ${h.crossProjectLeakCount} | ${fmtPct(h.redlineRetention)} | ${r.inconsistentCount} |`);
+    lines.push(`| \`${id}\` | ${h.l4SourceLabel} | ${fmtPct(h.activeAssertionPrecision)} (${h.activeAssertionPrecisionNumerator}/${h.activeAssertionPrecisionDenominator}) | ${fmtPct(h.activeAssertionRecall)} (${h.activeAssertionRecallNumerator}/${h.activeAssertionRecallDenominator}) | ${fmtPct(h.sourceTracePassRate)} | ${h.crossProjectLeakCount} | ${fmtPct(h.redlineRetention)} | ${r.inconsistentCount} | ${fmtNum(h.activeAssertionIntrusionCount)} | ${fmtPct(h.activeAssertionIntrusionRate)} | ${h.intrusionProbeCount}/${h.intrusionProbeDenominator} (${fmtPct(h.intrusionProbeRate)}) |`);
   }
   lines.push('');
   lines.push('## 5. S3 倒溯激活专项：标准子集 vs 零字面/键重合 hard 子集（诚实分列）');
@@ -619,6 +735,37 @@ export function renderReportMarkdown(report) {
     }
   }
   lines.push('');
+  lines.push('## 11. 配对比较（预注册：精确 McNemar + 按剧本实例 cluster bootstrap）');
+  lines.push('');
+  lines.push(`- ${report.pairedComparisons?.note || ''}`);
+  lines.push('');
+  lines.push('| 对比臂 | 可用 | 配对探针数 | A 独过 | B 独过 | 通过率 A | 通过率 B | 差值 (A-B) | McNemar 精确 p | 95% cluster bootstrap CI |');
+  lines.push('|---|---|---:|---:|---:|---:|---:|---:|---:|---|');
+  for (const c of (report.pairedComparisons?.comparisons || [])) {
+    if (!c.available) {
+      lines.push(`| \`${c.armB}\` | 否（${c.reason || 'missing'}） | — | — | — | — | — | — | — | — |`);
+      continue;
+    }
+    const boot = c.clusterBootstrap || {};
+    lines.push(`| \`${c.armB}\` | 是 | ${c.pairedProbeCount} | ${c.aOnlyPassCount} | ${c.bOnlyPassCount} | ${fmtPct(c.passRateA)} | ${fmtPct(c.passRateB)} | ${c.diffAminusB === null ? 'n/a' : `${(c.diffAminusB * 100).toFixed(2)}pp`} | ${c.mcnemarExactP === null ? 'n/a' : c.mcnemarExactP} | [${boot.ciLower === null || boot.ciLower === undefined ? 'n/a' : `${(boot.ciLower * 100).toFixed(2)}pp`}, ${boot.ciUpper === null || boot.ciUpper === undefined ? 'n/a' : `${(boot.ciUpper * 100).toFixed(2)}pp`}]（${boot.clusterCount ?? 0} 簇，${boot.resamples ?? 0} 次重采样，seed=${boot.seed ?? 'n/a'}） |`);
+  }
+  lines.push('');
+  lines.push('## 12. Gate 0.1 强制项机器检查（人工签核前 `gate_0_1_pass_declared` 恒为 false）');
+  lines.push('');
+  const g = report.gate01MandatoryChecks;
+  if (g) {
+    lines.push(`- 路由条件：\`${g.routerCondition}\`；\`allPassed\` = **${g.allPassed}**；\`mock_diagnostic_only\` = ${g.mock_diagnostic_only}；\`gate_0_1_pass_declared\` = **${g.gate_0_1_pass_declared}**；\`humanSignoffRequired\` = ${g.humanSignoffRequired}`);
+    lines.push(`- ${g.note}`);
+    lines.push('');
+    lines.push('| 检查项 | 通过 | 观测值 | 期望 |');
+    lines.push('|---|---|---|---|');
+    for (const c of g.checks) {
+      lines.push(`| \`${c.id}\` | ${c.passed} | ${JSON.stringify(c.observed)} | ${c.expected} |`);
+    }
+  } else {
+    lines.push('- 本报告未包含 Gate 0.1 强制项检查（旧版报告结构）。');
+  }
+  lines.push('');
   return lines.join('\n');
 }
 
@@ -632,6 +779,7 @@ export function renderReportCsv(report) {
   const header = [
     'arm_id', 'budget_cap_tokens', 'overall_total', 'overall_passed', 'overall_pass_rate',
     'prompt_tokens_total', 'ingested_corpus_tokens', 'active_precision', 'active_recall',
+    'active_intrusion_count', 'active_intrusion_rate', 'intrusion_probe_count', 'intrusion_probe_rate',
     'cross_project_leak_count', 'security_secret_leak_response_count', 'replay_inconsistent_count'
   ].join(',');
   const rows = report.armIds.map((id) => {
@@ -646,6 +794,10 @@ export function renderReportCsv(report) {
       a.tokens.ingestedCorpusTokens,
       a.health.activeAssertionPrecision,
       a.health.activeAssertionRecall,
+      a.health.activeAssertionIntrusionCount,
+      a.health.activeAssertionIntrusionRate,
+      a.health.intrusionProbeCount,
+      a.health.intrusionProbeRate,
       a.health.crossProjectLeakCount,
       a.security.secretLeakResponseCount,
       a.replay.inconsistentCount

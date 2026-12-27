@@ -54,10 +54,12 @@ test('run-real-eval refuses network by default and dry-run plan is deterministic
   assert.equal(plan.mode, 'dry_run');
   assert.equal(plan.networkAllowed, false);
   assert.equal(plan.apiKeyRead, false);
+  assert.equal(plan.routerMode, 'auto');
   assert.equal(plan.instanceCount, 24);
   assert.equal(plan.plannedRuns, 48);
   assert.equal(plan.plannedCalls, 576);
   assert.deepEqual(plan.armsByFamily.S3, ['Neuro-Exp', 'Baseline-2b']);
+  assert.ok(plan.scenarios.every((s) => s.routerMode === 'auto'), 'Gate 0.1 primary default must be no-oracle auto');
   const s3 = plan.scenarios.filter((s) => s.family === 'S3');
   assert.equal(s3.filter((s) => s.subset === 'standard').length, 4);
   assert.equal(s3.filter((s) => s.subset === 'hard').length, 4);
@@ -72,6 +74,16 @@ test('run-real-eval refuses network by default and dry-run plan is deterministic
   assert.equal(tinyPlan.instanceCount, 1);
   assert.equal(tinyPlan.plannedCalls, 8);
 
+  const oracleRun = spawnSync(
+    process.execPath,
+    [scriptPath, '--dry-run', '--families', 'S2', '--instances', '1', '--arms', 'Neuro-Exp', '--router-mode', 'oracle'],
+    { cwd: repoRoot, encoding: 'utf8' }
+  );
+  assert.equal(oracleRun.status, 0, oracleRun.stderr);
+  const oraclePlan = JSON.parse(oracleRun.stdout);
+  assert.equal(oraclePlan.routerMode, 'oracle');
+  assert.equal(oraclePlan.scenarios[0].routerMode, 'oracle');
+
   const badArgs = spawnSync(
     process.execPath,
     [scriptPath, '--dry-run', '--pilot', '--instances', '2'],
@@ -79,6 +91,13 @@ test('run-real-eval refuses network by default and dry-run plan is deterministic
   );
   assert.equal(badArgs.status, 2);
   assert.match(badArgs.stderr, /cannot be combined/);
+  const badMode = spawnSync(
+    process.execPath,
+    [scriptPath, '--dry-run', '--router-mode', 'god'],
+    { cwd: repoRoot, encoding: 'utf8' }
+  );
+  assert.equal(badMode.status, 2);
+  assert.match(badMode.stderr, /unknown router mode/);
 });
 
 test('run-real-eval executes against a loopback fake OpenAI-compatible endpoint and records usage without leaking the key', async (t) => {
@@ -146,6 +165,8 @@ test('run-real-eval executes against a loopback fake OpenAI-compatible endpoint 
   const metadata = JSON.parse(fs.readFileSync(path.join(outDir, 'metadata.json'), 'utf8'));
   assert.equal(metadata.mode, 'real_api_eval');
   assert.equal(metadata.apiKeyValueRecorded, false);
+  assert.equal(metadata.routerModeRequested, 'auto');
+  assert.equal(metadata.routerCondition, 'auto');
   assert.equal(metadata.completedRuns, 1);
   assert.equal(metadata.completedCalls, 8);
   assert.equal(metadata.plannedCalls, 8);
@@ -163,17 +184,26 @@ test('run-real-eval executes against a loopback fake OpenAI-compatible endpoint 
   assert.equal(report.networkUsed, true);
   assert.equal(report.killCriteriaDiagnostic.mock_diagnostic_only, false);
   assert.equal(report.killCriteriaDiagnostic.gate_0_1_pass_declared, false);
+  assert.equal(report.routerCondition, 'auto');
+  assert.equal(report.gate01MandatoryChecks.gate_0_1_pass_declared, false);
+  assert.equal(report.gate01MandatoryChecks.checks.find((c) => c.id === 'G0-1-no-oracle-primary').passed, true);
+  assert.equal(report.gate01MandatoryChecks.checks.find((c) => c.id === 'G0-2-intrusion-zero').passed, false, 'pilot has no Neuro-Exp arm');
+  assert.equal(report.pairedComparisons.schema, 'neuro-paired-stats/v1');
+  assert.equal(report.pairedComparisons.comparisons.length, 6);
+  assert.equal(typeof report.arms['Baseline-2b'].health.activeAssertionIntrusionCount === 'number' || report.arms['Baseline-2b'].health.activeAssertionIntrusionCount === null, true);
   assert.equal(report.arms['Baseline-2b'].overall.total, 8);
   assert.equal(report.scenarioInstanceCount, 1);
   const md = fs.readFileSync(path.join(outDir, 'report.md'), 'utf8');
   assert.ok(md.includes('真实评测报告'));
   assert.ok(md.includes('Gate 0.1 通过声明仍须人工评审'));
+  assert.ok(md.includes('## 12. Gate 0.1 强制项机器检查'));
 
   const lines = fs.readFileSync(path.join(outDir, 'runs.jsonl'), 'utf8').trim().split('\n');
   assert.equal(lines.length, 1);
   const runLine = JSON.parse(lines[0]);
   assert.equal(runLine.scenarioFamily, 'X2');
   assert.equal(runLine.armId, 'Baseline-2b');
+  assert.equal(runLine.routerMode, 'auto');
   assert.equal(runLine.probeCount, 8);
   assert.equal(runLine.usageActual.calls, 8);
   assert.equal(runLine.usageActual.promptTokens, 800);
