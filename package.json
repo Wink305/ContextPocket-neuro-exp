@@ -12,6 +12,7 @@
     "test": "node scripts/check-hygiene.mjs && node --test",
     "cli": "node src/cli.js",
     "selfcheck:mock": "node scripts/run-mock-selfcheck.mjs",
+    "router:diagnostic": "node scripts/run-router-diagnostic.mjs",
     "eval:real": "node scripts/run-real-eval.mjs"
   }
 }

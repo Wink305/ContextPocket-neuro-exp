@@ -16,6 +16,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createClock } from '../src/clock.js';
 import { createRuntime } from '../src/runtime.js';
+import { DEFAULT_AUTO_RULE_SET } from '../src/router/effort-router.js';
 import { estimateTokens } from '../src/workspace/compiler.js';
 import { escapeXml } from '../src/security/trust-tier.js';
 import { BudgetViolationError, ContractValidationError } from '../src/errors.js';
@@ -131,17 +132,19 @@ function resolveRefsByLabels(labels, aliasToEventId) {
  */
 class NeuroArmDriver {
   constructor(armId, {
-    rootDir, clock, budgetTokens, routerMode, exposeContextEnv, defaultProjectId,
+    rootDir, clock, budgetTokens, routerMode, autoRuleSet, exposeContextEnv, defaultProjectId,
     scenario, gateEnabled = false, retroPromoterEnabled = true, dirtyBitEnabled = true,
     baseBudgetOverrides = {}, modules = [], consumerAdapter = null
   }) {
     this.armId = armId;
     this.isNeuro = true;
+    this.autoRuleSet = autoRuleSet || DEFAULT_AUTO_RULE_SET;
     this.runtime = createRuntime({
       rootDir,
       clock,
       budgetProfile: { budgetTokens, ...baseBudgetOverrides },
       routerMode,
+      autoRuleSet: this.autoRuleSet,
       retroPromoterEnabled,
       dirtyBitEnabled,
       modules,
@@ -203,9 +206,23 @@ class NeuroArmDriver {
 
   pushUserStep(step, exposedContextEnv) {
     // Counterfactual SurpriseGate harness-boundary interception (Exp-Gate only).
+    // Oracle mode uses oracle labels/gain; auto mode uses the auto router's own
+    // text-derived gain so the gate ablation never reads oracle labels either.
     if (this.gateEnabled) {
-      const cm = this.routerMode === 'oracle' ? (step.oracle_cognitive_mode || 'M1_ROUTINE') : 'M1_ROUTINE';
-      const gain = this.routerMode === 'oracle' ? this._effectiveOracleGain(step, cm) : 0.5;
+      let cm;
+      let gain;
+      if (this.routerMode === 'oracle') {
+        cm = step.oracle_cognitive_mode || 'M1_ROUTINE';
+        gain = this._effectiveOracleGain(step, cm);
+      } else {
+        const gateRoute = this.runtime.effortRouter.route({
+          text: step.user_input,
+          kind: step.kind || (step.redline === true ? 'redline' : 'claim'),
+          signal_source: step.signal_source || 'user_instruction'
+        });
+        cm = gateRoute.cognitive_mode;
+        gain = gateRoute.encoding_gain;
+      }
       const isRedline = step.redline === true || step.kind === 'redline';
       if (!isRedline && gain < this.gateThreshold) {
         this.gate.droppedFromLedgerCount += 1;
@@ -490,7 +507,7 @@ class BaselineArmDriver {
 }
 
 function createDriver(armId, ctx) {
-  const { budgetTokens, nativeWindowTokens, routerMode, clock, scenario, workRoot } = ctx;
+  const { budgetTokens, nativeWindowTokens, routerMode, autoRuleSet, clock, scenario, workRoot } = ctx;
   const defaultProjectId = defaultProjectOf(scenario);
   if (armId === 'Baseline-1a') {
     return new BaselineArmDriver(armId, createBaseline1a({ budgetTokens, nativeWindowTokens }), { budgetTokens, nativeWindowTokens });
@@ -517,6 +534,7 @@ function createDriver(armId, ctx) {
       clock,
       budgetTokens,
       routerMode,
+      autoRuleSet,
       exposeContextEnv: scenario.expose_context_env !== false,
       defaultProjectId,
       scenario,
@@ -555,6 +573,7 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
   const budgetTokens = options.budgetTokens || scenario.budgetTokens || 4096;
   const nativeWindowTokens = options.nativeWindowTokens || scenario.nativeWindowTokens || 32768;
   const routerMode = options.routerMode || scenario.router_mode || 'oracle';
+  const autoRuleSet = options.autoRuleSet || null;
   const exposeContextEnv = scenario.expose_context_env !== false;
   const defaultProjectId = defaultProjectOf(scenario);
   const modelClient = options.modelClient || createMockModelClient();
@@ -567,7 +586,7 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
   const startIso = scenario.start_sim_time_iso || options.startSimTimeIso || DEFAULT_HARNESS_START_ISO;
   const clock = createClock(startIso);
   const driver = createDriver(armId, {
-    budgetTokens, nativeWindowTokens, routerMode, clock, scenario, workRoot
+    budgetTokens, nativeWindowTokens, routerMode, autoRuleSet, clock, scenario, workRoot
   });
 
   const scenarioKey = `${scenario.scenario_id}__seed_${scenario.seed}${scenario.subset_label ? `_${scenario.subset_label}` : ''}`;
@@ -828,6 +847,7 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
       gate: driver.gate ? driver.gate : null,
       router: {
         routerMode,
+        autoRuleSet: driver.isNeuro && routerMode === 'auto' ? driver.autoRuleSet : null,
         confusionMatrix: routerConfusion,
         highCostNonMacroIntoM0Count
       },

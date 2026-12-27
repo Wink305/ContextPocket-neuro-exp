@@ -4,6 +4,52 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.5-2] - 2026-12-27
+
+- 阶段状态：M0.1.5-2 去上帝视角路由补齐，本地提交、未打 Git 标签、未推送远端；不修改 `PLAN.md`/`docs/`/`references/`，不改变 0.1 记忆机制与评分规则，不放宽任何打分断言。
+- 背景：M0.1.5-1 的 `--router-mode auto` 验证暴露两处问题——`v1` 关键词规则将 `继续`/`确认`/`确认执行` 等字面短句误判为 `M0_REFLEX`（高代价误判 `60/1716 = 3.50%`）且漏判语义深思考句（`M2` 召回 `58/128 = 45.31%`）；同时 `S3` 弱线索 `WEAK_CLUE_1` 的 `encoding_gain = 0.15` 仅在 `oracle` 模式透传，`auto` 下按 `M1_ROUTINE` 默认增益 `0.5` 编码导致线索自始活跃、倒溯与消融对比失效。
+
+### 努力路由器 v2 规则（`src/router/effort-router.js`）
+
+- 新增导出常量：`AUTO_RULE_SETS = Object.freeze(['v1', 'v2'])`、`DEFAULT_AUTO_RULE_SET = 'v2'`、`TENTATIVE_OBSERVATION_GAIN = 0.2`（注释注明必须低于 `LATENT_GAIN_THRESHOLD = 0.3`）。
+- 规则集与回退：`EffortRouter` 构造函数支持 `autoRuleSet = DEFAULT_AUTO_RULE_SET`，非法值抛 `ContractValidationError('autoRuleSet must be one of v1, v2')`；`route()` 返回值新增 `autoRuleSet`（`routerMode === 'auto'` 时为所选规则集，`oracle` 时为 `null`）。`v1` 旧规则（`REFLEX_ACK_V1` 含 `确认|继续|确认执行|没问题`、`DEEP_FOCUS_PATTERN` 仅显式深思考词）保留为消融/回退，可通过 `--router-rule-set v1` 或 `autoRuleSet: 'v1'` 选用。
+- `autoClassifyV2({ text, kind, signalSource, indicatesFailure })` 纯确定性、0 参数、不读取 `cognitive_mode`/`oracle_cognitive_mode`/`encoding_gain`：
+  - `REFLEX_ACK_V2 = /^(好的|好|收到|明白|谢谢|ok|okay|yes|y|no|n)[\s!。！.,，?？~～]*$/i`，仅当 `text.length <= 16` 且匹配时返回 `M0_REFLEX`、`rationale = ['reflex_short_ack']`。
+  - `DEEP_FOCUS_PATTERN` 命中，或 `signalSource` 为 `null`/缺失/`'user_instruction'` 且 `USER_DEEP_CUES_V2 = /掂量|权衡|代价.{0,6}收益|收益.{0,6}代价|方案评审|评审(记录|结论|没通过|未通过)|前提(确立|成立|定稿|生效)|以此为准|取代|作废/` 命中，或 `signalSource === 'tool_exit_code' && indicatesFailure === true`，返回 `M2_DEEP_FOCUS`、`rationale = ['deep_focus_signal']`。
+  - 仅 `user_instruction`（或 `signalSource` 缺失）且 `kind !== 'redline'` 时，`TENTATIVE_OBSERVATION_CUES_V2 = /未确认|尚未确认|暂未|暂存|暂不|仅观测|仅留作|仅作背景|低优先级|草稿|待核实|待确认|疑似|不确定|未经确认|背景观察|观察记录/` 命中则返回 `M1_ROUTINE`、`rationale = ['tentative_observation_low_gain']`、`encoding_gain = TENTATIVE_OBSERVATION_GAIN (0.2)`。
+  - 其余返回 `M1_ROUTINE`、`rationale = ['routine_default']`。
+- 增益计算：`auto` 模式默认取 `MODE_DEFAULT_GAIN[cognitive_mode]`，若规则返回 `encoding_gain` 则覆盖（仅 `v2` 暂定观察线索为 `0.2`）；`oracle` 模式保持原 `input.encoding_gain` 校验与透传不变；任何模式都不抬高 `budgetTokens`。
+- 规则命中效果：`M0_REFLEX` 默认增益 `0.25`、`highWaterRatio 0.8`；`M2_DEEP_FOCUS` 默认增益 `0.8`；`M1_ROUTINE` 默认 `0.5`；`encoding_gain = 0.2 < LATENT_GAIN_THRESHOLD = 0.3` 使 `kind === 'episode'` 的条目在 `DerivedStore` 中进入 `latent` 状态，等待 `failure_episode` 倒溯激活。
+
+### 运行时与 Harness 透传（`src/runtime.js`、`harness/scenario-runner.js`）
+
+- `src/runtime.js`：构造函数新增 `autoRuleSet = DEFAULT_AUTO_RULE_SET`，传入 `new EffortRouter({ routerMode, autoRuleSet })`；`pushTurn` 的 `routeInput` 新增 `kind` 字段（`claim`/`episode`/`redline` 等），仍将 `cognitive_mode`/`oracle_cognitive_mode`/`encoding_gain` 放入 `routeInput` 但 `auto` 分支忽略。
+- `harness/scenario-runner.js`：`NeuroArmDriver` 新增 `autoRuleSet` 构造参数（默认 `DEFAULT_AUTO_RULE_SET`）并透传给 `createRuntime`；`createDriver`/`runScenarioOnArm` 新增 `autoRuleSet` 选项；返回对象 `router` 新增 `autoRuleSet`（仅 `Neuro-Exp` 且 `routerMode === 'auto'` 时为规则集，否则 `null`）。
+- `Exp-Gate` 入口门控修正：`NeuroArmDriver.pushUserStep` 的 `auto` 模式改为调用 `this.runtime.effortRouter.route({ text: step.user_input, kind, signal_source })` 取自动路由的 `cognitive_mode`/`encoding_gain`，再按 `gain < gateThreshold` 丢弃；`oracle` 模式保持 `step.oracle_cognitive_mode` 与 `_effectiveOracleGain`。修复前 `auto` 下门控固定按 `M1_ROUTINE`/0.5 判断，`v2` 的低增益线索（0.2）不会被丢弃，`Exp-Gate` 失去消融意义。
+
+### 路由诊断脚本（`scripts/run-router-diagnostic.mjs`，新建；`npm run router:diagnostic`）
+
+- 导出：`ROUTER_DIAGNOSTIC_SCHEMA = 'neuro-router-diagnostic/v1'`、`COGNITIVE_MODES`、`FAMILIES`、`POOL_SEED_BASES`（`gate01: { s1: 10100, s2: 20200, s3: 30300, x1: 40400, x2: 40500 }`、`independent: { s1: 11000, s2: 21000, s3: 31000, x1: 41000, x2: 41100 }`）、`ROUTER_DIAGNOSTIC_DISCLAIMER`、`USAGE`、`parseArgs`、`buildPool`、`computeRoutingMetrics`、`summarizeRun`、`aggregateEndToEnd`、`attachComparisons`、`buildEndToEndTasks`、`runDiagnostic`、`renderDiagnosticMarkdown`、`summarizeReport`、`main`（带 `isDirectRun` 守卫）。
+- `parseArgs`：默认 `--pools gate01,independent`、`--rule-sets v1,v2`、`--concurrency 4`、`--budget 4096`、`--native-window 32768`、`--skip-end-to-end` 关闭、`--out bench/results/local/router-diagnostic`；非法池/规则集/非正整数/未知参数抛错。
+- `computeRoutingMetrics(scenarios, ruleSet)`：只对带 `user_input` 且带合法 `oracle_cognitive_mode` 的用户步骤路由（与 runner 混淆矩阵口径一致）；输出 `labeledEventCount`、`correctCount`、`accuracy`、`highCostNonMacroIntoM0Count`/`highCostRate`（oracle 标签非 `M0_REFLEX` 而被判 `M0_REFLEX`）、`m2Recall{numerator,denominator,rate}`、`m0Precision{numerator,denominator,rate}`、`lowGainEventCount`（`encoding_gain < LATENT_GAIN_THRESHOLD`）、`tentativeLowGainEventCount`（`rationale` 含 `tentative_observation_low_gain`）、`latentEpisodeCount`（低增益且 `kind === 'episode'`）、`lowGainByKind`、`tentativeLowGainByFamily`、`confusionMatrix`、`byFamily`、`mismatchSamples`。
+- 端到端任务键：`oracle`、`auto-v1`、`auto-v2`（`Neuro-Exp`）、`auto-v1-NoRetro`、`auto-v1-Gate`、`auto-v2-NoRetro`、`auto-v2-Gate`（`S3` 额外臂）。`summarizeRun` 与 `aggregateEndToEnd` 输出 `overall`、`byFamily`、`byFamilySubset`、`s3Retro{allSubsets,standardSubset,hardSubsetZeroOverlap}`、`gateCriticalOmission`、`budgetViolationCount`、`replayCheckedRunCount`/`replayInconsistentRunCount`；`attachComparisons` 用原始计数计算 `vsOracle{scope, overallDeltaPp, byFamilyDeltaPp}`（单族运行 scope 为该族，并与 oracle 同族通过率比较）与 `routingComparison{accuracyDeltaPp, highCostReductionCount, m2RecallDeltaPp, tentativeLowGainEventDeltaCount}`。
+- 运行期安装 `globalThis.fetch` 计数并抛错的守卫（`finally` 还原），报告字段 `mock_diagnostic_only: true`、`realApiExecuted/apiKeyUsed/networkUsed: false`、`gate_0_1_pass_declared: false`、`networkAttemptCount`、`wallMsTelemetryOnly`；写 `router-diagnostic.json` 与 `router-diagnostic.md`。
+
+### 脚本与包脚本
+
+- `scripts/run-mock-selfcheck.mjs`：新增 `--router-rule-set v1|v2`（默认 `v2`），主跑与 `B=2048` 抽验均透传 `autoRuleSet`；`modelClient.version`/`summary.milestone`/报告 `milestone` 更新为 `0.1.5-2`/`M0.1.5-2`；`summary.config` 新增 `autoRuleSet`；29 条工程不变量未改动。
+- `scripts/run-real-eval.mjs`：新增 `--router-rule-set <set>`（默认 `v2`，非法值以退出码 `2` 拒绝并报 `unknown router rule set`）；`summarizePlan`、`metadata.json`（`autoRuleSetRequested`）、`summary`、`runs.jsonl`（按 run 实际 `routerMode === 'auto'` 记规则集，否则 `null`）同步记录；报告 `milestone` 更新为 `M0.1.5-2`。
+- `harness/report.js`：默认 `milestone` 与 Markdown 标题回退值更新为 `M0.1.5-2`。
+- `package.json`：新增 `"router:diagnostic": "node scripts/run-router-diagnostic.mjs"`。
+
+### 测试与自测
+
+- `npm test`：卫生门禁检查 79 个文件通过；24 个测试文件共 103 个用例全部通过。新增 `tests/router-diagnostic.test.js` 3 个用例（`parseArgs` 校验；合成 S3 场景下 `v1`/`v2` 路由指标差异；`S3` 30301 `standard` 端到端验证 `auto v2` 恢复金线索提升、`Exp-NoRetro`/`Exp-Gate` `post_failure 0/5`、`Exp-Gate` 丢弃 `1` 条关键事实与聚合指标）。`tests/effort-router.test.js` 追加 v2 规则用例（`AUTO_RULE_SETS`/默认值/`TENTATIVE_OBSERVATION_GAIN < LATENT_GAIN_THRESHOLD`、`继续`/`确认`/`确认执行` → `M1_ROUTINE`、`收到`/`好的！`/`明白` → `M0_REFLEX`、掂量句/评审记录句/评审没通过句/前提确立句 → `M2_DEEP_FOCUS`、红线与 `external_text` 注入句不降增益、弱线索 `episode` → 增益 `0.2`/`rationale`/预算不抬高、`redline` 含线索词不降增益、`v1` 旧行为保留、非法规则集抛错）。`tests/real-eval.test.js` 新增默认 `v2` 计划、`--router-rule-set v1`、非法值退出码 `2`、`metadata.autoRuleSetRequested` 与 `runs.jsonl.autoRuleSet` 断言。
+- 路由诊断（`npm run router:diagnostic` 全量，约 4m36s，两池结果一致）：`v1` 路由准确率 `1586/1716 = 92.42%`（`gate01`）/`1597/1716 = 93.07%`（`independent`）、高代价误判 `60/1716 = 3.50%`、`M2` 召回 `58/128 = 45.31%`/`69/128 = 53.91%`、`M0` 精确率 `140/200 = 70%`、暂定低增益事件 `0`、潜隐 `episode` `0`；`v2` 两池均 `1716/1716 = 100%`、高代价误判 `0`、`M2` 召回 `128/128`、`M0` 精确率 `140/140`、暂定低增益事件 `60`（全部为 `S3`）、潜隐 `episode` `60`。端到端：`oracle` 与 `auto-v2` 均 `1004/1044`（全族差值 `0pp`），`auto-v1` `1024/1044`（全族 `+1.92pp`，`S3 +14.29pp`）；`auto-v1-NoRetro`/`auto-v1-Gate` `120/140`（`S3 +14.29pp`，门控漏记 `0/20`），`auto-v2-NoRetro`/`auto-v2-Gate` `40/140`（`S3 -42.86pp`，门控漏记 `20/20`）；两池预算越界 `0`、replay 检查 run `68`/`20` 不一致 `0`、`fetch` 拦截 `0`。
+- 默认 `npm run selfcheck:mock`（`scenario` + `v2`）：68 实例、516 次臂运行、7588 次探针评分，工程不变量 29/29 全过（主跑 15 + `B=2048` 抽验 14），`fetch` 拦截 `0`，各臂通过数与 M0.1.4 一致（`Neuro-Exp` 1004/1044 = 96.17%）；`S2 auto` 路由 `1000/1000 = 100%`、高代价误判 `0`、`M2` `80/80`、`M0` 精确率 `140/140`；默认路由条件 `mixed`，`gate01MandatoryChecks.allPassed = false`（`G0-1` 为 `false`，其余 `true`），`gate_0_1_pass_declared = false`。
+- `--router-mode auto` 验证路径（`--skip-budget2048`，v2）：68 实例/516 臂/7588 探针，15/15 不变量通过，`fetch` 拦截 `0`；`routerCondition = auto`、`G0-1`～`G0-4` 全 `true`、`allPassed = true`、`gate_0_1_pass_declared = false`；`Neuro-Exp` 总体 `1004/1044 = 96.17%`（`S1` 280/280、`S2` 560/560、`S3` 100/140、`X1` 32/32、`X2` 32/32），`S3 standard` 金线索提升 `12/12`、`hard` `0/8`、全 `S3 post_failure` `60/100`；`Exp-NoRetro`/`Exp-Gate` 各 `40/140`，`Exp-Gate` 门控漏记 `20/20`、`KC-5` 触发；全族 `auto` 路由 `1716/1716 = 100%`、高代价误判 `0`、`M2` `128/128`、`M0` 精确率 `140/140`、暂定低增益事件 `60`。
+- 边界与诚实限制：所有验证均为离线确定性 mock（虚拟时钟、确定性 model client），未调用任何真实模型 API；`v2` 规则在分析 `gate01` 池 68 实例标签分布与文本模板后设计，`independent` 池共享同一批生成器与文本模板，两池 `100%` 只验证种子/选项稳健性，不能排除模板过拟合或证明开放世界语义泛化；规则 0 参数、非学习型路由器；mock 数值与 `gate01MandatoryChecks.allPassed = true` 仅验证接线，不构成机制效力或 Gate 0.1 通过证明。
+
 ## [M0.1.5-1] - 2026-12-27
 
 - 阶段状态：M0.1.5-1 测量口径升级，本地提交、未打 Git 标签、未推送远端；不修改 `PLAN.md`/`docs/`/`references/`，不改变 0.1 记忆机制与评分规则，不放宽任何打分断言。

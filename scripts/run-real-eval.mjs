@@ -20,6 +20,7 @@ import {
 } from '../harness/scenario-runner.js';
 import { createOpenAICompatibleClient } from '../harness/model-client.js';
 import { buildAggregateReport, writeReportArtifacts } from '../harness/report.js';
+import { AUTO_RULE_SETS, DEFAULT_AUTO_RULE_SET } from '../src/router/effort-router.js';
 import {
   S1_SEED_BASE,
   S2_SEED_BASE,
@@ -82,6 +83,7 @@ Options:
   --pilot                   Curated 24-instance pilot: S1 4, S2 4, S3 4 standard + 4 hard, X1 4, X2 4.
   --arms <csv>              Override arms (default: 7 base arms; S3 adds Exp-NoRetro,Exp-Gate).
   --router-mode <mode>      auto (default, Gate 0.1 no-oracle primary), oracle (ceiling diagnostic), or scenario (use each scenario default).
+  --router-rule-set <set>   Auto-router rule set: v2 (default) or v1 (legacy ablation).
   --budget <n>              Budget B in tokens (default 4096).
   --native-window <n>       Baseline-1a native window tokens (default 32768).
   --timeout-ms <n>          Per-request timeout in ms (default 60000).
@@ -135,6 +137,7 @@ export function parseArgs(argv) {
     instances: null,
     arms: null,
     routerMode: 'auto',
+    routerRuleSet: DEFAULT_AUTO_RULE_SET,
     budgetTokens: 4096,
     nativeWindowTokens: 32768,
     timeoutMs: 60000,
@@ -165,6 +168,13 @@ export function parseArgs(argv) {
         throw new Error(`unknown router mode '${mode}' (allowed: auto, oracle, scenario)`);
       }
       opts.routerMode = mode;
+    }
+    else if (a === '--router-rule-set') {
+      const ruleSet = next();
+      if (!AUTO_RULE_SETS.includes(ruleSet)) {
+        throw new Error(`unknown router rule set '${ruleSet}' (allowed: ${AUTO_RULE_SETS.join(', ')})`);
+      }
+      opts.routerRuleSet = ruleSet;
     }
     else if (a === '--instances') opts.instances = parsePositiveInt('instances', next());
     else if (a === '--budget') opts.budgetTokens = parsePositiveInt('budget', next());
@@ -285,6 +295,7 @@ export function summarizePlan(plan, opts) {
     baseUrlSanitized: opts.baseUrl ? sanitizeUrl(opts.baseUrl) : null,
     apiKeyEnv: opts.apiKeyEnv,
     routerMode: opts.routerMode,
+    routerRuleSet: opts.routerRuleSet,
     budgetTokens: opts.budgetTokens,
     nativeWindowTokens: opts.nativeWindowTokens,
     outputDir: opts.out,
@@ -441,6 +452,7 @@ async function runRealEval(opts, plan) {
           nativeWindowTokens: opts.nativeWindowTokens
         };
         if (opts.routerMode !== 'scenario') runOptions.routerMode = opts.routerMode;
+        runOptions.autoRuleSet = opts.routerRuleSet;
         const run = await runScenarioOnArm(entry.scenario, armId, runOptions);
         allRuns.push(run);
         accumulateUsage(globalUsage, acct.state);
@@ -456,6 +468,7 @@ async function runRealEval(opts, plan) {
           subsetLabel: run.subsetLabel,
           armId: run.armId,
           routerMode: run.routerMode,
+          autoRuleSet: run.routerMode === 'auto' ? opts.routerRuleSet : null,
           probeCount: run.grades.length,
           passedCount,
           passRate: run.grades.length === 0 ? null : passedCount / run.grades.length,
@@ -521,7 +534,7 @@ async function runRealEval(opts, plan) {
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
       mode: 'real_api_eval',
-      milestone: 'M0.1.5-1',
+      milestone: 'M0.1.5-2',
       realApiExecuted: true,
       apiKeyUsed: true,
       networkUsed: true,
@@ -555,6 +568,7 @@ async function runRealEval(opts, plan) {
     allowNetworkFlag: true,
     networkUsed: true,
     routerModeRequested: opts.routerMode,
+    autoRuleSetRequested: opts.routerRuleSet,
     routerCondition,
     routerModesObserved,
     budgetTokens: opts.budgetTokens,
@@ -606,6 +620,7 @@ async function runRealEval(opts, plan) {
     outDir: opts.out,
     artifacts: metadata.artifacts,
     routerCondition,
+    autoRuleSet: opts.routerRuleSet,
     completedRuns: allRuns.length,
     completedCalls,
     usage: metadata.usage,

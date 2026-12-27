@@ -16,7 +16,7 @@ import {
   normalizeBackboneDerivedConfig
 } from './store/derived-store.js';
 import { GoalTracker, createGoalTracker, GOAL_SPARSE_KEY } from './router/goal-tracker.js';
-import { EffortRouter, createBudgetProfile } from './router/effort-router.js';
+import { EffortRouter, createBudgetProfile, DEFAULT_AUTO_RULE_SET } from './router/effort-router.js';
 import { recall as recallCore, createRecall, extractSparseKeysFromText } from './retrieve/recall.js';
 import { compile as compileCore } from './workspace/compiler.js';
 import { ProposalArbiter } from './proposal-arbiter.js';
@@ -134,6 +134,7 @@ export class MemoryRuntime {
     clock = null,
     budgetProfile = undefined,
     routerMode = 'auto',
+    autoRuleSet = DEFAULT_AUTO_RULE_SET,
     retroPromoterEnabled = true,
     retroPromoterOptions = {},
     dirtyBitEnabled = true,
@@ -157,7 +158,7 @@ export class MemoryRuntime {
     this.baseBudgetOverrides = budgetProfile === undefined ? {} : structuredClone(budgetProfile);
     createBudgetProfile(this.baseBudgetOverrides); // validate early
 
-    this.effortRouter = new EffortRouter({ routerMode });
+    this.effortRouter = new EffortRouter({ routerMode, autoRuleSet });
     this.defaultProjectId = defaultProjectId;
     if (defaultProjectId !== null) assertNonEmptyString(defaultProjectId, 'defaultProjectId');
 
@@ -356,6 +357,7 @@ export class MemoryRuntime {
 
     const routeInput = {
       text: cleanText,
+      kind,
       signal_source,
       budgetProfile: this.baseBudgetOverrides,
       indicatesFailure: input.indicatesFailure === true

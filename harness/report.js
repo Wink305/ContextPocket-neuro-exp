@@ -561,7 +561,7 @@ export function buildAggregateReport(runResults, meta = {}) {
 
   return {
     schema: 'neuro-harness-report/v1',
-    milestone: meta.milestone || 'M0.1.5-1',
+    milestone: meta.milestone || 'M0.1.5-2',
     mode: meta.mode || 'mock_local_pipeline_selfcheck',
     realApiExecuted: realEval,
     apiKeyUsed: meta.apiKeyUsed === true,
@@ -596,7 +596,7 @@ function fmtNum(x) {
 
 export function renderReportMarkdown(report) {
   const lines = [];
-  const milestone = report.milestone || 'M0.1.5-1';
+  const milestone = report.milestone || 'M0.1.5-2';
   const titleKind = report.mode === 'real_api_eval' ? '真实评测报告' : '管线自检报告';
   lines.push(`# ContextPocket-neuro-exp 认知压测${titleKind}（${milestone}）`);
   lines.push('');

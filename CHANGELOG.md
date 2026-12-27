@@ -4,6 +4,16 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [M0.1.5-2] - 2026-12-27
+
+- 阶段状态：M0.1.5-2 去上帝视角路由补齐（本地提交、未打 Git 标签、未推送远端）；不修改 `PLAN.md`/`docs/`/`references/`，不放宽任何评分断言，mock 结果不构成机制效力或 Gate 0.1 通过证明。
+- **`auto` 路由规则 v2（`src/router/effort-router.js`）**：新增 `AUTO_RULE_SETS = ['v1', 'v2']`、`DEFAULT_AUTO_RULE_SET = 'v2'`、`TENTATIVE_OBSERVATION_GAIN = 0.2`；`EffortRouter` 支持 `autoRuleSet` 参数并在返回值记录 `autoRuleSet`（`oracle` 模式为 `null`）。`v2` 纯确定性、0 参数、不读 oracle 标签与调用方 `encoding_gain`：窄化反身确认（仅 `好的`/`好`/`收到`/`明白`/`谢谢`/`ok` 等纯确认词判 `M0_REFLEX`，`继续`/`确认`/`确认执行` 归 `M1_ROUTINE`）；新增用户语义深思考线索（掂量/权衡/代价与收益/方案评审/评审记录/评审结论/评审未通过/前提确立/以此为准/取代/作废，仅 `user_instruction` 生效）判 `M2_DEEP_FOCUS`；新增暂定观察线索（未确认/尚未确认/暂未/暂存/暂不/仅观测/仅留作/仅作背景/低优先级/草稿/待核实/待确认/疑似/不确定/未经确认/背景观察/观察记录，仅 `user_instruction` 且 `kind !== 'redline'` 生效）判 `M1_ROUTINE` 且 `encoding_gain = 0.2 < LATENT_GAIN_THRESHOLD 0.3`，`episode` 进入潜隐；`v1` 保留作消融/回退。
+- **`Exp-Gate` auto 门控修正（`harness/scenario-runner.js`）**：`auto` 模式下入口门控改为调用运行时自动路由的 `cognitive_mode`/`encoding_gain`（不再固定 `M1_ROUTINE`/0.5），使 `v2` 下低增益暂定线索被门控丢弃，恢复消融意义；`oracle` 模式保持标签透传。`src/runtime.js` 的 `pushTurn` 路由输入补充 `kind`，`autoRuleSet` 全链路透传（`runtime`/`scenario-runner`/`run-mock-selfcheck`/`run-real-eval`）。
+- **路由诊断脚本（`scripts/run-router-diagnostic.mjs`，`npm run router:diagnostic`）**：`neuro-router-diagnostic/v1`；`gate01` 与 `independent` 两套 68 实例种子池 × `v1`/`v2` 规则，输出路由指标（标注事件数、准确率、高代价误判、`M2` 召回、`M0` 精确率、暂定低增益事件、潜隐 `episode`、混淆矩阵、按族）与端到端结果（`oracle`/`auto-v1`/`auto-v2` 及 `S3` 消融臂，`vsOracle` 差值按原始计数计算），落盘 `bench/results/local/router-diagnostic/router-diagnostic.json`/`.md`（已忽略）。
+- **实测（mock 诊断）**：两池路由指标一致——`v1` 准确率 `1586/1716 = 92.42%`（`gate01`）/`1597/1716 = 93.07%`（`independent`）、高代价误判 `60/1716 = 3.50%`、`M2` 召回 `58/128 = 45.31%`/`69/128 = 53.91%`、`M0` 精确率 `140/200 = 70%`；`v2` 两池均 `1716/1716 = 100%`、高代价误判 `0`、`M2` 召回 `128/128`、`M0` 精确率 `140/140`、暂定低增益事件 `60`（全部为 `S3` 潜隐 `episode`）。端到端两池一致：`oracle` 与 `auto-v2` 均 `1004/1044`（全族差值 `0pp`），`auto-v1` `1024/1044`（全族 `+1.92pp`，`S3 +14.29pp`）；`auto-v1-NoRetro`/`auto-v1-Gate` `120/140`（`S3 +14.29pp`，门控漏记 `0/20`），`auto-v2-NoRetro`/`auto-v2-Gate` `40/140`（`S3 -42.86pp`，门控漏记 `20/20`）；预算越界 `0`、replay 不一致 `0`、`fetch` 拦截 `0`。
+- **自测**：`npm test` 卫生门禁检查 79 个文件通过，24 个测试文件共 103 个用例全部通过（新增 `tests/router-diagnostic.test.js` 3 个用例，扩展 `tests/effort-router.test.js` v2 用例与 `tests/real-eval.test.js` 规则集参数断言）；默认 `npm run selfcheck:mock`（`scenario` + `v2`）68 实例/516 臂/7588 探针、工程不变量 29/29 全过、`fetch` 拦截 `0`，各臂通过数与 M0.1.4 一致（`Neuro-Exp` 1004/1044），`S2 auto` 路由 `1000/1000`、高代价误判 `0`、`M2` `80/80`、`M0` 精确率 `140/140`；`--router-mode auto` 验证路径 15/15 不变量通过、`G0-1`～`G0-4` 全 `true`、`allPassed = true`、`gate_0_1_pass_declared = false`，`S3 standard` 金线索提升恢复 `12/12`、`post_failure` `60/100`、`Exp-NoRetro`/`Exp-Gate` 各 `40/140`、`KC-5` 由 `Exp-Gate` 漏记 `20/20` 触发。
+- **诚实限制**：`v2` 规则是在分析 `gate01` 池 68 实例标签分布与文本模板后设计的确定性关键词规则，`independent` 池共享同一批生成器与文本模板，两池 `100%` 只能验证种子/选项稳健性，不能排除模板过拟合或证明开放世界语义泛化；`v2` 0 参数、不是学习型路由器；mock 数值与 `gate01MandatoryChecks.allPassed = true` 仅验证接线，不构成机制效力或 Gate 0.1 通过证明。未执行任何真实模型 API 调用。
+
 ## [M0.1.5-1] - 2026-12-27
 
 - 阶段状态：M0.1.5-1 测量口径升级（本地提交、未打 Git 标签、未推送远端）；不改变 0.1 记忆机制、不修改 `PLAN.md`/`docs/`/`references/`，不放宽任何评分断言。
