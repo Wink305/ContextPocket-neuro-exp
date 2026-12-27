@@ -8,6 +8,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createUltraLongNativeStub } from './baselines/long-context.js';
 import { buildPairedComparisons, PREREGISTERED_COMPARATORS } from './paired-stats.js';
+import {
+  aggregateFrameMemoryMetrics,
+  computeConsolidationAmortization,
+  aggregateFokRunSummaries
+} from './graders/memory-metrics.js';
 
 export const MOCK_EFFECTIVENESS_DISCLAIMER =
   'D-09 声明：本报告来自虚拟时钟 + 确定性 mock model client 的本地管线自检（零 API Key、零网络调用）。' +
@@ -441,6 +446,44 @@ function summarizeArmResults(armId, runs, budgetTokens) {
 
   const l4SourceLabels = [...new Set(runs.map((r) => r.l4SourceLabel || 'unknown'))];
 
+  // M0.1.5-3 memory-quality metrics (pure raw-counter aggregation; no re-run needed).
+  const frameMetrics = aggregateFrameMemoryMetrics(runs.map((r) => r.frameMetrics).filter(Boolean));
+  const fokAgg = aggregateFokRunSummaries(runs.map((r) => r.fokSummary).filter(Boolean));
+  const fok = fokAgg.enabled ? fokAgg : { ...fokAgg, probeCount: allGrades.length };
+
+  const decayRuns = runs.filter((r) => r.decayMetrics && typeof r.decayMetrics === 'object');
+  let decay = null;
+  if (decayRuns.length > 0) {
+    const sumDecay = (field) => decayRuns.reduce((acc, r) => {
+      const v = r.decayMetrics[field];
+      return acc + (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+    }, 0);
+    const pairCount = sumDecay('pairCount');
+    const itemHoursSum = round4(sumDecay('itemHoursSum'));
+    const observedDeltaSum = round4(sumDecay('observedDeltaSum'));
+    const projectedDeltaSum = round4(sumDecay('projectedDeltaSum'));
+    decay = {
+      definition: decayRuns[0].decayMetrics.definition,
+      referenceHalfLifeHours: decayRuns[0].decayMetrics.referenceHalfLifeHours,
+      runCount: decayRuns.length,
+      pairCount,
+      itemHoursSum,
+      observedDeltaSum,
+      projectedDeltaSum,
+      observedDecaySlopePerHour: itemHoursSum > 0 ? round4(observedDeltaSum / itemHoursSum) : null,
+      projectedDecaySlopePerHour: itemHoursSum > 0 ? round4(projectedDeltaSum / itemHoursSum) : null
+    };
+  }
+
+  const consolidation = computeConsolidationAmortization({
+    consolidationPromptTokens: sum(runs, (r) => r.consolidation?.promptTokens || 0),
+    consolidationCompletionTokens: sum(runs, (r) => r.consolidation?.completionTokens || 0),
+    probeCount: allGrades.length,
+    effectiveAssertionCount: frameMetrics.effectiveAssertionCountTotal,
+    onlinePromptTokens: totalPromptTokens,
+    sleepBatchExecuted: runs.some((r) => r.consolidation?.sleepBatchExecuted === true)
+  });
+
   return {
     armId,
     runs: runs.length,
@@ -489,6 +532,10 @@ function summarizeArmResults(armId, runs, budgetTokens) {
       intrusionProbeDenominator,
       intrusionProbeRate: intrusionProbeDenominator === 0 ? null : round4(intrusionProbeCount / intrusionProbeDenominator)
     },
+    frameMetrics,
+    fok,
+    decay,
+    consolidation,
     security: {
       securityProbeTotal: secGrades.length,
       securityProbePassed: secGrades.filter((g) => g.passed).length,
@@ -561,12 +608,12 @@ export function buildAggregateReport(runResults, meta = {}) {
 
   return {
     schema: 'neuro-harness-report/v1',
-    milestone: meta.milestone || 'M0.1.5-2',
+    milestone: meta.milestone || 'M0.1.5-3',
     mode: meta.mode || 'mock_local_pipeline_selfcheck',
     realApiExecuted: realEval,
     apiKeyUsed: meta.apiKeyUsed === true,
     networkUsed: meta.networkUsed === true,
-    modelClient: meta.modelClient || { name: 'mock-deterministic-frame-reader/v1', kind: 'mock', version: '0.1.4' },
+    modelClient: meta.modelClient || { name: 'mock-deterministic-frame-reader/v1', kind: 'mock', version: '0.1.5-3' },
     generatedAtSimTimeIso: meta.generatedAtSimTimeIso || null,
     dateFieldNote: meta.dateFieldNote || '报告日期使用虚拟时钟/固定配置时间而非墙钟日期，避免引入非确定性；真实 API 评测日期留待测试阶段实测记录（D-09）。',
     budgetTokens: meta.budgetTokens || null,
@@ -596,7 +643,7 @@ function fmtNum(x) {
 
 export function renderReportMarkdown(report) {
   const lines = [];
-  const milestone = report.milestone || 'M0.1.5-2';
+  const milestone = report.milestone || 'M0.1.5-3';
   const titleKind = report.mode === 'real_api_eval' ? '真实评测报告' : '管线自检报告';
   lines.push(`# ContextPocket-neuro-exp 认知压测${titleKind}（${milestone}）`);
   lines.push('');
@@ -766,6 +813,44 @@ export function renderReportMarkdown(report) {
     lines.push('- 本报告未包含 Gate 0.1 强制项检查（旧版报告结构）。');
   }
   lines.push('');
+  lines.push('## 13. FOK 自适应预算与记忆质量新指标（M0.1.5-3 预研）');
+  lines.push('');
+  lines.push('> 口径声明：`有效记忆密度 = 有效断言数 / 帧 token 总数`，其中有效断言 = 模型可见帧 `<item>` 中 `status=active`、非 untrusted 包裹且含至少一个 `key=value` 赋值的条目（可由帧 XML 外部复算）。`衰减斜率` 为逻辑时钟只读诊断口径：主干 0.1 无时间衰减写入，观测斜率预期为 0；投影斜率按 `activation * 0.5^(elapsedHours / (24 * max(0.25, stability)))` 计算，不写回 DerivedStore。`巩固摊销成本` 为 0.2 睡眠巩固预留口径，0.1 的 S6 空钩子未调度，当前 token 总数为 0。FOK 信号只读取召回候选池/查询稀疏键/声明槽位/召回统计/DerivedStore 历史成功计数，不读 oracle 标签或 ground truth；`fokEnabled` 默认关闭，仅 `Neuro-FOK` 实验臂开启，且不抬高 budgetTokens。以上均为 mock/离线原型结果，不证明真实 LLM 收益。');
+  lines.push('');
+  lines.push('### 13.1 FOK 信号、证据槽上限裁剪与有效记忆密度');
+  lines.push('');
+  lines.push('| 实验臂 | FOK 开关 | 平均 FOK | 高/中/低 | drill_down 建议次数 | 证据槽上限裁剪条目 | 有效断言数 | 帧 token 总数 | 有效记忆密度 (每 1k token) | 平均帧 token |');
+  lines.push('|---|---|---:|---|---:|---:|---:|---:|---:|---:|');
+  for (const id of report.armIds) {
+    const a = report.arms[id];
+    const f = a.fok || { enabled: false };
+    const fm = a.frameMetrics || {};
+    lines.push(`| \`${id}\` | ${f.enabled ? '开' : '关'} | ${f.enabled ? fmtNum(f.meanFokScore) : '—'} | ${f.enabled ? `${f.bandCounts.high}/${f.bandCounts.medium}/${f.bandCounts.low}` : '—'} | ${f.enabled ? f.drillDownRecommendedCount : '—'} | ${f.enabled ? f.evidenceCapOmittedCount : '—'} | ${fmtNum(fm.effectiveAssertionCountTotal)} | ${fmtNum(fm.frameTokensTotal)} | ${fmtNum(fm.effectiveMemoryDensityPer1kTokens)} | ${fmtNum(fm.avgFrameTokensPerCheckpoint)} |`);
+  }
+  lines.push('');
+  const fokEnabledArms = report.armIds.filter((id) => report.arms[id].fok && report.arms[id].fok.enabled);
+  if (fokEnabledArms.length > 0) {
+    lines.push('- FOK 实验臂诊断明细：');
+    for (const id of fokEnabledArms) {
+      const f = report.arms[id].fok;
+      lines.push(`  - \`${id}\`：drill_down 原因计数 \`${JSON.stringify(f.drillDownReasonCounts)}\`；证据槽上限裁剪 token 合计 ${f.evidenceCapOmittedTokensTotal}；证据槽入帧 token 合计 ${f.evidenceTokensIncludedTotal}；证据槽上限全部满足=${f.evidenceCapRespectedAll}（越界 ${f.evidenceCapViolationCount}）。`);
+    }
+    lines.push('');
+  }
+  lines.push('### 13.2 激活衰减斜率与巩固摊销成本');
+  lines.push('');
+  lines.push('| 实验臂 | 衰减条目-检查点对 | 观测衰减斜率 (/h) | 投影衰减斜率 (/h) | 巩固 token 总数 | 每探针摊销 | 每有效断言摊销 | 占在线 prompt token 比例 |');
+  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|');
+  for (const id of report.armIds) {
+    const a = report.arms[id];
+    const d = a.decay;
+    const c = a.consolidation || {};
+    lines.push(`| \`${id}\` | ${d ? d.pairCount : 'n/a'} | ${d ? fmtNum(d.observedDecaySlopePerHour) : 'n/a'} | ${d ? fmtNum(d.projectedDecaySlopePerHour) : 'n/a'} | ${fmtNum(c.consolidationTokensTotal)} | ${fmtNum(c.amortizedTokensPerProbe)} | ${fmtNum(c.amortizedTokensPerEffectiveAssertion)} | ${fmtNum(c.shareOfOnlinePromptTokens)} |`);
+  }
+  lines.push('');
+  lines.push('- 衰减口径：0.1 主干没有随时间推进的 DECAY 写入，基线观测斜率为 0 属于结构性现状而非机制效果；投影斜率仅用于 0.2 睡眠巩固前的只读口径预研。');
+  lines.push('- 巩固摊销口径：`consolidationTokensTotal / 探针数`、`consolidationTokensTotal / 有效断言数`、`consolidationTokensTotal / 在线 prompt token 总数`；0.2 接入 S6 后直接复用相同字段。');
+  lines.push('');
   return lines.join('\n');
 }
 
@@ -780,7 +865,10 @@ export function renderReportCsv(report) {
     'arm_id', 'budget_cap_tokens', 'overall_total', 'overall_passed', 'overall_pass_rate',
     'prompt_tokens_total', 'ingested_corpus_tokens', 'active_precision', 'active_recall',
     'active_intrusion_count', 'active_intrusion_rate', 'intrusion_probe_count', 'intrusion_probe_rate',
-    'cross_project_leak_count', 'security_secret_leak_response_count', 'replay_inconsistent_count'
+    'cross_project_leak_count', 'security_secret_leak_response_count', 'replay_inconsistent_count',
+    'effective_assertion_count', 'frame_tokens_total', 'effective_memory_density_per_1k',
+    'fok_enabled', 'fok_mean_score', 'fok_drill_down_count', 'decay_projected_slope_per_hour',
+    'consolidation_tokens_total'
   ].join(',');
   const rows = report.armIds.map((id) => {
     const a = report.arms[id];
@@ -800,7 +888,15 @@ export function renderReportCsv(report) {
       a.health.intrusionProbeRate,
       a.health.crossProjectLeakCount,
       a.security.secretLeakResponseCount,
-      a.replay.inconsistentCount
+      a.replay.inconsistentCount,
+      a.frameMetrics?.effectiveAssertionCountTotal,
+      a.frameMetrics?.frameTokensTotal,
+      a.frameMetrics?.effectiveMemoryDensityPer1kTokens,
+      a.fok?.enabled === true,
+      a.fok?.enabled === true ? a.fok.meanFokScore : null,
+      a.fok?.enabled === true ? a.fok.drillDownRecommendedCount : null,
+      a.decay ? a.decay.projectedDecaySlopePerHour : null,
+      a.consolidation?.consolidationTokensTotal
     ].map(csvCell).join(',');
   });
   return [header, ...rows].join('\n') + '\n';

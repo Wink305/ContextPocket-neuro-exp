@@ -10,6 +10,7 @@ import {
   renderConflictDisclosureXml,
   renderMetamemoryXml
 } from './metamemory.js';
+import { computeFokSignals, resolveFokPolicy, sortFokIds } from './fok.js';
 
 export const DEFAULT_POINTER_SUMMARY_MAX_CHARS = 160;
 export const S4_CUSTOM_SLOT_BUDGET_RATIO = 0.1;
@@ -449,6 +450,10 @@ function compareEvictionOrder(a, b) {
  */
 export function compile(input = {}, budgetProfile = undefined) {
   if (!isPlainObject(input)) throw new ContractValidationError('compile input must be a plain object');
+  const fokEnabled = input.fokEnabled === undefined ? false : input.fokEnabled;
+  if (typeof fokEnabled !== 'boolean') {
+    throw new ContractValidationError('input.fokEnabled must be a boolean when provided');
+  }
   const rawProfile = budgetProfile !== undefined ? budgetProfile : (input.budgetProfile || {});
   const profile = createBudgetProfile(rawProfile);
   const B = profile.budgetTokens;
@@ -593,6 +598,35 @@ export function compile(input = {}, budgetProfile = undefined) {
       continue;
     }
     normalizedCandidates.push(c);
+  }
+
+  const declaredSlots = input.declaredSlots === undefined ? DEFAULT_DECLARED_SLOTS : input.declaredSlots;
+  let querySparseKeys;
+  if (input.querySparseKeys !== undefined) querySparseKeys = input.querySparseKeys;
+  else if (recallResult && Array.isArray(recallResult.querySparseKeys)) querySparseKeys = recallResult.querySparseKeys;
+  else {
+    querySparseKeys = sortStringsUtf8([
+      ...extractSparseKeysFromText(input.query || ''),
+      ...(goalRecord && Array.isArray(goalRecord.sparseKeys) ? goalRecord.sparseKeys : [])
+    ]);
+  }
+
+  // M0.1.5-3 read-only FOK prototype: disabled by default; when enabled it can
+  // only reallocate within the fixed B ceiling (evidence slot cap) and records
+  // an offline drill_down recommendation. It never reads oracle labels/GT.
+  let fokResult = null;
+  let fokPolicy = null;
+  let fokEvidenceCapTokens = null;
+  if (fokEnabled) {
+    fokResult = computeFokSignals({
+      candidates: normalizedCandidates,
+      querySparseKeys,
+      declaredSlots,
+      recallStats: stats,
+      derivedStore
+    });
+    fokPolicy = resolveFokPolicy(fokResult);
+    fokEvidenceCapTokens = Math.floor(B * fokPolicy.evidenceTokenRatio);
   }
 
   const derivedDriftItems = normalizedCandidates
@@ -781,17 +815,6 @@ export function compile(input = {}, budgetProfile = undefined) {
         reason: 's4_budget_cap'
       });
     }
-  }
-
-  const declaredSlots = input.declaredSlots === undefined ? DEFAULT_DECLARED_SLOTS : input.declaredSlots;
-  let querySparseKeys;
-  if (input.querySparseKeys !== undefined) querySparseKeys = input.querySparseKeys;
-  else if (recallResult && Array.isArray(recallResult.querySparseKeys)) querySparseKeys = recallResult.querySparseKeys;
-  else {
-    querySparseKeys = sortStringsUtf8([
-      ...extractSparseKeysFromText(input.query || ''),
-      ...(goalRecord && Array.isArray(goalRecord.sparseKeys) ? goalRecord.sparseKeys : [])
-    ]);
   }
 
   // Mutable per-compile pool state (all inside closure, zero cross-call state).
@@ -1034,11 +1057,22 @@ export function compile(input = {}, budgetProfile = undefined) {
   biddingPool = [...workingCandidates, ...s4Accepted];
   const allocationOrdered = [...biddingPool].sort(compareAllocationOrder);
   const includedUnits = [];
+  const fokEvidenceCapOmitted = [];
+  let fokEvidenceTokensUsed = 0;
   for (const u of allocationOrdered) {
+    const isRegularEvidence = !u.isCustomSlot && u.slot === 'evidence';
+    const itemTokens = isRegularEvidence ? measure(renderUnitXml(u)) : 0;
+    if (fokEnabled && isRegularEvidence && fokEvidenceTokensUsed + itemTokens > fokEvidenceCapTokens) {
+      fokEvidenceCapOmitted.push({ eventId: u.eventId, slot: u.slot, score: u.score, salience: u.salience, tokens: itemTokens });
+      omittedExcludedIds.add(u.eventId);
+      staticOmitted.push({ eventId: u.eventId, reason: 'fok_evidence_slot_cap', slot: u.slot, score: u.score, salience: u.salience });
+      continue;
+    }
     const trial = [...includedUnits, u];
     const built = buildFrame(selectedSensory, trial);
     if (measure(built.frameXml) <= B) {
       includedUnits.push(u);
+      if (fokEnabled && isRegularEvidence) fokEvidenceTokensUsed += itemTokens;
     }
   }
 
@@ -1077,6 +1111,49 @@ export function compile(input = {}, budgetProfile = undefined) {
     .map((o) => o.eventId)
     .filter((id) => windowIdSet.has(id))
     .sort(utf8Compare);
+
+  let fokAudit = null;
+  let fokTopLevel = null;
+  if (fokEnabled) {
+    const evidenceIncluded = includedFinal.filter((it) => it.slot === 'evidence');
+    const evidenceTokensIncluded = evidenceIncluded.reduce((acc, it) => acc + (Number.isFinite(it.tokens) ? it.tokens : 0), 0);
+    const evidenceCapOmittedIds = sortFokIds(fokEvidenceCapOmitted.map((x) => x.eventId));
+    const evidenceCapOmittedTokens = fokEvidenceCapOmitted.reduce((acc, x) => acc + (Number.isFinite(x.tokens) ? x.tokens : 0), 0);
+    const appliedPolicy = {
+      version: fokPolicy.version,
+      band: fokPolicy.band,
+      evidenceTokenRatio: fokPolicy.evidenceTokenRatio,
+      evidenceCapTokens: fokEvidenceCapTokens,
+      evidencePriority: fokPolicy.evidencePriority,
+      evidenceTokensIncluded,
+      evidenceCapOmittedCount: evidenceCapOmittedIds.length,
+      evidenceCapOmittedIds,
+      evidenceCapOmittedTokens,
+      evidenceCapRespected: evidenceTokensIncluded <= fokEvidenceCapTokens
+    };
+    fokAudit = {
+      schema: fokResult.schema,
+      enabled: true,
+      score: fokResult.fokScore,
+      band: fokResult.fokBand,
+      signals: fokResult.signals,
+      weights: fokResult.weights,
+      thresholds: fokResult.thresholds,
+      drillDown: fokResult.drillDown,
+      policy: appliedPolicy,
+      finalMetamemory: finalBuild.metamemory
+    };
+    fokTopLevel = {
+      schema: fokResult.schema,
+      score: fokResult.fokScore,
+      band: fokResult.fokBand,
+      signals: fokResult.signals,
+      weights: fokResult.weights,
+      thresholds: fokResult.thresholds,
+      drillDown: fokResult.drillDown,
+      policy: appliedPolicy
+    };
+  }
 
   const audit = {
     budgetTokens: B,
@@ -1125,7 +1202,8 @@ export function compile(input = {}, budgetProfile = undefined) {
     needsRevalCount,
     statusWarningsIncluded: includeStatusWarnings && statusWarningsXml.length > 0,
     unresolvedConflictCount: unresolvedConflicts,
-    sourceDriftCount
+    sourceDriftCount,
+    ...(fokEnabled ? { fok: fokAudit } : {})
   };
 
   return deepCloneFrozen({
@@ -1134,6 +1212,7 @@ export function compile(input = {}, budgetProfile = undefined) {
     included: includedFinal,
     omitted: omittedFinal,
     tokenCount,
-    audit
+    audit,
+    ...(fokEnabled ? { fok: fokTopLevel } : {})
   });
 }

@@ -135,6 +135,7 @@ export class MemoryRuntime {
     budgetProfile = undefined,
     routerMode = 'auto',
     autoRuleSet = DEFAULT_AUTO_RULE_SET,
+    fokEnabled = false,
     retroPromoterEnabled = true,
     retroPromoterOptions = {},
     dirtyBitEnabled = true,
@@ -157,6 +158,10 @@ export class MemoryRuntime {
 
     this.baseBudgetOverrides = budgetProfile === undefined ? {} : structuredClone(budgetProfile);
     createBudgetProfile(this.baseBudgetOverrides); // validate early
+    if (typeof fokEnabled !== 'boolean') {
+      throw new ContractValidationError('fokEnabled must be a boolean');
+    }
+    this.fokEnabled = fokEnabled;
 
     this.effortRouter = new EffortRouter({ routerMode, autoRuleSet });
     this.defaultProjectId = defaultProjectId;
@@ -759,7 +764,8 @@ export class MemoryRuntime {
       pinnedVariables: options.pinnedVariables,
       pointerSummaryMaxChars: options.pointerSummaryMaxChars,
       maxDisclosureItems: options.maxDisclosureItems,
-      maxDisclosureCharsPerItem: options.maxDisclosureCharsPerItem
+      maxDisclosureCharsPerItem: options.maxDisclosureCharsPerItem,
+      fokEnabled: options.fokEnabled !== undefined ? options.fokEnabled : this.fokEnabled
     }, route.budgetProfile);
 
     return deepCloneFrozen({
@@ -879,6 +885,7 @@ export class MemoryRuntime {
       tagsCount: this.store.tags.size,
       retroOpsCount: this.store.retroOps.length,
       routerMode: this.effortRouter.routerMode,
+      fokEnabled: this.fokEnabled,
       derivedConfig: this.derivedConfig,
       uninstalledPrefixes: this.getUninstalledPrefixes(),
       arbiter: this.arbiter.getTelemetry()

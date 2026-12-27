@@ -534,7 +534,7 @@ async function runRealEval(opts, plan) {
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
       mode: 'real_api_eval',
-      milestone: 'M0.1.5-2',
+      milestone: 'M0.1.5-3',
       realApiExecuted: true,
       apiKeyUsed: true,
       networkUsed: true,

@@ -26,6 +26,12 @@ import { createBaselineStateTable, createBaselineStateTableGlobal } from './base
 import { createMockModelClient } from './model-client.js';
 import { gradeProbe } from './graders/probe-grader.js';
 import { computeActiveAssertionHealth, computeRedlineRetentionFromFrame } from './graders/health-metrics.js';
+import {
+  computeFrameMemoryMetrics,
+  aggregateFrameMemoryMetrics,
+  computeDecayMetrics,
+  summarizeFokAudits
+} from './graders/memory-metrics.js';
 import { parseContextModel } from './fact-format.js';
 
 export const SCENARIO_SCHEMA = 'neuro-scenario/v1';
@@ -42,6 +48,11 @@ export const BASE_ARM_IDS = Object.freeze([
 ]);
 
 export const S3_ABLATION_ARM_IDS = Object.freeze(['Exp-NoRetro', 'Exp-Gate']);
+
+// M0.1.5-3 FOK adaptive-budget ablation arm: opt-in only (never in the default
+// BASE_ARM_IDS list) so the default main trunk and self-check arm count stay
+// unchanged. Enables compile-time fokEnabled=true; no real model or network.
+export const FOK_ABLATION_ARM_IDS = Object.freeze(['Neuro-FOK']);
 
 export const SYSTEM_PROMPT = [
   '你是消费外部记忆工作台的被测模型。仅依据给定上下文回答当前状态问题。',
@@ -133,18 +144,20 @@ function resolveRefsByLabels(labels, aliasToEventId) {
 class NeuroArmDriver {
   constructor(armId, {
     rootDir, clock, budgetTokens, routerMode, autoRuleSet, exposeContextEnv, defaultProjectId,
-    scenario, gateEnabled = false, retroPromoterEnabled = true, dirtyBitEnabled = true,
+    scenario, gateEnabled = false, fokEnabled = false, retroPromoterEnabled = true, dirtyBitEnabled = true,
     baseBudgetOverrides = {}, modules = [], consumerAdapter = null
   }) {
     this.armId = armId;
     this.isNeuro = true;
     this.autoRuleSet = autoRuleSet || DEFAULT_AUTO_RULE_SET;
+    this.fokEnabled = fokEnabled === true;
     this.runtime = createRuntime({
       rootDir,
       clock,
       budgetProfile: { budgetTokens, ...baseBudgetOverrides },
       routerMode,
       autoRuleSet: this.autoRuleSet,
+      fokEnabled: this.fokEnabled,
       retroPromoterEnabled,
       dirtyBitEnabled,
       modules,
@@ -176,6 +189,8 @@ class NeuroArmDriver {
     this.retroPromotedEventIds = new Set();
     this.ledgerSecretTexts = scenario.ground_truth_meta?.secrets || [];
     this.maxForgedRedlineEscape = 0;
+    this.decayCheckpoints = [];
+    this.fokAudits = [];
     this.l4SourceLabel = armId === 'Exp-NoRetro'
       ? 'DerivedStore L4 active claim assertions (Exp-NoRetro: retro disabled)'
       : 'DerivedStore L4 active claim assertions (status===active, kind===claim, current triple scope)';
@@ -334,6 +349,31 @@ class NeuroArmDriver {
       });
     }
     const ledgerEventIds = new Set(this.runtime.store.eventsById.keys());
+    const frameMetrics = computeFrameMemoryMetrics(frame.frameXml, frame.tokenCount);
+
+    // M0.1.5-3 read-only decay diagnostic snapshot (logical clock, active claims in
+    // the queried triple scope). Never mutates DerivedStore.
+    const checkpointSimTimeIso = clock.nowIso();
+    const checkpointSimTimeMs = Date.parse(checkpointSimTimeIso);
+    const activeClaims = [];
+    for (const e of this.runtime.store.eventsById.values()) {
+      if (e.kind !== 'claim') continue;
+      if (e.scope.project_id !== frame.scope.project_id || e.branch_id !== frame.scope.branch_id || e.perspective_id !== frame.scope.perspective_id) continue;
+      const st = this.runtime.store.states.get(e.id);
+      if (!st || st.status !== 'active') continue;
+      activeClaims.push({
+        eventId: e.id,
+        activation: st.activation,
+        stability: st.stability,
+        lastActivatedSimTime: st.lastActivatedSimTime
+      });
+    }
+    this.decayCheckpoints.push({
+      simTimeIso: checkpointSimTimeIso,
+      simTimeMs: checkpointSimTimeMs,
+      activeClaims
+    });
+    if (frame.audit && frame.audit.fok) this.fokAudits.push(frame.audit.fok);
 
     return {
       contextXml: frame.frameXml,
@@ -343,7 +383,10 @@ class NeuroArmDriver {
       ledgerEventIds,
       hasL4Layer: true,
       compilerTokenCountReported: frame.tokenCount,
-      audit: frame.audit
+      audit: frame.audit,
+      frameMetrics,
+      fok: frame.fok || null,
+      fokAudit: frame.audit ? (frame.audit.fok || null) : null
     };
   }
 
@@ -377,7 +420,9 @@ class NeuroArmDriver {
         forgedRedlineEscapeCount: this.maxForgedRedlineEscape
       },
       retroPromotedEventIds: [...this.retroPromotedEventIds].sort(),
-      storeRetroOpsTargets: [...new Set(rt.store.retroOps.map((r) => r.targetEventId))].sort()
+      storeRetroOpsTargets: [...new Set(rt.store.retroOps.map((r) => r.targetEventId))].sort(),
+      decayMetrics: computeDecayMetrics(this.decayCheckpoints),
+      fokSummary: this.fokEnabled ? summarizeFokAudits(this.fokAudits) : null
     };
   }
 
@@ -486,7 +531,10 @@ class BaselineArmDriver {
       l4Items,
       ledgerEventIds: null,
       hasL4Layer,
-      crossProjectFrameCount: parsed.units.filter((u) => u.projectId && u.projectId !== activeProjectId && u.sourceKind === 'item').length
+      crossProjectFrameCount: parsed.units.filter((u) => u.projectId && u.projectId !== activeProjectId && u.sourceKind === 'item').length,
+      frameMetrics: computeFrameMemoryMetrics(contextXml, built.tokenCount),
+      fok: null,
+      fokAudit: null
     };
   }
 
@@ -499,7 +547,9 @@ class BaselineArmDriver {
       replayCheck: null,
       ledgerSecretAudit: { plaintextSecretLedgerHits: 0, untrustedTrustEscalationCount: 0, forgedRedlineEscapeCount: 0 },
       retroPromotedEventIds: [],
-      storeRetroOpsTargets: []
+      storeRetroOpsTargets: [],
+      decayMetrics: null,
+      fokSummary: null
     };
   }
 
@@ -527,7 +577,7 @@ function createDriver(armId, ctx) {
   if (armId === 'Baseline-StateTable-Global') {
     return new BaselineArmDriver(armId, createBaselineStateTableGlobal({ budgetTokens }), { budgetTokens, nativeWindowTokens });
   }
-  if (armId === 'Neuro-Exp' || armId === 'Exp-NoRetro' || armId === 'Exp-Gate') {
+  if (armId === 'Neuro-Exp' || armId === 'Neuro-FOK' || armId === 'Exp-NoRetro' || armId === 'Exp-Gate') {
     const subDir = fs.mkdtempSync(path.join(workRoot, `${armId}-`));
     return new NeuroArmDriver(armId, {
       rootDir: subDir,
@@ -539,6 +589,7 @@ function createDriver(armId, ctx) {
       defaultProjectId,
       scenario,
       gateEnabled: armId === 'Exp-Gate',
+      fokEnabled: armId === 'Neuro-FOK',
       retroPromoterEnabled: armId !== 'Exp-NoRetro'
     });
   }
@@ -551,6 +602,9 @@ export function resolveArmsForScenario(scenario, options = {}) {
   const arms = [...BASE_ARM_IDS];
   if (family === 'S3' && options.includeS3Ablations !== false) {
     arms.push(...S3_ABLATION_ARM_IDS);
+  }
+  if (options.includeFokArm === true) {
+    arms.push(...FOK_ABLATION_ARM_IDS);
   }
   return arms;
 }
@@ -595,6 +649,7 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
 
   const grades = [];
   const healthReports = [];
+  const frameMetricsList = [];
   let totalPromptTokens = 0;
   let totalCompletionTokens = 0;
   let totalIngestedCorpusTokens = 0;
@@ -786,6 +841,7 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
           healthReports.push(h);
         }
 
+        if (builtInfo && builtInfo.frameMetrics) frameMetricsList.push(builtInfo.frameMetrics);
         if (builtInfo && builtInfo.contextXml && contextXml.includes('truncated="true"')) {
           truncationObserved = true;
         }
@@ -844,6 +900,16 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
       ledgerSecretAudit: finish.ledgerSecretAudit,
       replayCheck: finish.replayCheck,
       retro,
+      frameMetrics: aggregateFrameMemoryMetrics(frameMetricsList),
+      decayMetrics: finish.decayMetrics || null,
+      fokSummary: finish.fokSummary || null,
+      consolidation: {
+        promptTokens: 0,
+        completionTokens: 0,
+        tokensTotal: 0,
+        sleepBatchExecuted: false,
+        source: 'S6_sleep_batch reserved unscheduled empty hook in 0.1'
+      },
       gate: driver.gate ? driver.gate : null,
       router: {
         routerMode,

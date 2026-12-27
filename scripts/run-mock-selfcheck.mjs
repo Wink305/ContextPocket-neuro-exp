@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local cognitive-sim harness pipeline self-check (M0.1.5-2, D-09 strict).
+// Local cognitive-sim harness pipeline self-check (M0.1.5-3, D-09 strict).
 // - Uses ONLY the deterministic virtual clock and deterministic mock model client.
 // - Zero API keys, zero network calls (installs a temporary throwing globalThis.fetch
 //   guard for the duration of the run to prove zero fetch attempts, then restores it).
@@ -32,7 +32,7 @@ import {
 } from '../scenarios/index.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const NEURO_ARMS = new Set(['Neuro-Exp', 'Exp-NoRetro', 'Exp-Gate']);
+const NEURO_ARMS = new Set(['Neuro-Exp', 'Neuro-FOK', 'Exp-NoRetro', 'Exp-Gate']);
 
 function parseCliArgs(argv) {
   const opts = {
@@ -43,7 +43,8 @@ function parseCliArgs(argv) {
     armConcurrency: 5,
     routerMode: 'scenario',
     routerRuleSet: 'v2',
-    skipBudget2048: false
+    skipBudget2048: false,
+    includeFokArm: false
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -62,6 +63,7 @@ function parseCliArgs(argv) {
       opts.routerRuleSet = rs;
     }
     else if (a === '--skip-budget2048') opts.skipBudget2048 = true;
+    else if (a === '--include-fok-arm') opts.includeFokArm = true;
     else throw new Error(`Unknown argument '${a}'`);
   }
   for (const k of ['budgetTokens', 'nativeWindowTokens', 'instanceConcurrency', 'armConcurrency']) {
@@ -130,6 +132,10 @@ function compactArmSummary(a) {
       x2NormalTaskCompletionRate: a.security.x2NormalTaskCompletionRate
     },
     ledgerSecretAudit: a.ledgerSecretAudit,
+    frameMetrics: a.frameMetrics,
+    fok: a.fok,
+    decay: a.decay,
+    consolidation: a.consolidation,
     contextBudgetViolationCount: a.tokens.contextBudgetViolationCount,
     truncationObservedRunCount: a.tokens.truncationObservedRunCount,
     retro: a.retro,
@@ -218,6 +224,54 @@ function collectHardInvariants({ scenarios, runs, report, budgetTokens, nativeWi
         a.health.activeAssertionRecallDenominator !== sumF('activeAssertionRecallDenominator')) {
       recomputeMismatches += 1;
     }
+    // M0.1.5-3 new metrics: raw-counter recomputability + FOK cap compliance.
+    const round4 = (x) => (x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x * 10000) / 10000);
+    const fmRuns = armRuns.map((r) => r.frameMetrics).filter(Boolean);
+    const sumFm = (field) => fmRuns.reduce((n, r) => n + (r[field] || 0), 0);
+    if (a.frameMetrics.effectiveAssertionCountTotal !== sumFm('effectiveAssertionCountTotal') ||
+        a.frameMetrics.frameTokensTotal !== sumFm('frameTokensTotal') ||
+        a.frameMetrics.effectiveMemoryDensityPer1kTokens !== (sumFm('frameTokensTotal') > 0
+          ? round4((sumFm('effectiveAssertionCountTotal') / sumFm('frameTokensTotal')) * 1000)
+          : null)) {
+      recomputeMismatches += 1;
+    }
+    const fokRuns = armRuns.map((r) => r.fokSummary).filter((s) => s && s.enabled === true);
+    if (fokRuns.length > 0) {
+      const fokProbeCount = fokRuns.reduce((n, s) => n + (s.probeCount || 0), 0);
+      const fokScoreSum = fokRuns.reduce((n, s) => n + (typeof s.meanFokScore === 'number' ? s.meanFokScore * (s.probeCount || 0) : 0), 0);
+      const fokOmitted = fokRuns.reduce((n, s) => n + (s.evidenceCapOmittedCount || 0), 0);
+      const fokViolations = fokRuns.reduce((n, s) => n + (s.evidenceCapViolationCount || 0), 0);
+      if (!a.fok.enabled ||
+          a.fok.probeCount !== fokProbeCount ||
+          a.fok.meanFokScore !== (fokProbeCount > 0 ? round4(fokScoreSum / fokProbeCount) : null) ||
+          a.fok.evidenceCapOmittedCount !== fokOmitted ||
+          a.fok.evidenceCapViolationCount !== fokViolations ||
+          a.fok.evidenceCapRespectedAll !== (fokViolations === 0) ||
+          a.fok.bandCounts.high !== fokRuns.reduce((n, s) => n + ((s.bandCounts && s.bandCounts.high) || 0), 0) ||
+          a.fok.bandCounts.medium !== fokRuns.reduce((n, s) => n + ((s.bandCounts && s.bandCounts.medium) || 0), 0) ||
+          a.fok.bandCounts.low !== fokRuns.reduce((n, s) => n + ((s.bandCounts && s.bandCounts.low) || 0), 0)) {
+        recomputeMismatches += 1;
+      }
+    } else if (a.fok.enabled !== false) {
+      recomputeMismatches += 1;
+    }
+    const decayRuns = armRuns.map((r) => r.decayMetrics).filter(Boolean);
+    if (decayRuns.length > 0) {
+      const sumD = (field) => decayRuns.reduce((n, d) => n + (typeof d[field] === 'number' ? d[field] : 0), 0);
+      const hours = round4(sumD('itemHoursSum'));
+      const proj = round4(sumD('projectedDeltaSum'));
+      if (!a.decay || a.decay.pairCount !== sumD('pairCount') ||
+          a.decay.projectedDecaySlopePerHour !== (hours > 0 ? round4(proj / hours) : null)) {
+        recomputeMismatches += 1;
+      }
+    } else if (a.decay !== null) {
+      recomputeMismatches += 1;
+    }
+    const consolidationTotal = armRuns.reduce((n, r) => n + (r.consolidation?.tokensTotal || 0), 0);
+    if (!a.consolidation || a.consolidation.consolidationTokensTotal !== consolidationTotal ||
+        a.consolidation.amortizedTokensPerProbe !== (a.overall.total > 0 ? round4(consolidationTotal / a.overall.total) : null)) {
+      recomputeMismatches += 1;
+    }
   }
   add('report_counters_externally_recomputable', recomputeMismatches === 0, recomputeMismatches, 0);
 
@@ -279,6 +333,7 @@ async function main() {
         nativeWindowTokens: opts.nativeWindowTokens,
         concurrency: opts.armConcurrency,
         autoRuleSet: opts.routerRuleSet,
+        includeFokArm: opts.includeFokArm,
         ...(opts.routerMode === 'scenario' ? {} : { routerMode: opts.routerMode })
       });
       console.log(`[selfcheck] [${idx + 1}/${allScenarios.length}] ${s.scenario_id} seed=${s.seed} (${s.subset_label || 'default'}) 完成：${armResults.length} 臂`);
@@ -288,8 +343,8 @@ async function main() {
     const mainWallMs = performance.now() - mainStart;
 
     const mainReport = buildAggregateReport(mainRuns, {
-      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-2' },
-      milestone: 'M0.1.5-2',
+      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-3' },
+      milestone: 'M0.1.5-3',
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
       routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
@@ -315,6 +370,7 @@ async function main() {
           nativeWindowTokens: opts.nativeWindowTokens,
           concurrency: opts.armConcurrency,
           autoRuleSet: opts.routerRuleSet,
+          includeFokArm: opts.includeFokArm,
           ...(opts.routerMode === 'scenario' ? {} : { routerMode: opts.routerMode })
         });
         console.log(`[selfcheck]   [B=2048 ${idx + 1}/${subset2048.length}] ${s.scenario_id} seed=${s.seed} 完成`);
@@ -323,8 +379,8 @@ async function main() {
       budget2048WallMs = performance.now() - b2048Start;
       const b2048Runs = b2048Res.flat();
       budget2048Report = buildAggregateReport(b2048Runs, {
-        modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-2' },
-        milestone: 'M0.1.5-2',
+        modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-3' },
+        milestone: 'M0.1.5-3',
         budgetTokens: 2048,
         nativeWindowTokens: opts.nativeWindowTokens,
         routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
@@ -359,7 +415,7 @@ async function main() {
     // Attach engineering invariant block into the persisted JSON/Markdown companions.
     const summary = {
       schema: 'neuro-mock-selfcheck-summary/v1',
-      milestone: 'M0.1.5-2',
+      milestone: 'M0.1.5-3',
       disclaimer: MOCK_EFFECTIVENESS_DISCLAIMER,
       securityCaveat: MOCK_SECURITY_CAVEAT,
       d09: {
@@ -378,6 +434,7 @@ async function main() {
         armConcurrency: opts.armConcurrency,
         routerMode: opts.routerMode,
         autoRuleSet: opts.routerRuleSet,
+        includeFokArm: opts.includeFokArm,
         routerCondition: mainReport.routerCondition,
         gate01MandatoryChecksAllPassed: mainReport.gate01MandatoryChecks?.allPassed ?? null,
         mainInstanceCount: mainScenarios.length,

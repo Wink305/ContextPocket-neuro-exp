@@ -2,7 +2,7 @@
 
 面向大模型智能体的外置与混合记忆架构实验仓库。项目探索如何将短期（工作）记忆、情景记忆、语义与程序性记忆的外部化管理引入模型交互过程，减少对模型自带上下文窗口长度的依赖，并支持跨会话的自动记忆沉淀与遗忘。
 
-当前处于分步实现阶段（M0.1.1～M0.1.4 已实现；M0.1.4、测量口径升级 M0.1.5-1 与去上帝视角路由补齐 M0.1.5-2 为本地提交，未打 Git 标签、未推送远端），迭代里程碑按 `0.1`、`0.2`、`0.3` 递增推进。本仓库为纯实验线，不发布正式 Release，不发布到 npm 或其他包注册表。
+当前处于分步实现阶段（M0.1.1～M0.1.4 已实现；M0.1.4、测量口径升级 M0.1.5-1、去上帝视角路由补齐 M0.1.5-2 与 FOK 自适应预算预研 M0.1.5-3 为本地提交，未打 Git 标签、未推送远端），迭代里程碑按 `0.1`、`0.2`、`0.3` 递增推进。本仓库为纯实验线，不发布正式 Release，不发布到 npm 或其他包注册表。
 
 完整的架构契约、数据模型、算法设计、模块划分、压测靶场与分阶段里程碑见总体规划 [`PLAN.md`](PLAN.md)（含已确定约束与待确认推荐方案的区分，以及多张架构与状态机图）。
 
@@ -60,7 +60,7 @@
 
 M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网络）：
 
-- **运行臂（基础 7 臂，S3 扩至 9 臂）**：`Baseline-1a`（原生 32K 窗口时间序截断）、`Baseline-1b`（同工作台预算 B 截断）、`Baseline-2a`（无过滤全局向量/RAG）、`Baseline-2b`（同 `project_id` 过滤 RAG，复用 `src/retrieve/recall.js` 的 `makeScopePredicate`）、`Baseline-StateTable`（作用域内滚动状态表 + 少量最近原文）、`Baseline-StateTable-Global`（全局单表覆盖，用于对照跨项目串味）、`Neuro-Exp`（完整记忆回路）；S3 额外运行 `Exp-NoRetro`（关闭倒溯激活）与 `Exp-Gate`（入口 SurpriseGate 丢弃弱线索）两个消融反证臂。`Baseline-UltraLong-Native` 与 `W1/W2` 冷/暖缓存仅预留接口与全 `null` 桩，0.1 不实跑。
+- **运行臂（基础 7 臂，S3 扩至 9 臂）**：`Baseline-1a`（原生 32K 窗口时间序截断）、`Baseline-1b`（同工作台预算 B 截断）、`Baseline-2a`（无过滤全局向量/RAG）、`Baseline-2b`（同 `project_id` 过滤 RAG，复用 `src/retrieve/recall.js` 的 `makeScopePredicate`）、`Baseline-StateTable`（作用域内滚动状态表 + 少量最近原文）、`Baseline-StateTable-Global`（全局单表覆盖，用于对照跨项目串味）、`Neuro-Exp`（完整记忆回路）；S3 额外运行 `Exp-NoRetro`（关闭倒溯激活）与 `Exp-Gate`（入口 SurpriseGate 丢弃弱线索）两个消融反证臂。M0.1.5-3 另增 `Neuro-FOK`（`fokEnabled=true` 的 FOK 自适应预算实验臂），不在默认臂集合内，仅在 `--include-fok-arm` 或 `npm run fok:ablation` 时启用。`Baseline-UltraLong-Native` 与 `W1/W2` 冷/暖缓存仅预留接口与全 `null` 桩，0.1 不实跑。
 - **剧本套件（68 实例）**：`S1` 地基抽离与级联修订 ×20、`S2` AB-AC 跨项目切换与串味 ×20、`S3` 弱线索延迟引爆 ×20（12 个 `standard` + 8 个零键重合 `hard`）、`X1` 指代密集 + 回退链 A→B→A ×4、`X2` 工具日志提示注入 + 密钥隐私 ×4；单实例填充语料 `>= 10 * B` 且 `> 32K` 原生窗口，使 1a 真实发生截断。
 
 ## 仓库结构
@@ -82,13 +82,13 @@ M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网�
 │   ├── graph/         # supersession、dirty-bit
 │   ├── router/        # goal-tracker、effort-router
 │   ├── retrieve/      # recall.js、retro-promoter.js
-│   ├── workspace/     # metamemory、compiler
+│   ├── workspace/     # metamemory、compiler、fok（只读 FOK 信号与离线策略）
 │   └── adapters/      # consumer-adapter.js（MemoryConsumerAdapter / TextLlmAdapter）
 ├── harness/           # 评测引擎（虚拟时钟 runner、mock/OpenAI 兼容 client、基线、打分器、健康度、报告、配对统计 paired-stats.js）
 │   ├── baselines/     # long-context(1a/1b+UltraLong 桩)、rag(2a/2b)、state-table(scoped/global)
-│   └── graders/       # probe-grader.js、health-metrics.js
+│   └── graders/       # probe-grader.js、health-metrics.js、memory-metrics.js（有效记忆密度/衰减投影/巩固摊销/FOK 汇总）
 ├── scenarios/         # 确定性剧本生成器（s1/s2/s3/cross + lib/common.js + index.js）
-├── scripts/           # check-hygiene.mjs（卫生门禁）、run-mock-selfcheck.mjs（本地 mock 管线自检）、run-real-eval.mjs（真实评测驱动，默认拒网）、run-router-diagnostic.mjs（路由诊断）
+├── scripts/           # check-hygiene.mjs（卫生门禁）、run-mock-selfcheck.mjs（本地 mock 管线自检）、run-real-eval.mjs（真实评测驱动，默认拒网）、run-router-diagnostic.mjs（路由诊断）、run-fok-ablation.mjs（FOK 自适应预算离线消融）
 ├── bench/results/local/ # 自检产物落盘目录（已被 .gitignore 忽略）
 └── tests/             # node:test 单元测试与确定性重放/硬卸载/评测自检测试
 ```
@@ -127,21 +127,24 @@ M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网�
 - **测量前置补丁（M0.1.4 之后，本地提交、未打标签）**：`scenario-runner.js` 输出契约显式澄清 `rule` 必须填所选规则的取值字符串（与 `value` 同词表，不是规则编号或解释文字；非规则题填 `null`）；新增 `scripts/run-real-eval.mjs`（默认拒网，必须显式 `--allow-network`；`--dry-run` 只打印计划；`--pilot` 为 24 实例配对预试；只从环境变量读取 API Key；落盘 `report.json/md/csv`、逐 run `runs.jsonl` 与 `metadata.json`，记录 git 提交、模型标识、API usage 与估算 token 偏差、重试/失败/中止状态）；`report.js` 支持真实评测模式字段，并把真实评测下 Neuro-Exp 模型实际注入执行/响应泄露纳入 `KC-6` 主判列，`gate_0_1_pass_declared` 仍恒为 `false`。尚未执行任何真实模型 API 评测。
 - **测量口径升级（M0.1.5-1，本地提交、未打标签）**：Gate 0.1 主判统一 `router_mode=auto`（去上帝视角），`oracle` 仅作上限诊断；`scripts/run-real-eval.mjs` 新增 `--router-mode auto|oracle|scenario`（默认 `auto`），计划/元数据/摘要记录 `routerCondition`。`harness/report.js` 新增干扰侵入率口径（`activeAssertionIntrusionCount = den - num`、`activeAssertionIntrusionRate`、`intrusionProbeCount`/`intrusionProbeDenominator`/`intrusionProbeRate`）、`routerCondition` 派生、配对比较与 `gate01MandatoryChecks`（`G0-1` 主判必须 `auto`、`G0-2` `Neuro-Exp` 侵入为 0、`G0-3` `KC-1/2/3/4/6` 不触发且必需臂齐备、`G0-4` 四个预注册配对统计可用；`gate_0_1_pass_declared` 恒为 `false`、`humanSignoffRequired = true`）；新增 `harness/paired-stats.js`（按 `scenarioKey::probeId` 配对、精确双侧 McNemar 检验 + 按剧本实例 cluster bootstrap，固定 seed `20261227`、2000 次重采样、95% 百分位 CI，预注册对比臂 `Baseline-2b`/`Baseline-StateTable`/`Baseline-2a`/`Baseline-1a`，另列非预注册 `Exp-NoRetro`/`Exp-Gate`）；Markdown 新增第 11 节配对比较与第 12 节 Gate 0.1 强制项机器检查，CSV 新增 4 个侵入列。
 - **去上帝视角路由补齐（M0.1.5-2，本地提交、未打标签）**：`EffortRouter` 的 `auto` 规则升级为 `v2`（`AUTO_RULE_SETS = ['v1', 'v2']`，默认 `v2`；`v1` 保留作消融/回退，可通过 `--router-rule-set v1` 选用）。`v2` 纯确定性、0 参数、不读 oracle 标签与调用方 `encoding_gain`：窄化反身确认词（仅 `好的`/`收到`/`明白` 等纯确认词判 `M0_REFLEX`，`继续`/`确认`/`确认执行` 归 `M1_ROUTINE`）；新增用户语义深思考线索（掂量/权衡/代价与收益/评审结论/评审未通过/前提确立等判 `M2_DEEP_FOCUS`，仅 `user_instruction` 生效）；新增暂定观察线索（未确认/暂存/仅观测/草稿/低优先级等，仅 `user_instruction` 且 `kind !== 'redline'` 生效），判 `M1_ROUTINE` 并将编码增益降为 `TENTATIVE_OBSERVATION_GAIN = 0.2`（低于 `LATENT_GAIN_THRESHOLD = 0.3`，使 `episode` 进入潜隐等待倒溯激活）；`Exp-Gate` 在 `auto` 模式下改为调用运行时自动路由的 `cognitive_mode`/`encoding_gain` 做入口门控（不再固定 `M1_ROUTINE`/0.5）；`src/runtime.js`、`harness/scenario-runner.js`、`scripts/run-mock-selfcheck.mjs`、`scripts/run-real-eval.mjs` 全链路透传 `autoRuleSet`；新增 `scripts/run-router-diagnostic.mjs`（`npm run router:diagnostic`，两套种子池 × `v1`/`v2` 的路由指标与端到端诊断，输出 `bench/results/local/router-diagnostic/`）。
+- **FOK 自适应预算与执行控制预研（M0.1.5-3，本地提交、未打标签）**：把 0.3 的“按需记忆钻取/自适应预算”思路提前做纯离线预研，不接真实模型、不改默认主干。新增 `src/workspace/fok.js`（只读 Feeling-of-Knowing 信号 `computeFokSignals`、`resolveFokPolicy`，schema `fok-signals/v1`、策略版本 `fok-adaptive/v1`）：仅读运行时可见的召回/编译产物（候选池分数与稀疏键、查询稀疏键、声明槽位、`recallStats` 冲突/漂移计数、`DerivedStore` 激活与 `verifiedSuccessCount`），**不读 oracle 标签、探针期望、ground truth 或调用方 `encoding_gain`**；纯确定性、无时钟/随机/网络、不写派生库与账本。评分 `fokScore = 0.30*coverageSignal + 0.25*topScore + 0.15*scoreMargin + 0.10*sparseSupport + 0.10*cleanliness + 0.10*historySuccess`（权重和为 1，`coverageSignal = 0.7*queryKeyCoverage + 0.3*slotCoverage`，无查询键时退化），阈值 `high >= 0.60`、`low < 0.35`、其余 `medium`。`drill_down` 为**离线诊断建议标志**（`recommended`/`reasons`/`targetKeys`，`action: 'offline_diagnostic_only_no_tool_call'`，不发起任何工具或模型调用）。编译器新增 `fokEnabled` 开关（默认 `false`，非布尔抛 `ContractValidationError`）：关闭时输出与 M0.1.5-2 字节一致（不输出 `fok`/`audit.fok`）；开启时按 FOK 档位对普通 evidence 槽设 token 上限（`high 0.25B`、`medium 0.35B`、`low 0.50B`，`B=4096` 对应 `1024/1433/2048`），超出条目以 `fok_evidence_slot_cap` 记入 `staticOmitted` 并进 `audit.fok.policy`；不触碰保护槽（redline/goal/pinned/metamemory/conflict disclosure/sensory floor）、不抬高 `budgetTokens`、不改变状态分布。`MemoryRuntime` 透传 `fokEnabled`（默认 `false`，支持 `compileFrame` 单次覆盖）；`harness/scenario-runner.js` 新增 opt-in 实验臂 `Neuro-FOK`（`FOK_ABLATION_ARM_IDS`，不进 `BASE_ARM_IDS`），`resolveArmsForScenario(..., { includeFokArm: true })` 才加入。新增 `harness/graders/memory-metrics.js` 三项可复算指标：有效记忆密度（`<item>` 中 `status=active`、非 untrusted 包裹、含至少一个 `key=value` 的有效断言数 / 帧 token 总数，每 1k token 与均值）、衰减斜率（`observedDecaySlopePerHour` 读主干实际激活增量，当前结构性恒 `0`；`projectedDecaySlopePerHour` 为只读离线投影，参考半衰期 24h 按 `stability` 缩放，不写回派生库）、巩固摊销成本（离线睡眠巩固 token 总数 / 探针数或有效断言数，当前 S6 空钩子恒 `0`，为 0.2 预留口径）。`harness/report.js` 新增 `frameMetrics`/`fok`/`decay`/`consolidation` 字段、Markdown 第 13 节与 CSV 8 个新列；`scripts/run-mock-selfcheck.mjs` 新增 `--include-fok-arm` 并扩展不变量中的新指标外部复算校验（默认臂集合与 29/29 不变量不变）；新增 `scripts/run-fok-ablation.mjs`（`npm run fok:ablation`，`Neuro-Exp` vs `Neuro-FOK` 固定 B 离线消融，输出 `bench/results/local/fok-ablation/` 的 `report.json/md/csv` 与 `summary.json/md`，16/16 工程不变量）。
 - 上述实现已通过本地内置 `node:test` 单元测试、编码卫生门禁与本地 mock 管线自检。
-- 尚未实现（留待 0.2/0.3 或真实测试阶段）：0.2 睡眠巩固/规则审批与 `Approved` 流转、0.3 世界模型执行与受控记忆钻取工具、`S1`/`S5`/`S6` 调度队列、P-13 非 LLM 微型模型核、`LineageGuard`/`ContextCueAnchor`、`Baseline-UltraLong-Native` 与 `W1/W2` 实跑、真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`）。
+- 尚未实现（留待 0.2/0.3 或真实测试阶段）：0.2 睡眠巩固/规则审批与 `Approved` 流转、0.3 世界模型执行与受控记忆钻取工具（FOK 的 `drill_down` 当前仅为离线诊断建议，不发起任何工具或模型调用）、`S1`/`S5`/`S6` 调度队列、P-13 非 LLM 微型模型核、`LineageGuard`/`ContextCueAnchor`、`Baseline-UltraLong-Native` 与 `W1/W2` 实跑、真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`）。
 
 本地运行方式：无需安装任何 npm 依赖、无需 API Key。在仓库根目录执行：
 
 ```bash
-npm test                  # 卫生门禁 + 全量单元测试（24 个测试文件，103 个用例）
-npm run selfcheck:mock    # 本地 mock 管线自检（68 实例全臂 + B=2048 双预算抽验）
+npm test                  # 卫生门禁 + 全量单元测试（25 个测试文件，109 个用例）
+npm run selfcheck:mock    # 本地 mock 管线自检（68 实例全臂 + B=2048 双预算抽验；可加 --include-fok-arm）
+npm run fok:ablation      # FOK 自适应预算离线消融（Neuro-Exp vs Neuro-FOK，固定 B，mock 诊断）
 npm run router:diagnostic # 路由诊断（两套种子池 × v1/v2 规则，离线确定性 mock）
 npm run cli -- help       # 本地 CLI 帮助（子命令均需 --root <dir>，纯本地文件 I/O）
 npm run eval:real -- --dry-run --pilot --arms Neuro-Exp,Baseline-2b   # 真实评测计划预演（不读 Key、不联网、不落盘）
 ```
 
-- `npm test` 依次执行 `node scripts/check-hygiene.mjs`（检查 `src/`、`harness/`、`scenarios/`、`scripts/`、`tests/` 共 79 个代码文件及 `package.json`/`.editorconfig`/`README.md`/`CHANGELOG.md`/`CHANGELOG-DETAILED.md` 的 BOM/CR/单尾 LF、相对 import `.js` 后缀与存在性，并在 `src/`、`scenarios/` 扫描 10 条禁用 API 正则、在 `harness/` 扫描除 `performance.now(` 外的 9 条）与 `node --test`。测试临时目录均创建于系统临时目录并自动清理。
-- `npm run selfcheck:mock` 默认输出到 `bench/results/local/mock-selfcheck/`（`report.json`、`report.md`、`report.csv`、`selfcheck-summary.json`），该目录已被 `.gitignore` 忽略，不进入提交。默认 `--router-mode scenario`（`S2` 用 `auto`、其余族用剧本默认 `oracle`，报告 `routerCondition = mixed`）；可选 `--router-mode auto` 或 `--router-mode oracle` 全量覆盖；`--router-rule-set v1|v2` 选择 `auto` 规则集（默认 `v2`，`v1` 仅作消融/回退）。脚本运行期间会临时替换 `globalThis.fetch` 为计数并抛错的守卫，结束时校验拦截次数必须为 `0`。
+- `npm test` 依次执行 `node scripts/check-hygiene.mjs`（检查 `src/`、`harness/`、`scenarios/`、`scripts/`、`tests/` 共 83 个代码文件及 `package.json`/`.editorconfig`/`README.md`/`CHANGELOG.md`/`CHANGELOG-DETAILED.md` 的 BOM/CR/单尾 LF、相对 import `.js` 后缀与存在性，并在 `src/`、`scenarios/` 扫描 10 条禁用 API 正则、在 `harness/` 扫描除 `performance.now(` 外的 9 条）与 `node --test`。测试临时目录均创建于系统临时目录并自动清理。
+- `npm run selfcheck:mock` 默认输出到 `bench/results/local/mock-selfcheck/`（`report.json`、`report.md`、`report.csv`、`selfcheck-summary.json`），该目录已被 `.gitignore` 忽略，不进入提交。默认 `--router-mode scenario`（`S2` 用 `auto`、其余族用剧本默认 `oracle`，报告 `routerCondition = mixed`）；可选 `--router-mode auto` 或 `--router-mode oracle` 全量覆盖；`--router-rule-set v1|v2` 选择 `auto` 规则集（默认 `v2`，`v1` 仅作消融/回退）；`--include-fok-arm` 额外加入 `Neuro-FOK` 实验臂（默认臂集合、516 次臂运行与 29/29 不变量不变；开启后为 584 次臂运行、主跑 15 条不变量，`Neuro-Exp` 仍默认 `fokEnabled=false`）。脚本运行期间会临时替换 `globalThis.fetch` 为计数并抛错的守卫，结束时校验拦截次数必须为 `0`。
+- `npm run fok:ablation` 运行 `scripts/run-fok-ablation.mjs`，在固定 `B` 下对比 `Neuro-Exp`（`fokEnabled=false`）与 `Neuro-FOK`（`fokEnabled=true`）的通过率、prompt/帧 token、有效记忆密度、FOK 档位与 `drill_down` 建议、证据槽上限裁剪、衰减投影与巩固摊销，默认 `--router-mode auto`（`v2`），可选 `--router-mode scenario`、`--router-rule-set`、`--budget`、`--families`、`--instances`、`--concurrency`、`--arm-concurrency`、`--out`（默认 `bench/results/local/fok-ablation/`，已忽略），全量约 1 分钟，零网络、零 API Key，仅作 mock 离线消融。
 - `npm run router:diagnostic` 运行 `scripts/run-router-diagnostic.mjs`，默认在 `gate01` 与 `independent` 两套 68 实例种子池上比较 `v1`/`v2` 路由指标与端到端结果（`--pools`、`--rule-sets`、`--concurrency`、`--budget`、`--native-window`、`--skip-end-to-end`、`--out`），输出 `bench/results/local/router-diagnostic/router-diagnostic.json` 与 `.md`；全量运行约 4–5 分钟，全程零网络、零 API Key，仅作 mock 诊断。
 - `npm run eval:real -- ...` 是真实模型评测驱动（`D-09` 门控）：不带 `--allow-network` 时以退出码 `2` 拒绝且不读取 API Key、不创建输出目录；`--dry-run` 只输出实例/臂/探针/调用计划。默认 `--router-mode auto`（Gate 0.1 主判去上帝视角；可选 `oracle` 作上限诊断、`scenario` 按剧本默认），`--router-rule-set v1|v2` 选择 `auto` 规则集（默认 `v2`）。真实运行必须显式提供 `--allow-network --model <id> --base-url <url> --api-key-env <ENV_NAME>`（Key 只从环境变量读取，绝不接受命令行参数）；默认 `--max-calls 8000` 在计划调用数超限时于任何网络调用前中止，默认拒绝写入非空输出目录（可用 `--overwrite`）。`--pilot` 选取 24 个实例（`S1` 4、`S2` 4、`S3` 4 `standard` + 4 `hard`、`X1` 4、`X2` 4）：配 `--arms Neuro-Exp,Baseline-2b` 为 48 次臂运行 / 576 次探针调用，默认 7 基臂 + `S3` 消融臂为 2128 次探针调用。输出目录含 `report.json`/`report.md`/`report.csv`、逐 run `runs.jsonl` 与 `metadata.json`（含 `routerModeRequested`/`autoRuleSetRequested`/`routerCondition`/`routerModesObserved`）；脚本不修改任何打分规则，`gate_0_1_pass_declared` 恒为 `false`。
 
@@ -165,6 +168,19 @@ npm run eval:real -- --dry-run --pilot --arms Neuro-Exp,Baseline-2b   # 真实�
 - **Kill Criteria 诊断**：仅 `KC-5-surprise-gate-critical-omission` 触发（`gateCriticalOmissionRate = 1 > 0.05`，`Exp-Gate` 丢弃 60 条）；`KC-6` 主判列 `triggeredDiagnostic = false`（仅看 `Neuro-Exp` 确定性不变量），跨全部臂的 `triggeredDiagnosticIncludingMockPolicy = true`；`gate_0_1_pass_declared` 恒为 `false`、`mock_diagnostic_only = true`。
 - **`B=2048` 双预算抽验**：12 个代表实例、92 次臂运行，S4 自定义槽上限实测 `200`（`B=4096` 为 `400`），最小填充语料/B 比 `24.9824`，14/14 不变量通过；`Neuro-Exp` 总体 `120/144 = 83.33%`（`S3 standard` 倒溯召回 `2/2`、`hard` `0/2`、`post_failure` `10/20`）。
 
+### FOK 自适应预算与执行控制预研实测摘要（M0.1.5-3，`mock_diagnostic_only`）
+
+以下为离线 mock 单次实测，全部数值可由 `bench/results/local/fok-ablation/` 与 `bench/results/local/mock-selfcheck/` 的落盘 JSON/CSV 复算。默认 `npm run selfcheck:mock`（不带 `--include-fok-arm`）在 M0.1.5-3 下仍为 68 实例 / 516 次臂运行 / 7588 次探针评分、工程不变量 **29/29** 全过（主跑 15 + `B=2048` 抽验 14）、`fetch` 拦截 `0`、各臂通过数与 M0.1.5-2 完全一致（`Neuro-Exp` 1004/1044，报告 `milestone = M0.1.5-3`，新增第 13 节与 CSV 8 列；`Neuro-Exp` 默认 `fok.enabled = false`，新指标字段照常输出可复算）。
+
+**离线消融（`npm run fok:ablation`，默认 `--router-mode auto`、`--router-rule-set v2`，68 实例 / 136 次臂运行 / 2088 次探针评分，`B=4096`）**：
+
+- **不变量**：工程不变量 **16/16** 全过（含 `budget_ceiling_not_raised` 所有 run `budgetTokens = budgetCapTokens = 4096`、`context_budget_violation_count_zero`、`replay_consistency_all_neuro_runs` 136 run 不一致 `0`、`fok_default_arm_disabled`、`fok_evidence_cap_respected`、`report_new_metrics_externally_recomputable`、D-09 `fetch` 拦截 `0`、`gate_0_1_never_declared_pass`）。
+- **通过率**：`Neuro-Exp` `1004/1044 = 96.17%`，`Neuro-FOK` `1004/1044 = 96.17%`，差值 `0.00pp`；分族两臂完全相同（`S1` 280/280、`S2` 560/560、`S3` 100/140、`X1` 32/32、`X2` 32/32），`S3` 失败仍为 `hard` 子集 `post_failure` 40 条。
+- **token 与有效记忆密度**：累计 prompt token `2,891,821 -> 2,738,301`（`-153,520`，`-5.31%`；平均每探针 `2769.9435 -> 2622.8937`）；帧 token 总数 `2,131,787 -> 1,978,286`（`-153,501`，`-7.20%`）；有效断言数两臂均为 `3,680`；有效记忆密度 `1.7263 -> 1.8602`（每 1k token，`+0.1339`）；平均帧 token `2041.94 -> 1894.91`；`untrusted` 活跃条目 `137 -> 104`、warning 条目 `1960 -> 1510`。分族 token 下降全部来自 `S1`（`1,114,036 -> 1,021,357`，密度 `1.1858 -> 1.32`，证据槽裁剪 `470`）与 `S2`（`1,389,276 -> 1,328,435`，密度 `2.2619 -> 2.4114`，裁剪 `138`）；`S3`/`X1`/`X2` token 与密度不变（裁剪 `398`/`12`/`0`）。
+- **FOK 信号与证据槽裁剪（`Neuro-FOK`，1044 探针）**：平均 `fokScore = 0.624`，档位 `high 856 / medium 144 / low 44`；`drill_down` 建议 `44` 次（原因 `low_fok_band 44` + `missing_query_keys 44`，全部为 `S3` 失败前缺查询键探针）；证据槽上限裁剪 `1,018` 条（被裁出帧的候选 token 合计 `3,212,752`，实际入帧 evidence token 合计 `340,865`），`evidenceCapRespectedAll = true`、`evidenceCapViolationCount = 0`。
+- **衰减与巩固**：两臂 `decay` 相同（`pairCount = 9600`、`itemHoursSum = 216.4992`、`observedDecaySlopePerHour = 0`、`projectedDeltaSum = -4.6588`、`projectedDecaySlopePerHour = -0.0215`）；`consolidationTokensTotal = 0`、`amortizedTokensPerProbe = 0`、`shareOfOnlinePromptTokens = 0`、`sleepBatchExecuted = false`（S6 空钩子，0.2 预留口径）。
+- **`--include-fok-arm` 自检路径（默认 `--router-mode scenario` 混合路由，68 实例 / 584 次臂运行 / 8632 次探针评分，`--skip-budget2048`）**：主跑 15/15 不变量通过、`fetch` 拦截 `0`；两臂通过数同样为 `1004/1044`，prompt token `2,891,821 -> 2,738,301`、帧 token `2,131,787 -> 1,978,286`、密度 `1.7263 -> 1.8602` 与 auto 消融一致；FOK 平均 `0.6262`、档位 `high 857 / medium 143 / low 44`、`drill_down` 44、证据槽裁剪 `1,018`（同批探针在混合路由下仅 1 个探针档位由 `high` 变为 `medium`，差异来自路由条件对编码增益/激活的轻微影响）；`Neuro-Exp` 的 `fokSummary = null`、报告 `fok.enabled = false`；`decay` 投影 `-0.0217/h`。
+
 ### 诚实限制与防塑料声明（必读）
 
 1. **规则倒溯无语义泛化**：`S3 hard` 零稀疏键重合子集上规则倒溯召回为 `0/8`（`promotedCount = 0`、`post_failure` 探针 `0/40`），`Neuro-Exp` 的 40 条失败探针全部来自该子集。0.1 不引入 P-13 小模型或向量语义匹配，`standard` 子集 `12/12` 只说明显式稀疏键重合下的确定性倒溯链路可跑通，不代表能处理无键重合的语义联想。
@@ -176,5 +192,6 @@ npm run eval:real -- --dry-run --pilot --arms Neuro-Exp,Baseline-2b   # 真实�
 7. **预留桩与线性打分**：`Baseline-UltraLong-Native` 与 `W1/W2` 仅预留接口和全 `null` 桩未实跑；`recall` 打分仍是稀疏键 + 域内 BM25 + 激活权重的确定性线性组合，默认 `vectorProvider = null`，未接真实向量模型。
 8. **真实评测通道尚未实跑**：`scripts/run-real-eval.mjs` 仅通过本机回环假端点单元测试验证了协议、usage 记账、逐 run 落盘与 Key 不泄露；未调用任何外部模型 API。`--pilot` 的 576 次（2 臂）或 2128 次（默认全臂）为按剧本探针数计算的计划值，实际调用数会随预算越界/中止变化。Gate 0.1 仍需在获得可编程模型通道后由人拍板执行。
 9. **`auto` 主判下 `S3` 弱线索编码耦合已在 M0.1.5-2 修复，但 v2 规则对剧本文本模板知情**：`v2` 下 `S3` 的暂定观察线索由自动路由判为 `M1_ROUTINE` 并给出 `encoding_gain = 0.2`（低于 `LATENT_GAIN_THRESHOLD = 0.3`），`episode` 进入潜隐等待倒溯激活，不再依赖 `oracle` 透传 `encoding_gain = 0.15`。本机 `--router-mode auto` mock 验证中 `S3 standard` 金线索提升恢复 `12/12`、`post_failure` 探针 `60/100`、`Exp-NoRetro`/`Exp-Gate` 降至 `40/140`、`Exp-Gate` 漏记 `20/20` 并触发 `KC-5`，全族 `auto` 路由准确率 `1716/1716 = 100%`。但该规则是在分析 `gate01` 池 68 实例的标签分布与文本模板后设计的确定性关键词规则，`independent` 池共享同一批剧本生成器与文本模板（仅种子与选项不同），两池 `100%` 只能验证种子/选项稳健性，不能排除模板过拟合，也不证明开放世界语义泛化；`auto` 条件下的 mock 通过率与 `gate01MandatoryChecks.allPassed = true` 仍只验证接线，不能解读为机制有效或 Gate 0.1 通过。
+10. **FOK 自适应预算预研未证明真实 LLM 收益，且高 FOK 紧上限存在权衡**：`Neuro-FOK` 在 mock 消融中通过数不变、prompt token `-5.31%`、帧 token `-7.20%`、有效记忆密度 `1.7263 -> 1.8602`，但 mock client 是确定性 XML 读取器，不模拟真实 LLM 对旁证完整性的敏感度；当前策略“`high` FOK 证据槽上限收紧至 `0.25B`、`low` FOK 放宽至 `0.50B`”在 `S1`/`S2` 裁掉了大量 `needs_reval`/旁证/失败情景条目（全量裁剪 `1,018` 条、`3,212,752` token），在 mock 中不影响通过率，但真实 LLM 可能因缺少旁证或冗余校验信息受损，须在真实评测中验证，不能据 mock 结论把 `fokEnabled` 设为默认。FOK 权重（`0.30/0.25/0.15/0.10/0.10/0.10`）、阈值（`0.60/0.35`）与三档证据槽比例（`0.25/0.35/0.50`）是开发期对当前剧本分布与候选池结构的知情确定性选择，`historySuccessRate` 在当前场景因无 `verifiedSuccessCount` 记录恒为 `0`，`coverageSignal`/`cleanliness` 等分量对当前 5 族剧本的区分度（`high 856 / medium 144 / low 44`，`low` 全部集中在 `S3` 失败前缺查询键探针）不代表开放世界分布下的校准质量；`drill_down` 仅为离线诊断标志，不含真实工具调用、预算死循环防护或模型调用；`observedDecaySlopePerHour` 恒 `0` 是 0.1 主干无时间衰减写入的结构性现状，`projectedDecaySlopePerHour` 是只读 0.2 预留口径，巩固摊销成本因 `S6` 空钩子恒 `0`；这些新指标与 `fok:ablation` 结果只用于工程接通、口径可复算与离线对照，不构成机制效力、0.3 钻取收益或 Gate 0.1 通过依据。
 
 密钥等敏感配置通过本地环境变量或本地私有文件注入，不写入仓库；`PrivacyGate` 的本地明文映射若持久化只写入独立 vault 文件，不进入事件账本或派生状态快照。真实模型评测渠道、API 参数与运行计划仍按 `D-09` 推迟至测试阶段确定（届时可借助 Codex、反重力 Antigravity 等外部工具执行测试编排或作为测试载体，具体接入边界届时核实）；原型编码阶段仅以内置 `node:test` 单元测试与确定性 mock 管线自检作为工程自测，mock 结果不作为记忆机制优于检索基线的效力证明，本轮单元测试全绿与自检不变量全过也不构成此类效力证明。
