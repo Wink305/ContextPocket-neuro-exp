@@ -138,6 +138,8 @@ export class MemoryRuntime {
     fokEnabled = false,
     retroPromoterEnabled = true,
     retroPromoterOptions = {},
+    openEffectPromoterEnabled = false,
+    openEffectOptions = {},
     dirtyBitEnabled = true,
     reinforceOnSuccess = true,
     vectorProvider = null,
@@ -162,6 +164,10 @@ export class MemoryRuntime {
       throw new ContractValidationError('fokEnabled must be a boolean');
     }
     this.fokEnabled = fokEnabled;
+    if (typeof openEffectPromoterEnabled !== 'boolean') {
+      throw new ContractValidationError('openEffectPromoterEnabled must be a boolean');
+    }
+    this.openEffectPromoterEnabled = openEffectPromoterEnabled;
 
     this.effortRouter = new EffortRouter({ routerMode, autoRuleSet });
     this.defaultProjectId = defaultProjectId;
@@ -200,7 +206,9 @@ export class MemoryRuntime {
       dirtyBitEnabled,
       retroPromoterEnabled,
       retroPromoterOptions,
-      reinforceOnSuccess
+      reinforceOnSuccess,
+      openEffectPromoterEnabled,
+      openEffectOptions
     });
 
     this.consumerAdapter = consumerAdapter || new TextLlmAdapter({ runtime: this });
@@ -331,7 +339,7 @@ export class MemoryRuntime {
     if (event.kind === 'redline' || (event.supersedesIds && event.supersedesIds.length > 0)) {
       this._writeRedlineProjection();
     }
-    return { event, retroSummary: backbone.retroSummary };
+    return { event, retroSummary: backbone.retroSummary, openEffectSummary: backbone.openEffectSummary ?? null };
   }
 
   pushTurn(input = {}) {
@@ -425,7 +433,7 @@ export class MemoryRuntime {
       }
     }
 
-    const { event, retroSummary } = this._ingestDraft(draft);
+    const { event, retroSummary, openEffectSummary } = this._ingestDraft(draft);
     if (projectId || branchId) {
       this.goalTracker.switchContext({ projectId, branchId });
     }
@@ -436,7 +444,8 @@ export class MemoryRuntime {
       state: this.store.getState(event.id),
       goal: this.goalTracker.getGoal({ projectId, branchId }),
       redactionCount: replacements.length,
-      retroSummary
+      retroSummary,
+      openEffectSummary
     });
   }
 
@@ -631,6 +640,7 @@ export class MemoryRuntime {
       outcomeEvent: outcomeResult.event,
       state: this.store.getState(outcomeResult.event.id),
       retroSummary: outcomeResult.retroSummary,
+      openEffectSummary: outcomeResult.openEffectSummary ?? null,
       reinforcedIds
     });
   }
@@ -886,6 +896,7 @@ export class MemoryRuntime {
       retroOpsCount: this.store.retroOps.length,
       routerMode: this.effortRouter.routerMode,
       fokEnabled: this.fokEnabled,
+      openEffectPromoterEnabled: this.openEffectPromoterEnabled,
       derivedConfig: this.derivedConfig,
       uninstalledPrefixes: this.getUninstalledPrefixes(),
       arbiter: this.arbiter.getTelemetry()

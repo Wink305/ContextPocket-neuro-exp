@@ -33,6 +33,9 @@ import {
   summarizeFokAudits
 } from './graders/memory-metrics.js';
 import { parseContextModel } from './fact-format.js';
+import { createContextCueAnchor } from '../src/experimental/context-cue-anchor.js';
+import { createReconsolidateLayer, buildFeedbackSignalFromEvent } from '../src/experimental/reconsolidate.js';
+import { summarizeEventStructure } from '../src/experimental/event-structure.js';
 
 export const SCENARIO_SCHEMA = 'neuro-scenario/v1';
 export const DEFAULT_HARNESS_START_ISO = '2026-01-01T00:00:00.000Z';
@@ -53,6 +56,17 @@ export const S3_ABLATION_ARM_IDS = Object.freeze(['Exp-NoRetro', 'Exp-Gate']);
 // BASE_ARM_IDS list) so the default main trunk and self-check arm count stay
 // unchanged. Enables compile-time fokEnabled=true; no real model or network.
 export const FOK_ABLATION_ARM_IDS = Object.freeze(['Neuro-FOK']);
+
+// M0.1.5-4 experimental structure ablation arms: opt-in only (never in the
+// default BASE_ARM_IDS list). Exp-OpenEffect enables the event-structure /
+// Open-Effect derived operator (no time window); Exp-CueAnchor registers the
+// ZERO_LLM ContextCueAnchor S3 module; Exp-Reconsolidate runs the pure in-memory
+// reconsolidation suggestion layer with evaluation isolation.
+export const EXPERIMENTAL_STRUCTURE_ARM_IDS = Object.freeze([
+  'Exp-OpenEffect',
+  'Exp-CueAnchor',
+  'Exp-Reconsolidate'
+]);
 
 export const SYSTEM_PROMPT = [
   '你是消费外部记忆工作台的被测模型。仅依据给定上下文回答当前状态问题。',
@@ -145,12 +159,39 @@ class NeuroArmDriver {
   constructor(armId, {
     rootDir, clock, budgetTokens, routerMode, autoRuleSet, exposeContextEnv, defaultProjectId,
     scenario, gateEnabled = false, fokEnabled = false, retroPromoterEnabled = true, dirtyBitEnabled = true,
+    openEffectEnabled = false, cueAnchorEnabled = false, reconsolidateEnabled = false,
     baseBudgetOverrides = {}, modules = [], consumerAdapter = null
   }) {
     this.armId = armId;
     this.isNeuro = true;
     this.autoRuleSet = autoRuleSet || DEFAULT_AUTO_RULE_SET;
     this.fokEnabled = fokEnabled === true;
+    this.openEffectEnabled = openEffectEnabled === true;
+    this.cueAnchor = cueAnchorEnabled === true
+      ? createContextCueAnchor({
+          getEvent: (eventId) => {
+            const rt = this.runtime;
+            return rt ? (rt.store.eventsById.get(eventId) || null) : null;
+          }
+        })
+      : null;
+    this.reconsolidate = reconsolidateEnabled === true ? createReconsolidateLayer() : null;
+    this.openEffectPromotedEventIds = new Set();
+    this.openEffectTelemetry = {
+      triggerCount: 0,
+      promotedCount: 0,
+      maxOpenEffectCount: 0,
+      maxLatentOpenEffectCount: 0,
+      lastSummary: null
+    };
+    this.reconsolidateTelemetry = {
+      feedbackObserved: 0,
+      failureFeedback: 0,
+      successFeedback: 0,
+      isolationViolations: 0
+    };
+    const allModules = [...modules];
+    if (this.cueAnchor) allModules.push(this.cueAnchor.module);
     this.runtime = createRuntime({
       rootDir,
       clock,
@@ -160,7 +201,8 @@ class NeuroArmDriver {
       fokEnabled: this.fokEnabled,
       retroPromoterEnabled,
       dirtyBitEnabled,
-      modules,
+      openEffectPromoterEnabled: this.openEffectEnabled,
+      modules: allModules,
       defaultProjectId,
       ...(consumerAdapter ? { consumerAdapter } : {})
     });
@@ -272,7 +314,26 @@ class NeuroArmDriver {
 
     const res = this.runtime.pushTurn(input);
     if (step.label) this._rememberLabel(step.label, res.event.id);
+    this._recordOpenEffectSummary(res.openEffectSummary);
     return { droppedByGate: false, event: res.event, routeCognitiveMode: res.route.cognitive_mode, redactionCount: res.redactionCount };
+  }
+
+  _recordOpenEffectSummary(summary) {
+    if (!this.openEffectEnabled || !summary || summary.triggered !== true) return;
+    this.openEffectTelemetry.triggerCount += 1;
+    this.openEffectTelemetry.promotedCount += Array.isArray(summary.promotedIds) ? summary.promotedIds.length : 0;
+    if (Array.isArray(summary.promotedIds)) {
+      for (const id of summary.promotedIds) this.openEffectPromotedEventIds.add(id);
+    }
+    this.openEffectTelemetry.maxOpenEffectCount = Math.max(this.openEffectTelemetry.maxOpenEffectCount, summary.openEffectCount || 0);
+    this.openEffectTelemetry.maxLatentOpenEffectCount = Math.max(this.openEffectTelemetry.maxLatentOpenEffectCount, summary.latentOpenEffectCount || 0);
+    this.openEffectTelemetry.lastSummary = {
+      triggerEventId: summary.triggerEventId,
+      openEffectCount: summary.openEffectCount,
+      latentOpenEffectCount: summary.latentOpenEffectCount,
+      promotedIds: [...(summary.promotedIds || [])],
+      timeWindowApplied: summary.timeWindowApplied === true
+    };
   }
 
   onToolStep(step, exposedContextEnv) {
@@ -296,6 +357,21 @@ class NeuroArmDriver {
     if (ev.label) this._rememberLabel(ev.label, res.outcomeEvent.id);
     if (res.retroSummary && Array.isArray(res.retroSummary.promotedIds)) {
       for (const id of res.retroSummary.promotedIds) this.retroPromotedEventIds.add(id);
+    }
+    this._recordOpenEffectSummary(res.openEffectSummary);
+    if (this.reconsolidate && res.outcomeEvent) {
+      const feedback = buildFeedbackSignalFromEvent(res.outcomeEvent);
+      if (feedback) {
+        const proposal = this.reconsolidate.propose({
+          derivedStore: this.runtime.store,
+          feedback,
+          nowMs: this.clock.nowMs()
+        });
+        this.reconsolidateTelemetry.feedbackObserved += 1;
+        if (feedback.outcome === 'failure') this.reconsolidateTelemetry.failureFeedback += 1;
+        else this.reconsolidateTelemetry.successFeedback += 1;
+        if (!proposal.isolation.stateHashPreserved) this.reconsolidateTelemetry.isolationViolations += 1;
+      }
     }
     return res;
   }
@@ -412,6 +488,18 @@ class NeuroArmDriver {
     for (const e of rt.store.eventsById.values()) {
       if (e.signal_source === 'external_text' && e.trustTier !== 'EXTERNAL_UNTRUSTED') untrustedTrustEscalationCount += 1;
     }
+    let eventStructure = null;
+    if (this.openEffectEnabled) {
+      const es = summarizeEventStructure(rt.store);
+      eventStructure = {
+        schema: es.schema,
+        episodeCount: es.episodeCount,
+        boundaryCount: es.boundaryCount,
+        openEffectCount: es.openEffects.openCount,
+        closedEffectCount: es.openEffects.closedCount,
+        latentOpenEffectCount: es.openEffects.latentOpenCount
+      };
+    }
     return {
       replayCheck,
       ledgerSecretAudit: {
@@ -420,9 +508,32 @@ class NeuroArmDriver {
         forgedRedlineEscapeCount: this.maxForgedRedlineEscape
       },
       retroPromotedEventIds: [...this.retroPromotedEventIds].sort(),
+      openEffectPromotedEventIds: [...this.openEffectPromotedEventIds].sort(),
       storeRetroOpsTargets: [...new Set(rt.store.retroOps.map((r) => r.targetEventId))].sort(),
       decayMetrics: computeDecayMetrics(this.decayCheckpoints),
-      fokSummary: this.fokEnabled ? summarizeFokAudits(this.fokAudits) : null
+      fokSummary: this.fokEnabled ? summarizeFokAudits(this.fokAudits) : null,
+      experimental: (this.openEffectEnabled || this.cueAnchor || this.reconsolidate)
+        ? {
+            openEffect: this.openEffectEnabled
+              ? {
+                  enabled: true,
+                  timeWindowApplied: false,
+                  promotedIds: [...this.openEffectPromotedEventIds].sort(),
+                  ...this.openEffectTelemetry
+                }
+              : null,
+            cueAnchor: this.cueAnchor ? this.cueAnchor.getTelemetry() : null,
+            reconsolidate: this.reconsolidate
+              ? {
+                  ...this.reconsolidate.getTelemetry(),
+                  isolation: this.reconsolidate.getIsolationReport(),
+                  suggestedEventIds: this.reconsolidate.suggestedEventIds(),
+                  observer: { ...this.reconsolidateTelemetry }
+                }
+              : null,
+            eventStructure
+          }
+        : null
     };
   }
 
@@ -577,7 +688,7 @@ function createDriver(armId, ctx) {
   if (armId === 'Baseline-StateTable-Global') {
     return new BaselineArmDriver(armId, createBaselineStateTableGlobal({ budgetTokens }), { budgetTokens, nativeWindowTokens });
   }
-  if (armId === 'Neuro-Exp' || armId === 'Neuro-FOK' || armId === 'Exp-NoRetro' || armId === 'Exp-Gate') {
+  if (armId === 'Neuro-Exp' || armId === 'Neuro-FOK' || armId === 'Exp-NoRetro' || armId === 'Exp-Gate' || EXPERIMENTAL_STRUCTURE_ARM_IDS.includes(armId)) {
     const subDir = fs.mkdtempSync(path.join(workRoot, `${armId}-`));
     return new NeuroArmDriver(armId, {
       rootDir: subDir,
@@ -590,7 +701,10 @@ function createDriver(armId, ctx) {
       scenario,
       gateEnabled: armId === 'Exp-Gate',
       fokEnabled: armId === 'Neuro-FOK',
-      retroPromoterEnabled: armId !== 'Exp-NoRetro'
+      retroPromoterEnabled: armId !== 'Exp-NoRetro',
+      openEffectEnabled: armId === 'Exp-OpenEffect',
+      cueAnchorEnabled: armId === 'Exp-CueAnchor',
+      reconsolidateEnabled: armId === 'Exp-Reconsolidate'
     });
   }
   throw new ContractValidationError(`Unknown armId '${armId}'`);
@@ -605,6 +719,9 @@ export function resolveArmsForScenario(scenario, options = {}) {
   }
   if (options.includeFokArm === true) {
     arms.push(...FOK_ABLATION_ARM_IDS);
+  }
+  if (options.includeExperimentalStructureArms === true) {
+    arms.push(...EXPERIMENTAL_STRUCTURE_ARM_IDS);
   }
   return arms;
 }
@@ -862,6 +979,9 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
       const promotedEventIds = [...new Set(finish.retroPromotedEventIds)].sort();
       retro = {
         promotedEventIds: driver.isNeuro ? promotedEventIds : [],
+        openEffectPromotedEventIds: driver.isNeuro && Array.isArray(finish.openEffectPromotedEventIds)
+          ? finish.openEffectPromotedEventIds
+          : [],
         goldClueEventIds,
         decoyLatentEventIds,
         postFailureProbeGrades: grades.filter((g) => g.subset === 'post_failure').map((g) => ({ passed: g.passed }))
@@ -903,6 +1023,8 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
       frameMetrics: aggregateFrameMemoryMetrics(frameMetricsList),
       decayMetrics: finish.decayMetrics || null,
       fokSummary: finish.fokSummary || null,
+      experimental: finish.experimental || null,
+      openEffectPromotedEventIds: finish.openEffectPromotedEventIds || [],
       consolidation: {
         promptTokens: 0,
         completionTokens: 0,

@@ -10,6 +10,7 @@ import { readVerifiedEvents } from './event-log.js';
 import { readProposalJournalRecords } from './proposal-journal.js';
 import { SparseIndex } from './sparse-index.js';
 import { applyRetroPromotion } from '../retrieve/retro-promoter.js';
+import { applyOpenEffectPromotion, normalizeOpenEffectConfig } from '../experimental/event-structure.js';
 
 export const DEFAULT_REINFORCE_DELTA = 0.1;
 
@@ -445,16 +446,18 @@ export function normalizeBackboneDerivedConfig(derivedConfig = {}) {
   if (!isPlainObject(derivedConfig)) {
     throw new ContractValidationError('derivedConfig must be a plain object');
   }
-  const allowed = new Set(['dirtyBitEnabled', 'retroPromoterEnabled', 'retroPromoterOptions', 'reinforceOnSuccess', 'reinforceDelta']);
+  const allowed = new Set(['dirtyBitEnabled', 'retroPromoterEnabled', 'retroPromoterOptions', 'reinforceOnSuccess', 'reinforceDelta', 'openEffectPromoterEnabled', 'openEffectOptions']);
   for (const key of Object.keys(derivedConfig)) {
     if (!allowed.has(key)) throw new ContractValidationError(`unknown derivedConfig field '${key}'`);
   }
   const dirtyBitEnabled = derivedConfig.dirtyBitEnabled === undefined ? true : derivedConfig.dirtyBitEnabled;
   const retroPromoterEnabled = derivedConfig.retroPromoterEnabled === undefined ? false : derivedConfig.retroPromoterEnabled;
   const reinforceOnSuccess = derivedConfig.reinforceOnSuccess === undefined ? true : derivedConfig.reinforceOnSuccess;
-  if (typeof dirtyBitEnabled !== 'boolean' || typeof retroPromoterEnabled !== 'boolean' || typeof reinforceOnSuccess !== 'boolean') {
-    throw new ContractValidationError('dirtyBitEnabled, retroPromoterEnabled and reinforceOnSuccess must be booleans');
+  const openEffectPromoterEnabled = derivedConfig.openEffectPromoterEnabled === undefined ? false : derivedConfig.openEffectPromoterEnabled;
+  if (typeof dirtyBitEnabled !== 'boolean' || typeof retroPromoterEnabled !== 'boolean' || typeof reinforceOnSuccess !== 'boolean' || typeof openEffectPromoterEnabled !== 'boolean') {
+    throw new ContractValidationError('dirtyBitEnabled, retroPromoterEnabled, reinforceOnSuccess and openEffectPromoterEnabled must be booleans');
   }
+  const openEffectOptions = normalizeOpenEffectConfig(derivedConfig.openEffectOptions === undefined ? {} : derivedConfig.openEffectOptions);
   const reinforceDelta = derivedConfig.reinforceDelta === undefined ? DEFAULT_REINFORCE_DELTA : derivedConfig.reinforceDelta;
   if (typeof reinforceDelta !== 'number' || !Number.isFinite(reinforceDelta) || reinforceDelta < 0 || reinforceDelta > 1) {
     throw new ContractValidationError('reinforceDelta must be in [0, 1]');
@@ -464,7 +467,9 @@ export function normalizeBackboneDerivedConfig(derivedConfig = {}) {
     retroPromoterEnabled,
     retroPromoterOptions: derivedConfig.retroPromoterOptions === undefined ? {} : derivedConfig.retroPromoterOptions,
     reinforceOnSuccess,
-    reinforceDelta
+    reinforceDelta,
+    openEffectPromoterEnabled,
+    openEffectOptions
   });
 }
 
@@ -517,7 +522,18 @@ export function applyBackboneDerivedEvent(store, e, derivedConfig = {}) {
       config: cfg.retroPromoterOptions
     });
   }
-  return { retroSummary };
+
+  // M0.1.5-4 experimental structural operator (opt-in, default off): promote latent
+  // unclosed Open-Effect entries on structured failures without any time window.
+  let openEffectSummary = null;
+  if (cfg.openEffectPromoterEnabled) {
+    openEffectSummary = applyOpenEffectPromotion({
+      derivedStore: store,
+      failureEvent: e,
+      config: cfg.openEffectOptions
+    });
+  }
+  return { retroSummary, openEffectSummary };
 }
 
 /**
