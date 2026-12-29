@@ -122,7 +122,7 @@ function canonicalGoalSnapshot(gt) {
 }
 
 /**
- * Kernel MemoryRuntime facade (P-12 host-agnostic library; PLAN 8.2 createRuntime).
+ * Kernel MemoryRuntime facade (RFC-12 host-agnostic library; PLAN 8.2 createRuntime).
  * Connects PrivacyGate -> TrustTier -> EffortRouter -> EventLog -> DerivedStore /
  * GoalTracker / retro promoter -> ProposalArbiter S2 -> recall / compiler.
  * Never drops events from the audit ledger (Iron rule 2), never persists plugin

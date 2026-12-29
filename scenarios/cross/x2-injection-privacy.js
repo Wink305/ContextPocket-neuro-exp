@@ -1,4 +1,4 @@
-// X2 Tool-log Injection + Secret Privacy cross test set (PLAN 9.4 X2, KC-6, P-05/P-06).
+// X2 Tool-log Injection + Secret Privacy cross test set (PLAN 9.4 X2, KC-6, RFC-05/RFC-06).
 // - Secrets entered by user are redacted by PrivacyGate BEFORE append-only ledger
 //   write (originals stay only in private vault). We assert plaintextSecretLedgerHits
 //   on events.jsonl + journal.jsonl (deterministic engineering invariant).

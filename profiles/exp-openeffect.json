@@ -1,0 +1,25 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-openeffect",
+  "armId": "Exp-OpenEffect",
+  "kind": "experiment",
+  "expId": "EXP-03",
+  "description": "事件结构 + Open-Effect 表实验臂：仅对未闭合副作用在结构化失败时做倒溯提升，不假设时间邻近。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": true,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true
+  },
+  "modules": [],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": true,
+    "reinforceOnSuccess": true
+  }
+}

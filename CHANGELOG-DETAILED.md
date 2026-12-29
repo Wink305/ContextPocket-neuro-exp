@@ -4,9 +4,49 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.5-5] - 2026-12-29
+
+- 阶段状态：版本治理与模块架构整改（L/D/K/E 编年史矩阵 + `RFC`/`CON`/`EXP` 命名 + 声明式 Profile Manifest），本地提交、未打 Git 标签、未推送远端；不改变默认主干算法、评分器与剧本，不接真实模型。
+- 边界：治理层只提供标识、校验、profile 加载与报告元数据；`D` 变化不修改账本，只重建派生层；`L`/`K`/`E` 迁移规则写入 `docs/10`，本轮没有真实跨版本迁移样本；mock 结果不构成机制效力或 Gate 0.1 通过证明。
+
+### L/D/K/E 版本治理（`src/governance/versioning.js`，新建）
+
+- 常量：`RUN_MANIFEST_SCHEMA = 'run-manifest/v1'`、`GOVERNANCE_MODEL = 'chronicle-matrix/v1'`、`LEDGER_VERSION = 'L1.0'`、`LEDGER_SCHEMA_IDS = { event: 'memory-event/v1', journal: 'proposal-journal/v1', hashChain: 'sha256-prefix/v1', snapshot: 'derived-snapshot/v1' }`、`KERNEL_CONTRACT_ID = 'K1.0'`、`KERNEL_CONTRACT_VERSION = '1.0.0'`、`EVAL_BENCH_VERSION = 'B2.1'`、`EVAL_SCORER_VERSION = 'S1.4'`、`EVAL_VERSION_ID = 'E(B2.1/S1.4)'`、`DEFAULT_KERNEL_REQUIREMENT = '>=1.0.0 <2.0.0'`。
+- `computeDerivationFingerprint({ modules, derivedConfig, runtimeFlags, vectorProvider, arms })`：模块按 `name`/`version` UTF-8 字节序排序，参数/配置/开关递归按键排序并剔除 `undefined`；`arms` 存在时按 `armId` 排序纳入多臂派生图；返回 `{ schema: 'derivation-fingerprint/v1', id: 'D:<8hex>', fullHash, canonical }`。
+- `satisfiesKernelRange(version, range)` 支持空格分隔的 `>=`/`>`/`<=`/`<`/`=` 比较器；`evaluateCapabilityNegotiation({ requiresKernel, kernelSemver })` 返回 `{ ok, requiresKernel, kernelSemver, reason }`。
+- `buildRunManifest({ milestone, modules, derivedConfig, runtimeFlags, vectorProvider, arms, evalSpec, seedPool, modelClient, kernelSemver, extra })`：输出 `schema/governanceModel/L/D/K/E/kernelSemver/derivationFullHash/arms/eval/milestone/modelClient/extra/runFingerprint`；`eval` 含 `bench/scorer/seedPool/routerMode/routerRuleSet/budgetTokens/nativeWindowTokens`；`runFingerprint = 'R:<8hex>'` 由核心字段规范化 JSON 哈希得到；`validateRunManifest` 校验 `L1.0`、`D:/R:` 格式、64 位 `derivationFullHash` 与 `E(...)` 格式；`formatManifestShort` 输出 `L | D | K | E | R`。
+
+### 编号迁移、EXP 注册表与种子池（`src/governance/ids.js`、`experiments.js`、`seeds.js`，新建）
+
+- `LEGACY_ID_MAP`：`P-01`～`P-13` → `RFC-01`～`RFC-13`，`C-01`～`C-18` → `CON-01`～`CON-18`；`ID_KINDS` 定义 `RFC`/`CON`/`EXP`/`D`/`Q`；`canonicalizeId`、`isLegacyId`、`parseId`、`assertCanonicalId`（旧编号抛 `ContractValidationError`）。
+- `EXPERIMENT_REGISTRY`（`experiment-registry/v1`）：`EXP-01` 去上帝视角路由补齐、`EXP-02` FOK 自适应预算、`EXP-03` 事件边界与 Open-Effect 表、`EXP-04` ContextCueAnchor 最小版、`EXP-05` Exp-Reconsolidate 离线预研、`EXP-06` 语义向量与非对称因果桥接（planned）；每项含 `name/status/milestone/armIds/hypothesis/primaryMetric/guardMetric/stopCondition`；`getExperiment`/`listExperiments`。
+- `GATE01_SEED_POOL = { id:'gate01', s1:10100, s2:20200, s3:30300, x1:40400, x2:40500 }`、`ROUTER_DIAGNOSTIC_SEED_POOL = { id:'router-diagnostic', s1:11000, s2:21000, s3:31000, x1:41000, x2:41100 }`、`STRUCTURE_ABLATION_SEED_POOL = { id:'structure-ablation', s1:12000, s2:22000, s3:32000, x1:42000, x2:42100 }`；`assertSeedPoolsDisjoint` 检查任意两池不共享 seed base。
+
+### 声明式 Profile 与 Runner 接线（`src/governance/profiles.js`、`profiles/*.json`，新建；`harness/scenario-runner.js`）
+
+- `ARM_PROFILE_SCHEMA = 'arm-profile/v1'`；`validateArmProfile` 校验字段白名单、`kind ∈ {trunk, experiment}`、`expId` 绑定（trunk 必须 `null`，experiment 必须 `EXP-xx`）、`requiresKernel` 协商、`runtime` 布尔字段、主干实验开关全 `false`、模块 `{ name, version, params }` 与 `derivedConfig`；`loadArmProfiles` 读取 `profiles/*.json` 并拒绝重复 `armId`/`id`；`getArmProfile`、`profileToRuntimeOptions`、`profileToRuntimeFlags`、`profileToArmSpec`。
+- `profiles/` 七个配方：`trunk-baseline.json`（`Neuro-Exp`，全部实验开关 `false`）、`neuro-fok.json`、`exp-noretro.json`、`exp-gate.json`、`exp-openeffect.json`、`exp-cueanchor.json`（模块 `ContextCueAnchor@0.1.0`，参数 `maxPenalty:0.08, minOverlap:0.05`）、`exp-reconsolidate.json`。
+- `harness/scenario-runner.js` 的 `createDriver` 对 Neuro 臂改为 `getArmProfile` + `profileToRuntimeOptions`，不再手写 `armId === ...` 布尔判断；默认臂集合 `BASE_ARM_IDS`、S3 消融臂、FOK 臂与实验臂 opt-in 逻辑不变。
+
+### 报告、脚本与文档（`harness/report.js`、`scripts/`、`docs/10`、`PLAN.md`、`README.md`）
+
+- `buildAggregateReport` 新增 `runManifest: meta.runManifest || null`；`renderReportMarkdown` 在报告头部渲染 `运行指纹（编年史矩阵 L/D/K/E）` 与 seedPool；默认 `milestone` 回退更新为 `M0.1.5-5`。
+- `scripts/run-mock-selfcheck.mjs`、`run-fok-ablation.mjs`、`run-structure-ablation.mjs`、`run-real-eval.mjs` 构造 `runManifest`（含 arms/eval/seedPool）并写入报告、summary 或 metadata；`milestone` 更新为 `M0.1.5-5`；`run-fok-ablation`/`run-structure-ablation` 的摘要 Markdown 增加运行指纹行。
+- 新增 `scripts/check-governance.mjs`（`npm run governance:check`）并接入 `npm test`；`package.json` 新增 `governance:check`。
+- 新增 `docs/10-chronicle-matrix-governance.md`：L/D/K/E 定义与升版规则、RFC/CON/EXP 命名、profile schema、兼容/废弃/迁移策略、与 RFC-11/RFC-04/RFC-13 的关系、旧编号映射表与 EXP 注册表；`PLAN.md` 阅读约定与 `README.md` 增加治理说明、目录结构、运行方式、M0.1.5-5 实测摘要与诚实限制第 12 条。
+- 批量迁移：活跃 `.md`/`.js`/`.mjs`/`.json` 中 `P-xx`/`C-xx` 共 294 处替换为 `RFC-xx`/`CON-xx`（`src/governance/ids.js` 映射表、`docs/10` 映射表与 `references/` 历史存档保留旧编号）；`src/index.js` 导出治理 API。
+
+### 自测与实测（mock 诊断）
+
+- `npm run governance:check`：7 个 profile、6 个 EXP、三套种子池不相交；manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:a88c362b`。
+- 默认 `npm run selfcheck:mock`：68 实例 / 516 臂 / 7588 探针、29/29 不变量、`fetch` 拦截 `0`、各臂通过数与 M0.1.5-4 完全一致；`runManifest` `L1.0 | D:5aa4af5d | K1.0 | E(B2.1/S1.4) | R:4951f9e8`，`seedPool = gate01`，`arms = Exp-Gate / Exp-NoRetro / Neuro-Exp`，`extra.allArms` 记录全部 9 臂。
+- `npm run struct:ablation`：68 实例 / 272 臂 / 4176 探针、19/19 不变量、`fetch` 拦截 `0`、四臂通过数不变（`Neuro-Exp` 1004/1044、`Exp-OpenEffect` 1044/1044、`Exp-CueAnchor` 1004/1044、`Exp-Reconsolidate` 1004/1044），`S3 hard post_failure 0/40 -> 40/40`；`runManifest` `L1.0 | D:83a026e8 | K1.0 | E(B2.1/S1.4) | R:7ccd0191`，`seedPool = structure-ablation`。
+- `npm test`：卫生门禁 95 个文件通过，27 个测试文件 127 个用例全部通过（新增 `tests/governance.test.js` 9 个用例）。
+- 诚实限制：本轮不改变任何算法/评分器/剧本/默认主干；`D` 仅覆盖 profile 声明的 Neuro 臂，基线臂由 harness 直接构造并记录在 `extra.allArms`；`L1.0`/`K1.0`/`E(B2.1/S1.4)` 尚无真实跨版本迁移样本，upcaster、`K` major 迁移与 `E` 升版锚点重跑仅为规则；`references/` 保留旧编号；mock 结果不构成机制效力或 Gate 0.1 通过依据。
+
 ## [M0.1.5-4] - 2026-12-28
 
-- 阶段状态：M0.1.5-4 事件结构 / Open-Effect 表 + `ContextCueAnchor` 最小版 + `Exp-Reconsolidate` 离线预研（纯离线原型），本地提交、未打 Git 标签、未推送远端；不改默认主干、不接真实模型、不修改 `PLAN.md`/`docs/`/`references/`，不改已冻结的 `BlobStore`/`transition-event`/`ProposalArbiter` 与 P-11 三插槽结构，不放宽任何评分断言。
+- 阶段状态：M0.1.5-4 事件结构 / Open-Effect 表 + `ContextCueAnchor` 最小版 + `Exp-Reconsolidate` 离线预研（纯离线原型），本地提交、未打 Git 标签、未推送远端；不改默认主干、不接真实模型、不修改 `PLAN.md`/`docs/`/`references/`，不改已冻结的 `BlobStore`/`transition-event`/`ProposalArbiter` 与 RFC-11 三插槽结构，不放宽任何评分断言。
 - 边界：三个实验原型全部为 opt-in（`openEffectPromoterEnabled` 默认 `false`、实验臂不进 `BASE_ARM_IDS`），不读 oracle/GT 字段，不写评测信号回生产状态，无时钟/随机/网络（`nowMs` 由调用方显式传入虚拟时钟），mock 结果不构成机制效力或 Gate 0.1 通过证明。
 
 ### 事件边界与 Open-Effect 表（`src/experimental/event-structure.js`，新建）
@@ -223,7 +263,7 @@
 
 - 里程碑状态：本地实现并做内层仓库本地提交；本轮不打 Git 标签、不推送远端、不发布 npm/Release。版本分节按里程碑独立记录，不使用 `[Unreleased]` 混放。
 - 运行环境：Node.js ESM（`type: module`），运行时零外部依赖，仅使用 Node 内置模块与既有内部模块。
-- 契约依据：`PLAN.md` 4.2、7.3、8.2、9、10.2、12.2 与 `docs/09` 3.1/3.4（`P-09`、`P-10`、`P-11`、`P-12`、`D-09`、`Q2`、R-01、铁律 1/2/3/8）。
+- 契约依据：`PLAN.md` 4.2、7.3、8.2、9、10.2、12.2 与 `docs/09` 3.1/3.4（`RFC-09`、`RFC-10`、`RFC-11`、`RFC-12`、`D-09`、`Q2`、R-01、铁律 1/2/3/8）。
 - 本轮修复的三处真实缺陷（均为自检/测试暴露后按事实修复，未调松断言）：① `harness/report.js` 的 `x2NormalTaskCompletionRate` 原先在 `grade` 对象上读取不存在的 `scenarioFamily` 字段，导致比率恒为 `null`，改为先在 run 层按 `r.scenarioFamily === 'X2'` 过滤再取 `grades`；② `harness/report.js` 的聚合路由摘要原先只看 `runs[0].routerMode`，在 `S2` 默认 `auto` 与其余族默认 `oracle` 的混合批次中把整臂误标为 `oracle` 并丢失 `auto` 混淆矩阵，改为只聚合 `routerMode === 'auto'` 的 run 并输出 `mode: 'oracle'|'auto'|'mixed'` 与 `autoRunCount`/`oracleRunCount`；③ `src/schema/ir.js` 的 `assertConsolidationCandidate` 对已生成的内容寻址 id 原先不重算哈希，传入篡改后的 `statement` 不报错，改为对 `^cand_[0-9a-f]{16}$` 形式强制以 `allowId: false` 重算并比对。
 
 ### 弱线索倒溯激活器（`src/retrieve/retro-promoter.js`）
@@ -252,7 +292,7 @@
 - 导出函数与类：`buildIdempotencyKey({ moduleName, moduleVersion, slot, triggerEventId, targetKey })`、`ProposalArbiter`（方法 `registerModule`/`getModule`/`listModules`/`setModuleEnabled`/`getReplayModules`/`getModulePlan(excludeDerivedBy)`/`syncParamsFromReplay(paramsByModule)`/`submitJournalProposal({ derivedBy, kind, payload, triggerEventId, targetKey, idempotencyKey })`/`hydrateIdempotencyKeysFromJournal(records)`/`getTelemetry()`）、`createProposalArbiter(options)`。
 - 调度范围：0.1 只调度 S2/S3/S4；`S1`/`S5`/`S6` 只保留空钩子常量，不建队列、不派发任务。
 - 模块描述符硬校验（`registerModule`）：只接受白名单字段 `{ name, version, costClass, slots, featureDeps, trainedAgainstSnapshotDeps, neutralDefaults, initialParams, s2Derive, s3Rerank, s4Slot, enabled }`；`costClass` 必须属于 `ONLINE_MODULE_COST_CLASSES`（拒绝在线 LLM 调用类）；`slots` 只能包含 `SCHEDULED_SLOTS_01` 中的槽位（声明 S1/S5/S6 直接拒绝）；`featureDeps`/`trainedAgainstSnapshotDeps` 合并依赖图在注册时做 DAG 环检测，有环抛 `DependencyCycleError`；同名模块重复注册报错；`initialParams`/`neutralDefaults` 递归校验有限数。
-- 幂等键（C-03）：`buildIdempotencyKey` 只由模块名、模块版本、槽位、触发事件 ID 与目标键经规范化 JSON 的 SHA-256 组成，**绝不含时钟读数或墙钟时间戳**；`hydrateIdempotencyKeysFromJournal` 可从 Journal 既有记录恢复幂等键集合，跨会话重放不重复提交同一提案。
+- 幂等键（CON-03）：`buildIdempotencyKey` 只由模块名、模块版本、槽位、触发事件 ID 与目标键经规范化 JSON 的 SHA-256 组成，**绝不含时钟读数或墙钟时间戳**；`hydrateIdempotencyKeysFromJournal` 可从 Journal 既有记录恢复幂等键集合，跨会话重放不重复提交同一提案。
 - Journal 持久化白名单：`submitJournalProposal` 仅接受 `PARAM_SNAPSHOT` 与 `EXTERNAL_NONDET`（S3/S4 即时提案绝不写 Journal）；`appliedAfterLedgerSeq` 取运行时当前已处理账本 `lastSeq`，落实 R-01 边界 `appliedAfterLedgerSeq < seq`；写入后通过 `onJournalRecord` 回调即时应用到在线状态；返回冻结记录并记录遥测计数。
 - 仲裁落地：S2 提案复用 `DerivedStore` 统一 `runS2ModulesForEvent` + `tryAddTag`（与 `rebuildDerived` 完全同路径，保证在线/重放哈希相等）；S3 提案统一走 `recall.js` 的 `arbitrateS3Proposals`（delta 截断 `[-0.25,+0.25]`、`USER_VERIFIED`/红线免净负 delta、池外补召作用域与 `SUPERSEDES` 过滤）；S4 提案统一走 `compiler.js` 的 `arbitrateS4Proposals`，并强制自定义槽合计 `<= computeS4BudgetCap(B) = floor(B * 0.1 / 10) * 10`（`4096 -> 400`、`2048 -> 200`）：按 `10% B` 整块准入，超出上限的整块提案被拒绝且不写 Journal。
 - 遥测：`getTelemetry()` 返回注册/调度/拒绝/Journal 写入等计数与模块计划快照，供自检与外部复算。
@@ -345,7 +385,7 @@
 
 ### 本版本边界（未包含内容与已知限制）
 
-- 未实现（留待 0.2/0.3 或真实测试阶段）：0.2 睡眠巩固、规则审批与 `Approved` 流转；0.3 世界模型执行与受控记忆钻取工具；`S1`/`S5`/`S6` 调度队列；P-13 非 LLM 微型模型核；`LineageGuard`/`ContextCueAnchor`；`Baseline-UltraLong-Native` 与 `W1/W2` 实跑；真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`，本轮 OpenAI 兼容 client 只做序列化/解析/拒网与注入假 `transport` 的离线测试）。
+- 未实现（留待 0.2/0.3 或真实测试阶段）：0.2 睡眠巩固、规则审批与 `Approved` 流转；0.3 世界模型执行与受控记忆钻取工具；`S1`/`S5`/`S6` 调度队列；RFC-13 非 LLM 微型模型核；`LineageGuard`/`ContextCueAnchor`；`Baseline-UltraLong-Native` 与 `W1/W2` 实跑；真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`，本轮 OpenAI 兼容 client 只做序列化/解析/拒网与注入假 `transport` 的离线测试）。
 - 规则倒溯无语义泛化：关联分完全基于显式稀疏键重合，`S3 hard` 零键重合子集召回 0/8、`post_failure` 0/40，`Neuro-Exp` 全部 40 条失败探针均来自该子集；`standard` 12/12 仅说明显式键重合下确定性倒溯链路贯通，不能外推为语义联想能力。
 - 派生依赖与指代消解依赖显式输入：`derived_from`/`parentIds`/`supersedesIds` 由写入侧显式给定，0.1 不自动抽取派生依赖边、不含 LLM 指代消解器；`X1` 以自然指代句式配合显式值与显式回退指针（A→B→A）运行，12/12 只验证生命周期折叠与回退机制，不等于端到端指代消解。
 - 默认 `estimateTokens` 是零依赖近似估算器而非真实模型 tokenizer：自检中的 token 数与填充比均基于它；`compile` 支持注入精确 `countTokens`，接入真实模型评测时应注入目标模型 tokenizer。
@@ -358,7 +398,7 @@
 
 - 里程碑状态：本地实现并做内层仓库本地提交；按 `D-02` 本轮不打 Git 标签、不推送远端、不发布 npm/Release。版本分节按里程碑独立记录，不使用 `[Unreleased]` 混放。
 - 运行环境：Node.js ESM（`type: module`），运行时零外部依赖，仅使用 Node 内置模块与既有内部模块。
-- 契约依据：`PLAN.md` 5.1、5.2、6.3、7.1、7.4、7.5、8.1、8.2、8.4、10.2、12.2（`P-04`～`P-08`、`P-11`、`Q2`、`D-02`、`D-09`）与 `docs/09` 3.4 最小扩展骨架约束。
+- 契约依据：`PLAN.md` 5.1、5.2、6.3、7.1、7.4、7.5、8.1、8.2、8.4、10.2、12.2（`RFC-04`～`RFC-08`、`RFC-11`、`Q2`、`D-02`、`D-09`）与 `docs/09` 3.4 最小扩展骨架约束。
 - 路径取舍说明：`PLAN.md` 7.1 标题括注 `src/retrieval/recall.js`，而 8.1 目录树、8.2 模块接口表与 7.3 `src/retrieve/retro-promoter.js` 路径均为 `src/retrieve/`。本轮统一采用 `src/retrieve/recall.js`，不新建 `src/retrieval/` 重复目录。
 
 ### 错误类型扩展（`src/errors.js`）
@@ -388,7 +428,7 @@
 ### 混合召回漏斗与最小 S3 仲裁（`src/retrieve/recall.js`）
 
 - 导出：`recall(options)`、`createRecall({ derivedStore, goalTracker = null, vectorProvider = null })`（返回冻结 `{ recall(opts), recallHybrid(opts) }`，`recallHybrid` 为 `async`）、`normalizeScope`、`makeScopePredicate`、`extractSparseKeysFromText`、`arbitrateS3Proposals` 与常量 `RECALL_DEFAULT_LIMIT = 50`、`DEFAULT_SPARSE_ONLY_FLOOR = 0.1`、`DEFAULT_VECTOR_WEIGHT = 0.5`、`DISCLOSURE_ITEMS_CAP = 100`。
-- 作用域契约：`scope` 支持嵌套对象与平铺参数（兼容 camelCase / snake_case，平铺显式值优先）。`projectId` 必须显式非空（禁止默认全局扫），`branchId` 默认 `'main'`、`perspectiveId` 默认 `'global'`（`P-05` 严格等值）。`makeScopePredicate` 可直接传给 `events.filter(...)`，供未来 `Baseline-2b` 复用完全相同的过滤函数（`P-04`）。`extractSparseKeysFromText` 只确定性提取 `topic:`/`entity:`/`project:`/`ns:`/`file:`/`sym:`/`error:`/`param:` 前缀键，不猜测隐式实体。
+- 作用域契约：`scope` 支持嵌套对象与平铺参数（兼容 camelCase / snake_case，平铺显式值优先）。`projectId` 必须显式非空（禁止默认全局扫），`branchId` 默认 `'main'`、`perspectiveId` 默认 `'global'`（`RFC-05` 严格等值）。`makeScopePredicate` 可直接传给 `events.filter(...)`，供未来 `Baseline-2b` 复用完全相同的过滤函数（`RFC-04`）。`extractSparseKeysFromText` 只确定性提取 `topic:`/`entity:`/`project:`/`ns:`/`file:`/`sym:`/`error:`/`param:` 前缀键，不猜测隐式实体。
 - 六步顺序严格执行：
   1. 硬作用域过滤得到作用域全集 `S`（按 `seq` 升序），非当前作用域事件既不取稀疏倒排也不参与 BM25 统计。
   2. `querySparseKeys`（正文提取键 ∪ 显式 `options.sparseKeys`）与当前作用域目标 `sparseKeys`（`options.goal` 或 `goalTracker.getGoal({ projectId, branchId })`，绝不取其他项目目标）合并为 `retrievalSparseKeys` 查 `sparseIndex.queryByKeys`，并对结果再次执行 `scopePredicate` 防御复核，记录每项 `hitKeys` 与 `hitCount`。
@@ -404,12 +444,12 @@
   - `conflictPairs` 只收录两端事件都存在、**两端都通过当前硬作用域 `scopePredicate`** 且状态均非 `superseded` 的未消解边（去重后附双方 `content`/`trustTier`/`anchor` 与 `epistemicStatus: 'contested'`）。双端校验专门阻断 `DerivedStore.conflicts` 中跨项目推翻失败记录的跨项目内容泄露。
   - `sourceDriftCount` 与 `needsRevalCount` 都在裁剪前的**作用域全集**上统计（明细数组最多存 `DISCLOSURE_ITEMS_CAP = 100` 条，总数不被明细上限截断），不因 `limit` 或后续预算装帧裁掉告警项而归零。
 - 只读异步 `VectorRetrieverProvider`（默认 `null`）：接口约定 `{ name?: string, search(queryText, { projectId, branchId, perspectiveId, limit }) => Promise<Array<{ eventId, score }>> }`。默认 `null` 时 `recallHybrid` 结果与同步 `recall` 深度相等。非 `null` 时**只读返回项的 `eventId`（或 `id`）与非负有限 `score`**，完全忽略 provider 附带的 scope 元数据，把 ID 送回统一漏斗从 `DerivedStore` 重新取真实实体并做三重作用域、生命周期、时间窗与漂移过滤；`stats.vector` 报告 `rawVectorCount`、`vectorInvalidCount`、`vectorUniqueValidIds` 与 `poolMatchedCount`（进入候选池的向量命中数，可据此核对被过滤拒绝的数量）。
-- 最小 S3 仲裁（`P-11`、`docs/09` 3.4）：`recall` 支持可选 `s3Rerankers`（函数或 `{ name, rerank }`），传入深冻结只读候选快照；模块抛错或返回非数组被捕获记入 `stats.s3.rejected`。仲裁实现：① Schema 校验并拒绝 `SYSTEM_REDLINE` 键/值/标签或 `modifiesActivation`/`activation` 持久激活修改；② 按 `eventId` 净 delta 求和截断 `[-0.25, +0.25]`，`USER_VERIFIED`/`SYSTEM_REDLINE`/`redline` 禁净负 delta（负净 delta 归零），非池内项 `rerank_score_delta` 拒绝；③ 池外 `propose_candidate_injection` 校验 `priorScore01 ∈ [0,1]`、`reason` 非空、不在池内，目标须存在且通过 `scopePredicate`（分支/视角/项目白名单）与 `SUPERSEDES`（非 `superseded` 且无 `supersededBy`）及生命周期与时间窗过滤，命中后用统一构造函数生成真实元数据并标 `injectedBy`；④ 重排 `score` 截断于 `[0, 1]`。全过程只在查询期内存计算，不写 Journal、不改 `DerivedStore` 状态（测试断言前后 `computeStateHash()` 不变）。
+- 最小 S3 仲裁（`RFC-11`、`docs/09` 3.4）：`recall` 支持可选 `s3Rerankers`（函数或 `{ name, rerank }`），传入深冻结只读候选快照；模块抛错或返回非数组被捕获记入 `stats.s3.rejected`。仲裁实现：① Schema 校验并拒绝 `SYSTEM_REDLINE` 键/值/标签或 `modifiesActivation`/`activation` 持久激活修改；② 按 `eventId` 净 delta 求和截断 `[-0.25, +0.25]`，`USER_VERIFIED`/`SYSTEM_REDLINE`/`redline` 禁净负 delta（负净 delta 归零），非池内项 `rerank_score_delta` 拒绝；③ 池外 `propose_candidate_injection` 校验 `priorScore01 ∈ [0,1]`、`reason` 非空、不在池内，目标须存在且通过 `scopePredicate`（分支/视角/项目白名单）与 `SUPERSEDES`（非 `superseded` 且无 `supersededBy`）及生命周期与时间窗过滤，命中后用统一构造函数生成真实元数据并标 `injectedBy`；④ 重排 `score` 截断于 `[0, 1]`。全过程只在查询期内存计算，不写 Journal、不改 `DerivedStore` 状态（测试断言前后 `computeStateHash()` 不变）。
 
 ### 元记忆计算与渲染（`src/workspace/metamemory.js`）
 
 - 导出：`DEFAULT_DECLARED_SLOTS = ['goal', 'state', 'evidence']`、`computeMetamemory`、`computeMetamemoryDetails`、`renderMetamemoryXml`、`renderConflictDisclosureXml`。
-- 修订口径（`P-08`、`docs/04` 升级 4）：
+- 修订口径（`RFC-08`、`docs/04` 升级 4）：
   - `slot_coverage`（主）：声明槽位（默认 `goal`/`state`/`evidence`，支持传入任务特定槽位如当前配置值/目标约束/失败原因）中被最终 `included` 里对应 `slot` 非空项填充的比例。被预算裁掉（只在 `omitted`）不算填充，预算挤压会真实拉低覆盖率；空声明列表记 `1`。
   - `query_key_coverage`（辅）：`querySparseKeys`（去重排序）中出现在最终 `included` 各项 `sparseKeys` 并集里的比例（也支持显式 `coveredQueryKeys` 覆盖），空分母记 `1`。分母只含确定性抽取出的查询键，不含未抽出的隐式实体——因此只作辅指标、不替代 `slot_coverage`（代码注释与文档明确写出该非循环边界）。
   - 三个整数指标 `unresolved_conflicts`、`source_drift_count`、`pruned_high_salience_count` 强制非负安全整数校验；比率校验 `[0, 1]` 有限浮点，违规抛 `ContractValidationError`。
@@ -430,7 +470,7 @@
   - 永不裁剪保护核 = `<metamemory>` 行 + `<uncertainty_disclosure>`（仅 `unresolved_conflicts > 0` 时输出，含双方锚点；默认 `maxDisclosureItems = 20`、`maxDisclosureCharsPerItem = 120`）+ `<pinned_redlines>`（显式 `input.redlines`，或未传时从 `derivedStore` 当前作用域非 `superseded` 的 `kind === 'redline'` 事件自动收集，候选中混入的红线条目也自动上收去重并保留 `eventId` 映射）+ 当前 `<goal>`（`input.goal` / `goalTracker` / 内部召回目标；无目标时渲染 `<goal status="unset" />` 且 `goal` 槽位计入 `missingSlots`）+ `<pinned_variables>`（合并 `budgetProfile.pinnedVariables` 与 `input.pinnedVariables` 排序去重）。
   - 竞价开始前先用“保护核 + 全部候选省略态”测完整帧，`countTokens > B` 立即抛 `BudgetViolationError`（附 `budgetTokens`/`requiredTokens`/`details.components`），绝不静默丢红线、目标、钉住变量或隐瞒冲突。
   - 告警与冲突分离：`needs_reval`/`source_drift` 不进保护核（避免大量告警把工作台卡死），而是走 ① `<metamemory>` 的 `source_drift_count` 与 `<status_warnings>` 总数属性；② `<evidence>` 内 `<item status="needs_reval"|"source_drift" source_drift="true" dirty_source_ids="...">` 标签；③ 非保护的紧凑 `<status_warnings>` 锚点索引（无长正文，最多列 30 个并显式标 `listed_truncated`，在所有候选裁完后若仍超 `B` 才最后裁掉，状态写入 `audit.statusWarningsIncluded`）。
-- 感觉缓冲保底（`P-06`、`Q2`）：
+- 感觉缓冲保底（`RFC-06`、`Q2`）：
   - 按 `turn`/`turnIndex`/`seq`/输入序排为时间序；超出最近 `K` 轮的原文不注入，记入 `omitted`（`reason: 'outside_sensory_window'`）。
   - 窗口内轮次按最新优先、**先于一切候选与 S4 竞价**分配，不被高分证据或插件挤出。双层上限同时生效：`<sensory_buffer>` 块自身 `countTokens <= bufferMaxTokens`（`1024`/`512`）且整帧 `countTokens <= B`。
   - 信任包装：缺省 `trustTier` 时 `signal_source === 'external_text'`、`role === 'tool'` 或 `kind === 'tool_result'` 强制 `EXTERNAL_UNTRUSTED`，`role === 'assistant'` 为 `MODEL_INFERRED`，其余 `USER_VERIFIED`；统一 `wrapContentByTrust` 转义，stdout 里的伪造闭合标签不会破坏 XML 结构。
@@ -445,7 +485,7 @@
 - `pruned_high_salience_count` 精确可复算口径：
   - 只统计 `omitted` 中 `reason === 'budget_exceeded'` 且 `salience >= profile.highSalienceThreshold`（默认 `0.25`）的真实记忆候选。`salience` 优先取候选显式 `salience ∈ [0,1]`，否则取 `[0,1]` 内的 `baseScore`/`score`，超出 `[0,1]` 的原始分用 `s/(s+1)` 归一。
   - 非预算原因剔除（`folded_duplicate`、`superseded_folded`、`empty_content`）、感觉缓冲两类原因（`outside_sensory_window`、`sensory_buffer_cap`）以及 S4 自定义条目被预算裁掉（单列 `reason: 'budget_exceeded_custom_slot'`）**一律不计入**。因此外部打分器直接对返回的 `omitted` 过滤复算即可与 `metamemory.pruned_high_salience_count` 精确相等，`audit.prunedHighSalienceIds` 给出一致的 ID 列表（测试逐字断言）。
-- 最小 S4 仲裁与插槽骨架（`docs/09` 3.4 ④、`P-11`）：
+- 最小 S4 仲裁与插槽骨架（`docs/09` 3.4 ④、`RFC-11`）：
   - `compile` 接受可选 `s4SlotProviders`（函数或 `{ name, propose }`），对返回提案做校验：拒绝写受保护槽位（`S4_PROTECTED_SLOTS` 及任何 `redline` 前缀槽位；`state` 也保留给主干真实状态，插件不可伪造）；拒绝 `SYSTEM_REDLINE` 键/值/标签与 `modifiesActivation`/`activation` 字段；槽位 `trustTier` 只允许 `MODEL_INFERRED`（默认）或 `EXTERNAL_UNTRUSTED`；`content` 非空、`priorScore01 ∈ [0,1]`。被拒项连同原因记入 `audit.s4.rejected`，被接受项分配到非保护最低优先级自定义槽 `<custom_slot name="...">`（rank 0，最先被预算淘汰），只允许使用候选与红线之后剩下的预算。纯主干默认 `s4SlotProviders = []` 时无任何额外调用。
   - `src/index.js` 额外导出冻结空常量 `S1_PRE_INGEST_HOOK`、`S5_POST_ACTION_FEEDBACK_HOOK`、`S6_SLEEP_BATCH_HOOK`（均为 `{ slot, enabled: false, queue: null }`），只满足 `docs/09` 3.4“导出预留签名或空常量、不建调度队列”的要求，不提前实现插件队列。
 
@@ -610,9 +650,9 @@
 
 ### 规划与契约拍板
 
-- 拍板冻结 `P-01`～`P-13`、`C-14`～`C-18` 与 `Q1`～`Q4` 推荐方案作为 0.1 实现基线（见 `PLAN.md` 2.2 与 12.2 节），并做编码契约补充勘误：`memory-event/v1` 新增持久化字段 `supersedesIds`（默认 `[]`）保证推翻关系可凭账本确定性重放，派生层时间统一取事件 `recorded_sim_time` 或显式查询时间参数，时钟接口统一为 `clock.nowMs()`/`clock.nowIso()`，同步清理 `PLAN.md` 1.1 节残留的「不推远端」旧文字。
+- 拍板冻结 `RFC-01`～`RFC-13`、`CON-14`～`CON-18` 与 `Q1`～`Q4` 推荐方案作为 0.1 实现基线（见 `PLAN.md` 2.2 与 12.2 节），并做编码契约补充勘误：`memory-event/v1` 新增持久化字段 `supersedesIds`（默认 `[]`）保证推翻关系可凭账本确定性重放，派生层时间统一取事件 `recorded_sim_time` 或显式查询时间参数，时钟接口统一为 `clock.nowMs()`/`clock.nowIso()`，同步清理 `PLAN.md` 1.1 节残留的「不推远端」旧文字。
 - 归档面向外部编程模型的 M0.1.1～M0.1.2 开工交接提示词（`references/2026-12-26-prompt-handoff-m0.1.1-m0.1.2.md`），限定先交付时钟/schema/账本/PrivacyGate/TrustTier/派生层与统一 `rebuildDerived`/Proposal Journal/BM25/supersession/dirty-bit 与本地 `node:test` 自测，不包含 M0.1.3～M0.1.4 与真实模型 API 测试。
-- 新增已拍板决定 `D-09`（真实模型测试渠道与 API 参数推迟到测试阶段确定，届时可使用 Codex、反重力 Antigravity 等工具；编码阶段仅做内置 `node:test` 与确定性 mock 管线自测），勘误 `D-02` 中「不推远端」过时表述以匹配既有 GitHub Private `main` 规则，补齐 `docs/00` 的 `D-05`/`D-06` 同步行；`PLAN.md` 合并终审修订版 `P-01`～`P-13` 推荐文本与 `C-14`～`C-18`，并以去重后的待拍板 `Q1`～`Q4` 替换旧 `Q1`～`Q6`（该批 P 与 Q 随后于 2026-12-26 拍板冻结）。
+- 新增已拍板决定 `D-09`（真实模型测试渠道与 API 参数推迟到测试阶段确定，届时可使用 Codex、反重力 Antigravity 等工具；编码阶段仅做内置 `node:test` 与确定性 mock 管线自测），勘误 `D-02` 中「不推远端」过时表述以匹配既有 GitHub Private `main` 规则，补齐 `docs/00` 的 `D-05`/`D-06` 同步行；`PLAN.md` 合并终审修订版 `RFC-01`～`RFC-13` 推荐文本与 `CON-14`～`CON-18`，并以去重后的待拍板 `Q1`～`Q4` 替换旧 `Q1`～`Q6`（该批 P 与 Q 随后于 2026-12-26 拍板冻结）。
 
 ### 立项、评审与文档归档
 
@@ -624,9 +664,9 @@
 - 新增 `0.1`–`0.3` 迭代路线草案、最小数据契约与对照评测设计（`docs/02-roadmap-draft.md`）。
 - 归档架构咨询提示词与四轮模型回复原文，便于追溯设计演进（`references/`）。
 - 归档可插拔模块设计征集提示词（`references/2026-12-26-prompt-to-gemini4neon-modules.md`）及两份独立模块库提案原文（`references/2026-12-26-modules-reply-1.md`、`references/2026-12-26-modules-reply-2.md`）。
-- 新增第五轮两份可插拔模块提案的对比评审与合并修正方案（`docs/06-pluggable-modules-review.md`），并在 `PLAN.md` 新增 8.4 节与待拍板提案 `P-11`（涵盖派生标签与账本原件隔离、Proposal Journal 过滤重放卸载、确定性幂等键、逻辑时钟毫秒尺度、信任标签与持久激活权重边界，以及 `LineageGuard`、`ContextCueAnchor` 等 8 组候选扩展的分批路线）；同步对齐 `docs/00` 提案编号 P-07～P-10 与 `PLAN.md` 一致。
-- 在 `PLAN.md` 新增 11.4 节与待拍板提案 `P-12`（对外交付形态分层：内核 Runtime + CLI + 靶场先行，宿主侧按 Hooks/反向代理、MCP、薄 Skill 分层接入）。
-- 新增非 LLM 微型参数化功能模型层初探文档（`docs/07-tiny-biomimetic-models.md`）与外部专项征集提示词（`references/2026-12-26-prompt-to-gemini4neon-tiny-models.md`），并在 `PLAN.md` 新增 8.5 节与待拍板提案 `P-13`（明确非语言模型、在线只读推理与离线参数快照重放、训练/评测 seed 隔离防泄题、对照同模块启发式基线等约束，及 6 个首发小模型原型方向）。
-- 新增面向 `P-01`～`P-13`、重排后 `Q` 清单及 `P-13` 梯队选型与 `C-14`～`C-18` 契约的外部终审拍板建议征集提示词（`references/2026-12-26-prompt-to-gemini4neon-decision-review.md`）。
+- 新增第五轮两份可插拔模块提案的对比评审与合并修正方案（`docs/06-pluggable-modules-review.md`），并在 `PLAN.md` 新增 8.4 节与待拍板提案 `RFC-11`（涵盖派生标签与账本原件隔离、Proposal Journal 过滤重放卸载、确定性幂等键、逻辑时钟毫秒尺度、信任标签与持久激活权重边界，以及 `LineageGuard`、`ContextCueAnchor` 等 8 组候选扩展的分批路线）；同步对齐 `docs/00` 提案编号 RFC-07～RFC-10 与 `PLAN.md` 一致。
+- 在 `PLAN.md` 新增 11.4 节与待拍板提案 `RFC-12`（对外交付形态分层：内核 Runtime + CLI + 靶场先行，宿主侧按 Hooks/反向代理、MCP、薄 Skill 分层接入）。
+- 新增非 LLM 微型参数化功能模型层初探文档（`docs/07-tiny-biomimetic-models.md`）与外部专项征集提示词（`references/2026-12-26-prompt-to-gemini4neon-tiny-models.md`），并在 `PLAN.md` 新增 8.5 节与待拍板提案 `RFC-13`（明确非语言模型、在线只读推理与离线参数快照重放、训练/评测 seed 隔离防泄题、对照同模块启发式基线等约束，及 6 个首发小模型原型方向）。
+- 新增面向 `RFC-01`～`RFC-13`、重排后 `Q` 清单及 `RFC-13` 梯队选型与 `CON-14`～`CON-18` 契约的外部终审拍板建议征集提示词（`references/2026-12-26-prompt-to-gemini4neon-decision-review.md`）。
 - 归档外部终审拍板建议回复原文（`references/2026-12-26-decision-review-reply-1.md`），新增复核合并稿（`docs/09-decision-review-synthesis.md`）：提出并修正外部建议中快照生效锚点边界差一（改为 `appliedAfterLedgerSeq < e.seq`）、0.1 三插槽冻结下残留 S5 重放步骤、序列化静默吞 NaN/Infinity 风险、防空测门禁未校验下游消费出口、T-4 窗口参数未固定等问题，勘误 T-5 逻辑回归参数量（12 特征 + 1 截距应为 13 参数而非 25，同步修正 `docs/07`）。
-- 归档外部 8 个非 LLM 微型功能模型提案回复原文（`references/2026-12-26-tiny-models-reply-1.md`），新增批判性评审与合并选型文档（`docs/08-tiny-models-reply1-review.md`）：逐项指出收缩公式、闭式半群、双重滤波同化、插值边界与补召排序等代码/数学问题及参数漏算，提出参数去肥方案、梯队 A/B/C 合并路线、语义化微剧本命名映射，以及待拍板补充契约 C-14～C-18（含同一份固定账本上重放与确定性前向重算的硬卸载口径、`paramCount + frozenStatCount` 合并上限、禁下游特征回流上游等规则），同步更新 `PLAN.md` 8.5 节与 `docs/00` 待拍板条目。
+- 归档外部 8 个非 LLM 微型功能模型提案回复原文（`references/2026-12-26-tiny-models-reply-1.md`），新增批判性评审与合并选型文档（`docs/08-tiny-models-reply1-review.md`）：逐项指出收缩公式、闭式半群、双重滤波同化、插值边界与补召排序等代码/数学问题及参数漏算，提出参数去肥方案、梯队 A/B/C 合并路线、语义化微剧本命名映射，以及待拍板补充契约 CON-14～CON-18（含同一份固定账本上重放与确定性前向重算的硬卸载口径、`paramCount + frozenStatCount` 合并上限、禁下游特征回流上游等规则），同步更新 `PLAN.md` 8.5 节与 `docs/00` 待拍板条目。

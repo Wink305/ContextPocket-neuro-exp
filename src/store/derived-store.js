@@ -397,7 +397,7 @@ function validateModulesInput(modules) {
 /**
  * Deterministic Kahn topological sort on retained modules R.
  * Uses combined (featureDeps U trainedAgainstSnapshotDeps) edges for cycle safety
- * (C-16); only dependencies inside R affect in-degree. Ready nodes are ordered by
+ * (CON-16); only dependencies inside R affect in-degree. Ready nodes are ordered by
  * UTF-8 byte order of module name so the topological order is unique.
  */
 function topologicalOrderR(retained, allDepsOf) {
@@ -624,7 +624,7 @@ export function planReplayModules(modules = [], excludeDerivedBy = []) {
 }
 
 /**
- * Unified deterministic rebuildDerived following docs/09 section 3.1 and C-14.
+ * Unified deterministic rebuildDerived following docs/09 section 3.1 and CON-14.
  *
  * Module descriptor:
  *   { name, featureDeps?, trainedAgainstSnapshotDeps?, neutralDefaults?, initialParams?, s2Derive? }

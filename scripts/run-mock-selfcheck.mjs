@@ -23,6 +23,9 @@ import {
   MOCK_SECURITY_CAVEAT
 } from '../harness/report.js';
 import { computeS4BudgetCap } from '../src/workspace/compiler.js';
+import { buildRunManifest } from '../src/governance/versioning.js';
+import { GATE01_SEED_POOL } from '../src/governance/seeds.js';
+import { loadArmProfiles, profileToArmSpec } from '../src/governance/profiles.js';
 import {
   generateMainSuite,
   generateCrossSuite,
@@ -341,10 +344,26 @@ async function main() {
     });
     mainRuns = perScenarioResults.flat();
     const mainWallMs = performance.now() - mainStart;
+    const profiles = loadArmProfiles();
+    const mainArmIds = [...new Set(mainRuns.map((r) => r.armId))].sort();
+    const mainManifest = buildRunManifest({
+      milestone: 'M0.1.5-5',
+      arms: mainArmIds.filter((id) => profiles.byArmId[id]).map((id) => profileToArmSpec(profiles.byArmId[id])),
+      evalSpec: {
+        routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
+        routerRuleSet: opts.routerRuleSet,
+        budgetTokens: opts.budgetTokens,
+        nativeWindowTokens: opts.nativeWindowTokens
+      },
+      seedPool: GATE01_SEED_POOL,
+      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-5' },
+      extra: { ablation: 'mock-selfcheck', allArms: mainArmIds, includeFokArm: opts.includeFokArm }
+    });
 
     const mainReport = buildAggregateReport(mainRuns, {
-      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-3' },
-      milestone: 'M0.1.5-3',
+      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-5' },
+      runManifest: mainManifest,
+      milestone: 'M0.1.5-5',
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
       routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
@@ -378,9 +397,24 @@ async function main() {
       });
       budget2048WallMs = performance.now() - b2048Start;
       const b2048Runs = b2048Res.flat();
+      const b2048ArmIds = [...new Set(b2048Runs.map((r) => r.armId))].sort();
+      const b2048Manifest = buildRunManifest({
+        milestone: 'M0.1.5-5',
+        arms: b2048ArmIds.filter((id) => profiles.byArmId[id]).map((id) => profileToArmSpec(profiles.byArmId[id])),
+        evalSpec: {
+          routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
+          routerRuleSet: opts.routerRuleSet,
+          budgetTokens: 2048,
+          nativeWindowTokens: opts.nativeWindowTokens
+        },
+        seedPool: GATE01_SEED_POOL,
+        modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-5' },
+        extra: { ablation: 'mock-selfcheck-b2048', allArms: b2048ArmIds, includeFokArm: opts.includeFokArm }
+      });
       budget2048Report = buildAggregateReport(b2048Runs, {
-        modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-3' },
-        milestone: 'M0.1.5-3',
+        modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-5' },
+        runManifest: b2048Manifest,
+        milestone: 'M0.1.5-5',
         budgetTokens: 2048,
         nativeWindowTokens: opts.nativeWindowTokens,
         routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
@@ -415,7 +449,8 @@ async function main() {
     // Attach engineering invariant block into the persisted JSON/Markdown companions.
     const summary = {
       schema: 'neuro-mock-selfcheck-summary/v1',
-      milestone: 'M0.1.5-3',
+      milestone: 'M0.1.5-5',
+      runManifest: mainManifest,
       disclaimer: MOCK_EFFECTIVENESS_DISCLAIMER,
       securityCaveat: MOCK_SECURITY_CAVEAT,
       d09: {

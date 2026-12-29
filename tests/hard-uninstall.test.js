@@ -224,7 +224,7 @@ test('R-01 boundary: appliedAfterLedgerSeq = 2 snapshot does not affect seq=2 an
   void events;
 });
 
-test('C-14 hard uninstall: independent module X hashes identical; depended B uses neutral defaults and drops tags', (t) => {
+test('CON-14 hard uninstall: independent module X hashes identical; depended B uses neutral defaults and drops tags', (t) => {
   const { logPath, journalPath } = setupFixedLAndJ(t);
   const X = makeModuleX();
   // X only emits S2 tags (no J records); never-installed vs excluded must match byte-for-byte.
@@ -260,7 +260,7 @@ test('C-14 hard uninstall: independent module X hashes identical; depended B use
   assert.ok(cFeaturesFull.every((m) => m.features.tagValue !== 0));
 });
 
-test('C-16 DAG cycle throws DependencyCycleError and caller module descriptors are never mutated', (t) => {
+test('CON-16 DAG cycle throws DependencyCycleError and caller module descriptors are never mutated', (t) => {
   const { logPath, journalPath } = setupFixedLAndJ(t);
   const mA = makeModuleA();
   mA.featureDeps = ['B'];
@@ -271,7 +271,7 @@ test('C-16 DAG cycle throws DependencyCycleError and caller module descriptors a
     DependencyCycleError
   );
 
-  // trainedAgainstSnapshotDeps participates in DAG acyclicity (C-16).
+  // trainedAgainstSnapshotDeps participates in DAG acyclicity (CON-16).
   const tA = { name: 'TA', trainedAgainstSnapshotDeps: ['TB'], s2Derive: () => ({ features: {}, proposals: [] }) };
   const tB = { name: 'TB', featureDeps: ['TA'], s2Derive: () => ({ features: {}, proposals: [] }) };
   assert.throws(() => rebuildDerived({ logPath, journalPath, modules: [tA, tB] }), DependencyCycleError);

@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+// Governance self-check: validate profiles, seed-pool isolation, experiment
+// registry and L/D/K/E run manifest construction. Deterministic; no network.
+
+import {
+  loadArmProfiles,
+  profileToArmSpec
+} from '../src/governance/profiles.js';
+import {
+  buildRunManifest,
+  validateRunManifest,
+  formatManifestShort
+} from '../src/governance/versioning.js';
+import {
+  GATE01_SEED_POOL,
+  ROUTER_DIAGNOSTIC_SEED_POOL,
+  STRUCTURE_ABLATION_SEED_POOL,
+  assertSeedPoolsDisjoint
+} from '../src/governance/seeds.js';
+import { listExperiments } from '../src/governance/experiments.js';
+
+const profiles = loadArmProfiles();
+const armIds = Object.keys(profiles.byArmId).sort();
+const manifest = buildRunManifest({
+  milestone: 'M0.1.5-5',
+  arms: armIds.map((id) => profileToArmSpec(profiles.byArmId[id])),
+  evalSpec: { routerMode: 'auto', routerRuleSet: 'v2', budgetTokens: 4096, nativeWindowTokens: 32768 },
+  seedPool: GATE01_SEED_POOL,
+  modelClient: { name: 'governance-check', kind: 'mock', version: '0.1.5-5' }
+});
+validateRunManifest(manifest);
+assertSeedPoolsDisjoint(GATE01_SEED_POOL, ROUTER_DIAGNOSTIC_SEED_POOL, STRUCTURE_ABLATION_SEED_POOL);
+
+console.log(`[governance] profiles=${profiles.files.length} (${armIds.join(', ')})`);
+console.log(`[governance] experiments=${listExperiments().length}`);
+console.log(`[governance] seed pools disjoint: gate01 / router-diagnostic / structure-ablation`);
+console.log(`[governance] manifest: ${formatManifestShort(manifest)}`);

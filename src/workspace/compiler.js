@@ -26,7 +26,7 @@ export function computeS4BudgetCap(budgetTokens) {
   return Math.floor((budgetTokens * S4_CUSTOM_SLOT_BUDGET_RATIO) / 10) * 10;
 }
 
-// Slots that S4 plugin proposals may never write into (P-11 / docs/09 3.4 check 4).
+// Slots that S4 plugin proposals may never write into (RFC-11 / docs/09 3.4 check 4).
 export const S4_PROTECTED_SLOTS = Object.freeze([
   'goal', 'metamemory', 'pinned', 'pinned_redlines', 'pinned_variables',
   'redline', 'redlines', 'sensory', 'sensory_buffer', 'state', 'uncertainty_disclosure'
@@ -210,7 +210,7 @@ function hasForbiddenS4Marker(p) {
 }
 
 /**
- * Minimal S4 ProposalArbiter hard checks (docs/09 3.4 check 4 + P-11):
+ * Minimal S4 ProposalArbiter hard checks (docs/09 3.4 check 4 + RFC-11):
  * - Only non-protected custom slots (or 'evidence') may receive proposals; redline,
  *   goal core, pinned variables, sensory buffer and metamemory slots are off-limits.
  * - No SYSTEM_REDLINE labels/keys/values and no persistent activation mutations.
@@ -1020,7 +1020,7 @@ export function compile(input = {}, budgetProfile = undefined) {
   }
 
   // High-water rolling compression (PLAN 7.4): only non-sensory pool compressed;
-  // recent K raw sensory turns are NOT compressed by rolling summary (P-06).
+  // recent K raw sensory turns are NOT compressed by rolling summary (RFC-06).
   let workingCandidates = normalizedCandidates.map((c) => ({ ...c }));
   const baseUnitsForHighWater = [...workingCandidates, ...s4Accepted];
   const uncompressedBuild = buildFrame(selectedSensory, baseUnitsForHighWater);

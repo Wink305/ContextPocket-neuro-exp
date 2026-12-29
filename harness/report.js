@@ -13,6 +13,7 @@ import {
   computeConsolidationAmortization,
   aggregateFokRunSummaries
 } from './graders/memory-metrics.js';
+import { formatManifestShort } from '../src/governance/versioning.js';
 
 export const MOCK_EFFECTIVENESS_DISCLAIMER =
   'D-09 声明：本报告来自虚拟时钟 + 确定性 mock model client 的本地管线自检（零 API Key、零网络调用）。' +
@@ -608,12 +609,13 @@ export function buildAggregateReport(runResults, meta = {}) {
 
   return {
     schema: 'neuro-harness-report/v1',
-    milestone: meta.milestone || 'M0.1.5-3',
+    milestone: meta.milestone || 'M0.1.5-5',
     mode: meta.mode || 'mock_local_pipeline_selfcheck',
     realApiExecuted: realEval,
     apiKeyUsed: meta.apiKeyUsed === true,
     networkUsed: meta.networkUsed === true,
     modelClient: meta.modelClient || { name: 'mock-deterministic-frame-reader/v1', kind: 'mock', version: '0.1.5-3' },
+    runManifest: meta.runManifest || null,
     generatedAtSimTimeIso: meta.generatedAtSimTimeIso || null,
     dateFieldNote: meta.dateFieldNote || '报告日期使用虚拟时钟/固定配置时间而非墙钟日期，避免引入非确定性；真实 API 评测日期留待测试阶段实测记录（D-09）。',
     budgetTokens: meta.budgetTokens || null,
@@ -628,7 +630,7 @@ export function buildAggregateReport(runResults, meta = {}) {
     gate01MandatoryChecks,
     pairedComparisons,
     ultraLongNativeReserved: {
-      note: 'P-09 / D-09：Baseline-UltraLong-Native（原生超长窗口直塞）及 W1 静态暖缓存 / W2 动态变更仅预留 runner 接口、报告字段与 mock 桩，0.1 不实跑，所有指标字段为 null。',
+      note: 'RFC-09 / D-09：Baseline-UltraLong-Native（原生超长窗口直塞）及 W1 静态暖缓存 / W2 动态变更仅预留 runner 接口、报告字段与 mock 桩，0.1 不实跑，所有指标字段为 null。',
       arms: [ultra4m.metricsStub(), ultra4mW1.metricsStub(), ultra1m.metricsStub()]
     }
   };
@@ -643,12 +645,18 @@ function fmtNum(x) {
 
 export function renderReportMarkdown(report) {
   const lines = [];
-  const milestone = report.milestone || 'M0.1.5-3';
+  const milestone = report.milestone || 'M0.1.5-5';
   const titleKind = report.mode === 'real_api_eval' ? '真实评测报告' : '管线自检报告';
   lines.push(`# ContextPocket-neuro-exp 认知压测${titleKind}（${milestone}）`);
   lines.push('');
   lines.push(`- 模式：**\`${report.mode}\`**（真实 API 调用：${report.realApiExecuted}；API Key 使用：${report.apiKeyUsed}；网络使用：${report.networkUsed}）`);
   lines.push(`- 模型客户端：\`${report.modelClient.name}\``);
+  if (report.runManifest) {
+    const m = report.runManifest;
+    lines.push(`- 运行指纹（编年史矩阵 L/D/K/E）：\`${formatManifestShort(m)}\`；seedPool=\`${m.eval && m.eval.seedPool ? JSON.stringify(m.eval.seedPool) : 'n/a'}\``);
+  } else {
+    lines.push('- 运行指纹（编年史矩阵 L/D/K/E）：未写入（旧版报告或脚本未传入 runManifest）');
+  }
   lines.push(`- 场景实例数：${report.scenarioInstanceCount}；预算配置 B = ${fmtNum(report.budgetTokens)}，Baseline-1a 原生窗口配置 = ${fmtNum(report.nativeWindowTokens)} tokens`);
   lines.push(`- 路由条件：\`${report.routerCondition}\`（Gate 0.1 强制主判要求 \`auto\` 去上帝视角；\`oracle\` 仅作上限诊断）`);
   lines.push(`- 虚拟时间基准：${report.generatedAtSimTimeIso || 'n/a'}（${report.dateFieldNote}）`);

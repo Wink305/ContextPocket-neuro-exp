@@ -1,0 +1,25 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "neuro-fok",
+  "armId": "Neuro-FOK",
+  "kind": "experiment",
+  "expId": "EXP-02",
+  "description": "FOK 自适应预算实验臂：只读 FOK 信号按档位收紧/放宽证据槽上限，不改变账本与信任规则。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true
+  },
+  "modules": [],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

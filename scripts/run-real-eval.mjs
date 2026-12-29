@@ -20,6 +20,9 @@ import {
 } from '../harness/scenario-runner.js';
 import { createOpenAICompatibleClient } from '../harness/model-client.js';
 import { buildAggregateReport, writeReportArtifacts } from '../harness/report.js';
+import { buildRunManifest } from '../src/governance/versioning.js';
+import { GATE01_SEED_POOL } from '../src/governance/seeds.js';
+import { loadArmProfiles, profileToArmSpec } from '../src/governance/profiles.js';
 import { AUTO_RULE_SETS, DEFAULT_AUTO_RULE_SET } from '../src/router/effort-router.js';
 import {
   S1_SEED_BASE,
@@ -530,11 +533,27 @@ async function runRealEval(opts, plan) {
   let report = null;
   let artifactPaths = null;
   if (allRuns.length > 0) {
+    const profiles = loadArmProfiles();
+    const armIdsInRuns = [...new Set(allRuns.map((r) => r.armId))].sort();
+    const runManifest = buildRunManifest({
+      milestone: 'M0.1.5-5',
+      arms: armIdsInRuns.filter((id) => profiles.byArmId[id]).map((id) => profileToArmSpec(profiles.byArmId[id])),
+      evalSpec: {
+        routerMode: opts.routerMode,
+        routerRuleSet: opts.routerRuleSet || null,
+        budgetTokens: opts.budgetTokens,
+        nativeWindowTokens: opts.nativeWindowTokens
+      },
+      seedPool: GATE01_SEED_POOL,
+      modelClient: { name: opts.model, kind: 'openai_compatible', version: REAL_EVAL_SCRIPT_VERSION },
+      extra: { ablation: 'real-eval', allArms: armIdsInRuns }
+    });
     report = buildAggregateReport(allRuns, {
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
       mode: 'real_api_eval',
-      milestone: 'M0.1.5-3',
+      milestone: 'M0.1.5-5',
+      runManifest,
       realApiExecuted: true,
       apiKeyUsed: true,
       networkUsed: true,
@@ -553,6 +572,7 @@ async function runRealEval(opts, plan) {
   const endedAtIso = new Date().toISOString();
   const metadata = {
     schema: 'neuro-real-eval-metadata/v1',
+    runManifest: report ? report.runManifest : null,
     scriptVersion: REAL_EVAL_SCRIPT_VERSION,
     mode: 'real_api_eval',
     startedAtIso,

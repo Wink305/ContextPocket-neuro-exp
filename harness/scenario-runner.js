@@ -1,4 +1,4 @@
-// Scenario Runner for Cognitive Sim Harness (PLAN 9.1-9.2, P-09, D-09).
+// Scenario Runner for Cognitive Sim Harness (PLAN 9.1-9.2, RFC-09, D-09).
 // Drives virtual clock + oracle/auto router modes + fair baselines + ablations.
 // Strict anti-leak separation:
 //   - Memory systems receive ONLY user_input, env_event (tool feedback), sim_time
@@ -36,6 +36,7 @@ import { parseContextModel } from './fact-format.js';
 import { createContextCueAnchor } from '../src/experimental/context-cue-anchor.js';
 import { createReconsolidateLayer, buildFeedbackSignalFromEvent } from '../src/experimental/reconsolidate.js';
 import { summarizeEventStructure } from '../src/experimental/event-structure.js';
+import { getArmProfile, profileToRuntimeOptions } from '../src/governance/profiles.js';
 
 export const SCENARIO_SCHEMA = 'neuro-scenario/v1';
 export const DEFAULT_HARNESS_START_ISO = '2026-01-01T00:00:00.000Z';
@@ -689,6 +690,9 @@ function createDriver(armId, ctx) {
     return new BaselineArmDriver(armId, createBaselineStateTableGlobal({ budgetTokens }), { budgetTokens, nativeWindowTokens });
   }
   if (armId === 'Neuro-Exp' || armId === 'Neuro-FOK' || armId === 'Exp-NoRetro' || armId === 'Exp-Gate' || EXPERIMENTAL_STRUCTURE_ARM_IDS.includes(armId)) {
+    const profile = getArmProfile(armId);
+    if (!profile) throw new ContractValidationError(`missing arm profile for '${armId}'`);
+    const runtimeOptions = profileToRuntimeOptions(profile);
     const subDir = fs.mkdtempSync(path.join(workRoot, `${armId}-`));
     return new NeuroArmDriver(armId, {
       rootDir: subDir,
@@ -699,12 +703,13 @@ function createDriver(armId, ctx) {
       exposeContextEnv: scenario.expose_context_env !== false,
       defaultProjectId,
       scenario,
-      gateEnabled: armId === 'Exp-Gate',
-      fokEnabled: armId === 'Neuro-FOK',
-      retroPromoterEnabled: armId !== 'Exp-NoRetro',
-      openEffectEnabled: armId === 'Exp-OpenEffect',
-      cueAnchorEnabled: armId === 'Exp-CueAnchor',
-      reconsolidateEnabled: armId === 'Exp-Reconsolidate'
+      gateEnabled: runtimeOptions.gateEnabled,
+      fokEnabled: runtimeOptions.fokEnabled,
+      retroPromoterEnabled: runtimeOptions.retroPromoterEnabled,
+      openEffectEnabled: runtimeOptions.openEffectPromoterEnabled,
+      cueAnchorEnabled: runtimeOptions.cueAnchorEnabled,
+      reconsolidateEnabled: runtimeOptions.reconsolidateEnabled,
+      dirtyBitEnabled: runtimeOptions.dirtyBitEnabled
     });
   }
   throw new ContractValidationError(`Unknown armId '${armId}'`);

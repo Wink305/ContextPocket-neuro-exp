@@ -1,4 +1,4 @@
-// Unified scenario generator entry (PLAN 9.2 / 9.4, docs/05 §6, P-09, D-09).
+// Unified scenario generator entry (PLAN 9.2 / 9.4, docs/05 §6, RFC-09, D-09).
 // Main suite = 60 instances: S1 x20 + S2 x20 + S3 x20 (12 standard + 8 hard).
 // Cross suite = 8 instances: X1 x4 + X2 x4.
 // Pure deterministic generators: no wall clock, no Math.random, no network, no API.

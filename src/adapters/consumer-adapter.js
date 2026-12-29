@@ -19,7 +19,7 @@ function extractFrameXml(workspaceFrame) {
 }
 
 /**
- * P-10 & PLAN 11.3.4: carrier-agnostic consumer adapter contract.
+ * RFC-10 & PLAN 11.3.4: carrier-agnostic consumer adapter contract.
  * Concrete consumers implement render(workspaceFrame, options). Adapters NEVER
  * rehydrate PrivacyGate secrets (originals stay only in the local vault).
  */
@@ -69,7 +69,7 @@ export class MemoryConsumerAdapter {
 }
 
 /**
- * Default text LLM adapter (P-10 TextLlmAdapter; also exported under the
+ * Default text LLM adapter (RFC-10 TextLlmAdapter; also exported under the
  * LLMTextAdapter name used in PLAN 11.3.2/11.3.4 diagrams). Pure text rendering:
  * no non-text cards and no secret rehydration.
  */

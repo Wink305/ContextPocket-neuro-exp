@@ -15,6 +15,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { runScenarioAllArms, validateScenario } from '../harness/scenario-runner.js';
 import { createMockModelClient } from '../harness/model-client.js';
+import { buildRunManifest } from '../src/governance/versioning.js';
+import { STRUCTURE_ABLATION_SEED_POOL } from '../src/governance/seeds.js';
+import { loadArmProfiles, profileToArmSpec } from '../src/governance/profiles.js';
 import {
   buildAggregateReport,
   writeReportArtifacts,
@@ -493,10 +496,11 @@ function renderStructureSummaryMarkdown(summary) {
     'Exp-CueAnchor': 'Exp-CueAnchor（IDF 情境线索重排 ZERO_LLM）',
     'Exp-Reconsolidate': 'Exp-Reconsolidate（可重放反馈 + 评测隔离建议层）'
   };
-  lines.push('# 事件结构 / Open-Effect / ContextCueAnchor / Exp-Reconsolidate 离线消融摘要（M0.1.5-4）');
+  lines.push('# 事件结构 / Open-Effect / ContextCueAnchor / Exp-Reconsolidate 离线消融摘要（M0.1.5-5）');
   lines.push('');
   lines.push(`- 配置：B=${summary.config.budgetTokens}，routerMode=${summary.config.routerMode}，autoRuleSet=${summary.config.routerRuleSet}，独立种子池=\`${JSON.stringify(summary.config.seedBases)}\`，实例数=${summary.config.scenarioInstanceCount}，运行数=${summary.config.armRunCount}`);
   lines.push(`- 种子池口径：${summary.config.seedPoolNote}`);
+  if (summary.runManifest) lines.push(`- 运行指纹（L/D/K/E）：${summary.runManifest.L} | ${summary.runManifest.D} | ${summary.runManifest.K} | ${summary.runManifest.E} | ${summary.runManifest.runFingerprint}；seedPool=${summary.runManifest.eval?.seedPool?.id || 'n/a'}`);
   lines.push(`- 声明：${summary.disclaimer}`);
   lines.push('');
   lines.push('## 总览');
@@ -588,10 +592,25 @@ async function main() {
       return armResults;
     });
     const runs = perScenario.flat();
+    const profiles = loadArmProfiles();
+    const runManifest = buildRunManifest({
+      milestone: 'M0.1.5-5',
+      arms: STRUCTURE_ABLATION_ARMS.map((id) => profileToArmSpec(profiles.byArmId[id])),
+      evalSpec: {
+        routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
+        routerRuleSet: opts.routerRuleSet,
+        budgetTokens: opts.budgetTokens,
+        nativeWindowTokens: opts.nativeWindowTokens
+      },
+      seedPool: STRUCTURE_ABLATION_SEED_POOL,
+      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-5' },
+      extra: { ablation: 'structure', armIds: [...STRUCTURE_ABLATION_ARMS] }
+    });
     const report = buildAggregateReport(runs, {
       mode: 'mock_local_structure_ablation',
-      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-4' },
-      milestone: 'M0.1.5-4',
+      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-5' },
+      runManifest,
+      milestone: 'M0.1.5-5',
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
       routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
@@ -619,7 +638,8 @@ async function main() {
 
     const summary = {
       schema: 'neuro-structure-ablation-summary/v1',
-      milestone: 'M0.1.5-4',
+      milestone: 'M0.1.5-5',
+      runManifest,
       disclaimer: MOCK_EFFECTIVENESS_DISCLAIMER,
       securityCaveat: MOCK_SECURITY_CAVEAT,
       d09: {

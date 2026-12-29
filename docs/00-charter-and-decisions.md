@@ -49,26 +49,26 @@
 | D-06 | `README.md` 与 `CHANGELOG.md` 必须客观、专业、克制，不写「用户说/要求/建议」等对话归因表述；内部决策文档可区分已拍板与待拍板 | 用户原话（补同步自 `PLAN.md`） |
 | D-09 | **测试执行与 API 配置延后**：真实模型评测/测试推迟到测试阶段进行，届时由人选用 Codex、反重力（Antigravity）等工具或渠道测试；`baseURL`/`model`/`apiKeyEnv` 与真实 API 冒烟/全量验收计划当前不锁定、不填写、不执行；0.1 编码自检仅指内置 `node:test` 与虚拟时钟 + 确定性 mock client 本地管线自测，mock 结果不作为记忆效力优于基线的证明 | 用户原话（2026-12-26：测试晚点用 Codex、反重力等测试，到时候再说） |
 
-### 2.2 已由用户拍板的技术基线（P-01～P-13 与 C-14～C-18，2026-12-26 通过 Q1 拍板）
+### 2.2 已由用户拍板的技术基线（RFC-01～RFC-13 与 CON-14～CON-18，2026-12-26 通过 Q1 拍板）
 
-> 编号与全文均以 `PLAN.md` 第 2.2 节及 `docs/09-decision-review-synthesis.md` 第 3 节为准。下表为摘要索引；插件（P-11）与微型功能模型（P-13）的具体模型代码实现仍按契约推迟到 0.1 主干基线验收后的 0.1.x 起接入。`C-14`～`C-18` 补充契约全文见 `PLAN.md` 8.5 节与 `docs/09` 3.3 节，同为已拍板基线。
+> 编号与全文均以 `PLAN.md` 第 2.2 节及 `docs/09-decision-review-synthesis.md` 第 3 节为准。下表为摘要索引；插件（RFC-11）与微型功能模型（RFC-13）的具体模型代码实现仍按契约推迟到 0.1 主干基线验收后的 0.1.x 起接入。`CON-14`～`CON-18` 补充契约全文见 `PLAN.md` 8.5 节与 `docs/09` 3.3 节，同为已拍板基线。
 
 | 编号 | 提案内容摘要 | 状态 |
 |---|---|---|
-| P-01 | 主线押 PGW 外置认知回路减法版（0.1 外存工作台 + 显式时间线 → 0.2 睡眠巩固 → 0.3 按需记忆钻取）；Micro-LoRA 降为可选支线，KV Cache 热拼接不进主线 | 已拍板（Q1） |
-| P-02 | Node.js（ESM），原型运行时零外部依赖（JSONL + 自建倒排/BM25，`node:test`），仿真打分器同为 Node.js | 已拍板（Q1） |
-| P-03 | 审计流水 100% 追加写入 + 活跃派生层默认激活；不做入口不可逆丢弃；`SurpriseGate` 仅作可开关 A/B 消融组 | 已拍板（Q1） |
-| P-04 | 0.1 底座为「稀疏作用域键等值硬过滤 + 自建 BM25」；向量检索仅预留只读异步 provider 接口（默认 null）；Baseline-2b 复用同一作用域过滤谓词 | 已拍板（Q1） |
-| P-05 | `branch_id` / `perspective_id` 进 0.1 schema 且读路径同步过滤；CoW 祖先继承与 MERGE 放 0.2 | 已拍板（Q1） |
-| P-06 | `cognitive_mode` / `encoding_gain` / `BudgetProfile` 进协议；高水位滚动压缩 + PinnedVariables + 近期原文缓冲硬保底；路由器仅支持 `oracle` / `auto` | 已拍板（Q1） |
-| P-07 | `TrustTier` 优先于 `encoding_gain`；FailureEpisode 只接结构化可信信号；0.1/0.2 禁止硬否决闸 | 已拍板（Q1） |
-| P-08 | 元记忆采用 `slot_coverage`（主）+ `query_key_coverage`（辅）、`unresolved_conflicts`、`source_drift_count`、`pruned_high_salience_count`；冲突硬约束是披露来源而非禁言 | 已拍板（Q1） |
-| P-09 | 0.1 靶场优先 S1/S2/S3 三大主剧本 + 注入/指代交叉集；全链路虚拟时钟；基线 1a/1b/2a/2b/StateTable；原生超长窗口臂 0.1 仅留接口不实跑（真实 API 实跑遵 D-09 延后） | 已拍板（Q1/Q3） |
-| P-10 | 0.1 仅定义 `MemoryConsumerAdapter` 接口与默认 `TextLlmAdapter`、落盘 `transition-event/v1` schema 与 `rollout_branch` 命名约定；非文本适配与 rollout 隔离延至 0.2/0.3 | 已拍板（Q1） |
-| P-11 | 可插拔契约：0.1 主干仅实装 S2/S3/S4 三插槽最小调度与最小 `ProposalArbiter`（S1/S5/S6 仅空签名）；Journal 只存 `PARAM_SNAPSHOT` 与 `EXTERNAL_NONDET`；统一 `rebuildDerived` 固定账本重放；`LineageGuard` 与 `ContextCueAnchor` 延至 0.1.x 首批 A/B | 已拍板（Q1；代码骨架随 M0.1.2～M0.1.4 分步落） |
-| P-12 | 0.1 只交付宿主无关内核 `MemoryRuntime` + CLI + `harness/`；真实 agent 外壳按 Hooks/反向代理、MCP、薄 Skill 分层（宿主接口接入前核实当期文档） | 已拍板（Q1） |
-| P-13 | 微型功能模型层：`paramCount + frozenStatCount <= 100,000`、纯 JS 推理在线只读、离线快照入 Journal 重放、seed 池硬隔离、主对照为启发式硬编码版、附 Top-3 特征解释；全部小模型不进 0.1 主干，0.1.x 首发独立赛道 T-1 / T-4 / T-5(13p) / T-6 | 已拍板（Q1 契约路线；模型本体 0.1.x 再做） |
-| C-14～C-18 | 统一重放规范化哈希与有限浮点门禁、参数与冻结统计合并上限、禁下游回流与 featureDeps DAG 中性默认、零参数编码与路径不作模型特征、消费出口防空测与 `offlineLabelBudget` 登记 | 已拍板（Q1） |
+| RFC-01 | 主线押 PGW 外置认知回路减法版（0.1 外存工作台 + 显式时间线 → 0.2 睡眠巩固 → 0.3 按需记忆钻取）；Micro-LoRA 降为可选支线，KV Cache 热拼接不进主线 | 已拍板（Q1） |
+| RFC-02 | Node.js（ESM），原型运行时零外部依赖（JSONL + 自建倒排/BM25，`node:test`），仿真打分器同为 Node.js | 已拍板（Q1） |
+| RFC-03 | 审计流水 100% 追加写入 + 活跃派生层默认激活；不做入口不可逆丢弃；`SurpriseGate` 仅作可开关 A/B 消融组 | 已拍板（Q1） |
+| RFC-04 | 0.1 底座为「稀疏作用域键等值硬过滤 + 自建 BM25」；向量检索仅预留只读异步 provider 接口（默认 null）；Baseline-2b 复用同一作用域过滤谓词 | 已拍板（Q1） |
+| RFC-05 | `branch_id` / `perspective_id` 进 0.1 schema 且读路径同步过滤；CoW 祖先继承与 MERGE 放 0.2 | 已拍板（Q1） |
+| RFC-06 | `cognitive_mode` / `encoding_gain` / `BudgetProfile` 进协议；高水位滚动压缩 + PinnedVariables + 近期原文缓冲硬保底；路由器仅支持 `oracle` / `auto` | 已拍板（Q1） |
+| RFC-07 | `TrustTier` 优先于 `encoding_gain`；FailureEpisode 只接结构化可信信号；0.1/0.2 禁止硬否决闸 | 已拍板（Q1） |
+| RFC-08 | 元记忆采用 `slot_coverage`（主）+ `query_key_coverage`（辅）、`unresolved_conflicts`、`source_drift_count`、`pruned_high_salience_count`；冲突硬约束是披露来源而非禁言 | 已拍板（Q1） |
+| RFC-09 | 0.1 靶场优先 S1/S2/S3 三大主剧本 + 注入/指代交叉集；全链路虚拟时钟；基线 1a/1b/2a/2b/StateTable；原生超长窗口臂 0.1 仅留接口不实跑（真实 API 实跑遵 D-09 延后） | 已拍板（Q1/Q3） |
+| RFC-10 | 0.1 仅定义 `MemoryConsumerAdapter` 接口与默认 `TextLlmAdapter`、落盘 `transition-event/v1` schema 与 `rollout_branch` 命名约定；非文本适配与 rollout 隔离延至 0.2/0.3 | 已拍板（Q1） |
+| RFC-11 | 可插拔契约：0.1 主干仅实装 S2/S3/S4 三插槽最小调度与最小 `ProposalArbiter`（S1/S5/S6 仅空签名）；Journal 只存 `PARAM_SNAPSHOT` 与 `EXTERNAL_NONDET`；统一 `rebuildDerived` 固定账本重放；`LineageGuard` 与 `ContextCueAnchor` 延至 0.1.x 首批 A/B | 已拍板（Q1；代码骨架随 M0.1.2～M0.1.4 分步落） |
+| RFC-12 | 0.1 只交付宿主无关内核 `MemoryRuntime` + CLI + `harness/`；真实 agent 外壳按 Hooks/反向代理、MCP、薄 Skill 分层（宿主接口接入前核实当期文档） | 已拍板（Q1） |
+| RFC-13 | 微型功能模型层：`paramCount + frozenStatCount <= 100,000`、纯 JS 推理在线只读、离线快照入 Journal 重放、seed 池硬隔离、主对照为启发式硬编码版、附 Top-3 特征解释；全部小模型不进 0.1 主干，0.1.x 首发独立赛道 T-1 / T-4 / T-5(13p) / T-6 | 已拍板（Q1 契约路线；模型本体 0.1.x 再做） |
+| CON-14～CON-18 | 统一重放规范化哈希与有限浮点门禁、参数与冻结统计合并上限、禁下游回流与 featureDeps DAG 中性默认、零参数编码与路径不作模型特征、消费出口防空测与 `offlineLabelBudget` 登记 | 已拍板（Q1） |
 ### 2.3 明确不建议在 0.1/0.2 做的事（评审结论）
 
 - 不把 Python 模块直接当 CP（Node.js）的运行时宿主来混写（跨语言调用成本高且 CP 不适合存高频变动的激活度状态）。

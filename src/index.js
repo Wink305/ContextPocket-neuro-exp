@@ -171,3 +171,54 @@ export {
 } from './adapters/consumer-adapter.js';
 
 export { CLI_USAGE, runCli } from './cli.js';
+
+// M0.1.5-5: Chronicle-Matrix governance (L/D/K/E), RFC/CON/EXP naming and arm profiles.
+export {
+  RUN_MANIFEST_SCHEMA,
+  GOVERNANCE_MODEL,
+  LEDGER_VERSION,
+  LEDGER_SCHEMA_IDS,
+  KERNEL_CONTRACT_ID,
+  KERNEL_CONTRACT_VERSION,
+  EVAL_BENCH_VERSION,
+  EVAL_SCORER_VERSION,
+  EVAL_VERSION_ID,
+  DEFAULT_KERNEL_REQUIREMENT,
+  computeDerivationFingerprint,
+  satisfiesKernelRange,
+  evaluateCapabilityNegotiation,
+  buildRunManifest,
+  validateRunManifest,
+  formatManifestShort
+} from './governance/versioning.js';
+export {
+  LEGACY_ID_MAP,
+  ID_KINDS,
+  isLegacyId,
+  canonicalizeId,
+  parseId,
+  assertCanonicalId
+} from './governance/ids.js';
+export {
+  EXPERIMENT_REGISTRY_SCHEMA,
+  EXPERIMENT_REGISTRY,
+  getExperiment,
+  listExperiments
+} from './governance/experiments.js';
+export {
+  ARM_PROFILE_SCHEMA,
+  PROFILES_DIR,
+  validateArmProfile,
+  loadArmProfiles,
+  getArmProfile,
+  profileToRuntimeOptions,
+  profileToRuntimeFlags,
+  profileToArmSpec
+} from './governance/profiles.js';
+export {
+  SEED_POOL_SCHEMA,
+  GATE01_SEED_POOL,
+  ROUTER_DIAGNOSTIC_SEED_POOL,
+  STRUCTURE_ABLATION_SEED_POOL,
+  assertSeedPoolsDisjoint
+} from './governance/seeds.js';

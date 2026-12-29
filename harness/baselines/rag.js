@@ -1,7 +1,7 @@
 // Vector RAG baselines:
 // - Baseline-2a: global vector Top-K RAG (no scope metadata filter).
 // - Baseline-2b: Scoped-Metadata RAG that MUST reuse makeScopePredicate from
-//   src/retrieve/recall.js (P-04 / docs/05 fairness rule), then rank by cosine
+//   src/retrieve/recall.js (RFC-04 / docs/05 fairness rule), then rank by cosine
 //   similarity over pure-JS deterministic hash embeddings (no network / model).
 // Also exposes createHashEmbeddingProvider() implementing the read-only async
 // VectorRetrieverProvider interface for createRecall({ vectorProvider }) tests.
@@ -100,7 +100,7 @@ export function createHashEmbeddingProvider({ dimensions = DEFAULT_EMBEDDING_DIM
       return scored.slice(0, topK);
     },
     async search(queryText, filter = {}) {
-      // VectorRetrieverProvider contract (PLAN P-04): returns [{ eventId, score }].
+      // VectorRetrieverProvider contract (PLAN RFC-04): returns [{ eventId, score }].
       const predicate = filter.scopePredicate || ((d) => (
         (filter.projectId === undefined || d.projectId === filter.projectId) &&
         (filter.branchId === undefined || (d.branchId || 'main') === filter.branchId) &&
@@ -167,7 +167,7 @@ export function createRagBaseline({
 
   function buildContext({ query = '', projectId, branchId = 'main', perspectiveId = 'global' } = {}) {
     const effectiveProjectId = projectId || lastKnownScope;
-    // Fairness rule P-04: Baseline-2b MUST reuse makeScopePredicate identically.
+    // Fairness rule RFC-04: Baseline-2b MUST reuse makeScopePredicate identically.
     const scopePredicate = scoped
       ? makeScopePredicate({ projectId: effectiveProjectId, branchId, perspectiveId })
       : null;

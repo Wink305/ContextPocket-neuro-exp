@@ -1,0 +1,25 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "trunk-baseline",
+  "armId": "Neuro-Exp",
+  "kind": "trunk",
+  "expId": null,
+  "description": "默认主干：仅启用 RFC-11 基线派生算子与 S2/S3/S4 最小调度，所有实验开关保持关闭。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true
+  },
+  "modules": [],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-cueanchor",
+  "armId": "Exp-CueAnchor",
+  "kind": "experiment",
+  "expId": "EXP-04",
+  "description": "ContextCueAnchor 最小版实验臂：ZERO_LLM S3 模块，按 IDF 加权情境指纹做温和负向重排，不罚 USER_VERIFIED/红线。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": true,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true
+  },
+  "modules": [
+    {
+      "name": "ContextCueAnchor",
+      "version": "0.1.0",
+      "params": {
+        "maxPenalty": 0.08,
+        "minOverlap": 0.05
+      }
+    }
+  ],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

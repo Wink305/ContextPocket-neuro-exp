@@ -8,7 +8,7 @@
 // - USER_VERIFIED / SYSTEM_REDLINE candidates never receive a negative delta.
 // - Telemetry exposes zero_fingerprint_ratio.
 // - ZERO_LLM pure query-time module descriptor; never writes DerivedStore,
-//   Journal or ledger, never edits activation (Iron rule C-01/C-05). Registers
+//   Journal or ledger, never edits activation (Iron rule CON-01/CON-05). Registers
 //   through the existing ProposalArbiter.registerModule without modifying it.
 
 import { ContractValidationError } from '../errors.js';

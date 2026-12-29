@@ -35,7 +35,7 @@ export const ALL_SLOTS_01 = Object.freeze([
 
 export const COST_CLASSES = Object.freeze(['ZERO_LLM', 'LOCAL_COMPUTE', 'LLM_OFFLINE', 'LLM_INLINE_BOUNDED']);
 // Online S2/S3/S4 in 0.1 never run inline LLM calls: LLM_INLINE_BOUNDED has 0
-// entries in P-11 candidate library, and LLM_OFFLINE is S6-only (unscheduled).
+// entries in RFC-11 candidate library, and LLM_OFFLINE is S6-only (unscheduled).
 export const ONLINE_MODULE_COST_CLASSES = Object.freeze(['ZERO_LLM', 'LOCAL_COMPUTE']);
 
 const MODULE_DESCRIPTOR_KEYS = new Set([
@@ -68,7 +68,7 @@ function assertPlainMap(value, label) {
 }
 
 /**
- * C-03 idempotency key: composed ONLY of module name, module version, slot,
+ * CON-03 idempotency key: composed ONLY of module name, module version, slot,
  * triggering event ID and target key. Never includes clock readings or
  * wall-clock processing timestamps.
  */
@@ -93,7 +93,7 @@ export function buildIdempotencyKey({ moduleName, moduleVersion = '1.0.0', slot,
 }
 
 /**
- * Runtime-level minimal ProposalArbiter for P-11 / docs/09 3.4 / C-14:
+ * Runtime-level minimal ProposalArbiter for RFC-11 / docs/09 3.4 / CON-14:
  * - Schedules S2 / S3 / S4 only; S1 / S5 / S6 never receive queues.
  * - S2 arbitration reuses runS2ModulesForEvent + DerivedStore.tryAddTag (identical
  *   to rebuildDerived so online/replay hashes match).
@@ -196,7 +196,7 @@ export class ProposalArbiter {
     }
     if (costClass === 'LLM_INLINE_BOUNDED') {
       this.telemetry.arbiterPolicyRejectCount += 1;
-      throw new ContractValidationError('LLM_INLINE_BOUNDED modules are forbidden in 0.1 (P-11 candidate count is 0)');
+      throw new ContractValidationError('LLM_INLINE_BOUNDED modules are forbidden in 0.1 (RFC-11 candidate count is 0)');
     }
 
     const s2Derive = descriptor.s2Derive;
@@ -225,7 +225,7 @@ export class ProposalArbiter {
       if (EMPTY_HOOK_SLOTS_01.includes(slot)) {
         this.telemetry.emptyHookScheduleAttempts += 1;
         this.telemetry.arbiterPolicyRejectCount += 1;
-        throw new ContractValidationError(`${slot} is an unscheduled empty hook in 0.1 (P-11): modules cannot register S1/S5/S6 queues`);
+        throw new ContractValidationError(`${slot} is an unscheduled empty hook in 0.1 (RFC-11): modules cannot register S1/S5/S6 queues`);
       }
     }
     if (slots.length === 0) {
@@ -301,7 +301,7 @@ export class ProposalArbiter {
   /**
    * Enable/disable query-time-only modules (S3/S4 without S2). Modules with an S2
    * persistent derived operator must NOT be silently toggled without a deterministic
-   * rebuild — use excludeModule + rebuildDerived (C-14 hard uninstall) instead.
+   * rebuild — use excludeModule + rebuildDerived (CON-14 hard uninstall) instead.
    */
   setModuleEnabled(name, enabled) {
     const mod = this.modules.get(name);
@@ -351,7 +351,7 @@ export class ProposalArbiter {
   }
 
   /**
-   * Journal write gate (P-11 / C-14): ONLY PARAM_SNAPSHOT and EXTERNAL_NONDET.
+   * Journal write gate (RFC-11 / CON-14): ONLY PARAM_SNAPSHOT and EXTERNAL_NONDET.
    * Instant S3 rerank_score_delta / S4 layout proposals are rejected and counted.
    */
   submitJournalProposal({ derivedBy, kind, payload, triggerEventId = null, targetKey = null, idempotencyKey = undefined } = {}) {

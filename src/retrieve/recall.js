@@ -75,7 +75,7 @@ export function normalizeScope(options = {}) {
 }
 
 /**
- * Shared hard-scope predicate. Baseline-2b MUST reuse this exact predicate (P-04)
+ * Shared hard-scope predicate. Baseline-2b MUST reuse this exact predicate (RFC-04)
  * so that baseline and system apply byte-identical scope isolation.
  */
 export function makeScopePredicate(scopeOptions = {}) {
@@ -94,7 +94,7 @@ export function makeScopePredicate(scopeOptions = {}) {
 /**
  * Extract explicit namespace sparse keys of form 'prefix:value' from free text.
  * Deterministic and zero-model; implicit entities are deliberately NOT guessed
- * (query_key_coverage is auxiliary, slot_coverage is primary per P-08 / docs/04).
+ * (query_key_coverage is auxiliary, slot_coverage is primary per RFC-08 / docs/04).
  */
 export function extractSparseKeysFromText(text) {
   if (typeof text !== 'string' || text.length === 0) return [];
@@ -115,7 +115,7 @@ function hasForbiddenS3Marker(proposal) {
 }
 
 /**
- * Minimal S3 ProposalArbiter hard checks (docs/09 3.4, P-11):
+ * Minimal S3 ProposalArbiter hard checks (docs/09 3.4, RFC-11):
  *  1. Schema/type validation; reject SYSTEM_REDLINE labels and persistent activation edits.
  *  2. Per-event net delta summed then clamped to [-0.25, +0.25]; USER_VERIFIED and
  *     SYSTEM_REDLINE entries are protected from net-negative delta.
@@ -548,7 +548,7 @@ function runRecall(options, runtimeContext = {}) {
   const conflictPairs = collectScopeConflicts(derivedStore, scopePredicate);
   const poolById = new Map(survivingRecords.map((r) => [r.eventId, r]));
 
-  // Minimal S3 rerank scheduling (P-11 / docs/09 3.4): query-time only, never persisted.
+  // Minimal S3 rerank scheduling (RFC-11 / docs/09 3.4): query-time only, never persisted.
   const s3Rerankers = options.s3Rerankers === undefined ? [] : options.s3Rerankers;
   if (!Array.isArray(s3Rerankers)) throw new ContractValidationError('s3Rerankers must be an array');
 
@@ -695,7 +695,7 @@ export function recall(options = {}) {
 
 /**
  * Factory binding a DerivedStore (and optional GoalTracker + read-only async
- * VectorRetrieverProvider, default null per P-04).
+ * VectorRetrieverProvider, default null per RFC-04).
  * VectorRetrieverProvider interface: { name?: string, search(queryText, filter) => Promise<Array<{ eventId?: string, id?: string, score: number }>> }
  */
 export function createRecall({ derivedStore, goalTracker = null, vectorProvider = null } = {}) {

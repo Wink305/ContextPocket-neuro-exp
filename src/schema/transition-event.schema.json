@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "transition-event/v1",
-  "title": "TransitionEvent (schema-only reservation, P-10)",
+  "title": "TransitionEvent (schema-only reservation, RFC-10)",
   "type": "object",
   "additionalProperties": false,
   "required": [

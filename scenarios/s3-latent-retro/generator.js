@@ -1,4 +1,4 @@
-// S3 Latent Retro-Promotion seed generator (PLAN 9.4 §S3, docs/05 §S3, P-08).
+// S3 Latent Retro-Promotion seed generator (PLAN 9.4 §S3, docs/05 §S3, RFC-08).
 // - 20 default instances: 12 standard + 8 hard (explicit split, never mixed to hide).
 // - Weak clue at main step 3 is an episode with encoding_gain = 0.15 (< 0.3 threshold)
 //   so DerivedStore puts it into status='latent' (NOT recalled by default).

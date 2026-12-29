@@ -15,6 +15,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { runScenarioAllArms, validateScenario } from '../harness/scenario-runner.js';
 import { createMockModelClient } from '../harness/model-client.js';
+import { buildRunManifest } from '../src/governance/versioning.js';
+import { GATE01_SEED_POOL } from '../src/governance/seeds.js';
+import { loadArmProfiles, profileToArmSpec } from '../src/governance/profiles.js';
 import {
   buildAggregateReport,
   writeReportArtifacts,
@@ -369,9 +372,10 @@ export function collectAblationInvariants({ scenarios, runs, report, budgetToken
 
 function renderAblationSummaryMarkdown(summary) {
   const lines = [];
-  lines.push('# FOK 自适应预算离线消融摘要（M0.1.5-3）');
+  lines.push('# FOK 自适应预算离线消融摘要（M0.1.5-5）');
   lines.push('');
   lines.push(`- 配置：B=${summary.config.budgetTokens}，routerMode=${summary.config.routerMode}，autoRuleSet=${summary.config.routerRuleSet}，实例数=${summary.config.scenarioInstanceCount}，运行数=${summary.config.armRunCount}`);
+  if (summary.runManifest) lines.push(`- 运行指纹（L/D/K/E）：${summary.runManifest.L} | ${summary.runManifest.D} | ${summary.runManifest.K} | ${summary.runManifest.E} | ${summary.runManifest.runFingerprint}；seedPool=${summary.runManifest.eval?.seedPool?.id || 'n/a'}`);
   lines.push(`- 声明：${summary.disclaimer}`);
   lines.push('');
   lines.push('| 指标 | Neuro-Exp (fokEnabled=false) | Neuro-FOK (fokEnabled=true) | 差值 (FOK - Exp) |');
@@ -445,10 +449,25 @@ async function main() {
       return armResults;
     });
     const runs = perScenario.flat();
+    const profiles = loadArmProfiles();
+    const runManifest = buildRunManifest({
+      milestone: 'M0.1.5-5',
+      arms: FOK_ABLATION_ARMS.map((id) => profileToArmSpec(profiles.byArmId[id])),
+      evalSpec: {
+        routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
+        routerRuleSet: opts.routerRuleSet,
+        budgetTokens: opts.budgetTokens,
+        nativeWindowTokens: opts.nativeWindowTokens
+      },
+      seedPool: GATE01_SEED_POOL,
+      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-5' },
+      extra: { ablation: 'fok', armIds: [...FOK_ABLATION_ARMS] }
+    });
     const report = buildAggregateReport(runs, {
       mode: 'mock_local_fok_ablation',
-      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-3' },
-      milestone: 'M0.1.5-3',
+      modelClient: { name: modelClient.name, kind: modelClient.kind, version: '0.1.5-5' },
+      runManifest,
+      milestone: 'M0.1.5-5',
       budgetTokens: opts.budgetTokens,
       nativeWindowTokens: opts.nativeWindowTokens,
       routerMode: opts.routerMode === 'scenario' ? 'mixed_per_scenario' : opts.routerMode,
@@ -464,7 +483,8 @@ async function main() {
     const totalWallMs = performance.now() - tStart;
     const summary = {
       schema: 'neuro-fok-ablation-summary/v1',
-      milestone: 'M0.1.5-3',
+      milestone: 'M0.1.5-5',
+      runManifest,
       disclaimer: MOCK_EFFECTIVENESS_DISCLAIMER,
       securityCaveat: MOCK_SECURITY_CAVEAT,
       d09: {

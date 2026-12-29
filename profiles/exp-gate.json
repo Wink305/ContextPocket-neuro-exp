@@ -1,0 +1,25 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-gate",
+  "armId": "Exp-Gate",
+  "kind": "experiment",
+  "expId": "EXP-01",
+  "description": "S3 反证臂：harness 边界入口 SurpriseGate 反事实丢弃弱线索，验证入口不可逆丢弃的损伤。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": true,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true
+  },
+  "modules": [],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

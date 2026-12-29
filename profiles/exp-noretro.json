@@ -1,0 +1,25 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-noretro",
+  "armId": "Exp-NoRetro",
+  "kind": "experiment",
+  "expId": "EXP-03",
+  "description": "S3 反证臂：关闭倒溯提升，用于验证弱线索延迟引爆确实依赖 RETRO_ACTIVATE 路径。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": false,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true
+  },
+  "modules": [],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": false,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

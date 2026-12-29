@@ -7,7 +7,8 @@
 > **阅读约定（重要）**
 >
 > - 本文件汇总了 `docs/00`–`docs/05` 与外部四轮架构提案评审的结论，是后续开发与评测的**唯一总入口**。早期 `docs/02-roadmap-draft.md` 保留作历史草稿，与本文不一致处以本文为准。
-> - **硬约束（D-01～D-09，已拍板）**与**技术基线（P-01～P-13、C-14～C-18、Q1～Q4，已于 2026-12-26 按推荐方案拍板）**见第 2 节与第 12.2 节。编码若发现不可执行冲突，须登记提案修正，不擅自偏离契约。
+> - **硬约束（D-01～D-09，已拍板）**与**技术基线（RFC-01～RFC-13、CON-14～CON-18、Q1～Q4，已于 2026-12-26 按推荐方案拍板）**见第 2 节与第 12.2 节。编码若发现不可执行冲突，须登记提案修正，不擅自偏离契约。
+> - **版本治理（2026-12-29 采纳）**：采用 L/D/K/E 编年史矩阵（Ledger / Derivation / Kernel / Eval），旧 `P-xx` / `C-xx` 编号已映射为 `RFC-xx` / `CON-xx`，新实验登记为 `EXP-xx`；详见 `docs/10-chronicle-matrix-governance.md` 与 `src/governance/`。
 > - 文档与代码注释统一使用 UTF-8（无 BOM）、LF 换行；公式一律用纯文本表达（如 `effective_lr = base_lr * encoding_gain`），不使用 LaTeX 记号。
 
 ---
@@ -119,28 +120,28 @@
 | D-05 | 仓库位于 `ContextPocket-git` 下独立子目录 `ContextPocket-neuro-exp/` 并单独 `git init`；与外层 CP 隔离 |
 | D-06 | `README.md` 与 `CHANGELOG.md` 必须客观、专业、克制，不写「用户说/要求/建议」等对话归因表述；内部决策文档可区分已拍板与待拍板 |
 | D-07 | **长期愿景目标**：不走单纯堆原生上下文参数（100 万、400 万 token 窗口）的路线；以 20–30 万原生窗口模型 + 本工具冲击 400–500 万乃至更大规模记忆，追求更精准、更有效、更快速、更便宜。该指标是**待实测检验的目标假设**（分工况验证，不做无条件全胜承诺，见 1.4 节） |
-| D-08 | **长期适配愿景**：消费记忆的模型主体不局限于 LLM / VLM，未来适配世界模型（World Model）等模型范式；架构现在就预留载体无关的记忆事件与适配接口（具体接口契约见 11.3 节与 P-10） |
+| D-08 | **长期适配愿景**：消费记忆的模型主体不局限于 LLM / VLM，未来适配世界模型（World Model）等模型范式；架构现在就预留载体无关的记忆事件与适配接口（具体接口契约见 11.3 节与 RFC-10） |
 | D-09 | **测试执行与 API 配置延后**：真实模型评测/测试推迟到测试阶段进行，届时由人选用 Codex、反重力（Antigravity）等工具或渠道测试；`baseURL` / `model` / `apiKeyEnv` 与真实 API 冒烟、全量验收运行计划当前不锁定、不填写、不执行。0.1 编码自检仅指内置 `node:test` 与虚拟时钟 + 确定性 mock client 本地管线自测（零 API Key、零网络调用），mock 结果不作为记忆机制优于基线的效力证明 |
 
-### 2.2 已拍板技术基线（P-01～P-13 终审合并修订稿，2026-12-26 经 Q1 拍板）
+### 2.2 已拍板技术基线（RFC-01～RFC-13 终审合并修订稿，2026-12-26 经 Q1 拍板）
 
-以下默认值已吸收五轮外部提案、全部评审修正、微型功能模型两轮评审与外部终审建议复核合并（详见 `docs/09-decision-review-synthesis.md`；P-01～P-10 为 0.1 主干及前瞻接口默认项，P-11～P-13 为可插拔模块、对外交付形态与微型功能模型层的扩展提案，已于 2026-12-26 通过 Q1 拍板冻结为 0.1 实现基线，见 12.2 节。其中 P-11～P-13 对应的插件与小模型代码实现仍按既定顺序推迟至 0.1 主干基线验收后的 0.1.x 及后续阶段，0.1 主干仅落最小骨架与 Journal 契约）。
+以下默认值已吸收五轮外部提案、全部评审修正、微型功能模型两轮评审与外部终审建议复核合并（详见 `docs/09-decision-review-synthesis.md`；RFC-01～RFC-10 为 0.1 主干及前瞻接口默认项，RFC-11～RFC-13 为可插拔模块、对外交付形态与微型功能模型层的扩展提案，已于 2026-12-26 通过 Q1 拍板冻结为 0.1 实现基线，见 12.2 节。其中 RFC-11～RFC-13 对应的插件与小模型代码实现仍按既定顺序推迟至 0.1 主干基线验收后的 0.1.x 及后续阶段，0.1 主干仅落最小骨架与 Journal 契约）。
 
 | 提案号 | 推荐默认值 | 来源与修正说明 |
 |---|---|---|
-| P-01 | 主线押 **PGW 外置认知回路减法版**（方案 A 主干）：0.1 外存工作台 + 显式时间线；0.2 睡眠巩固；0.3 按需记忆钻取（Memory Syscall 轻量版） | 第一轮评审；Micro-LoRA 降为可选支线，KV Cache 热拼接不进主线 |
-| P-02 | 实现语言 **Node.js（ESM `.mjs` / `.js`，`type: module`）**，原型运行时**零外部依赖**（JSONL + 自建倒排/BM25；测试用 `node:test`）；仿真打分器同为 Node.js（`eval-runner.mjs`，不用 Python `eval_runner.py`） | 复用 CP JS 生态，避免跨语言 IPC；向量检索后续作为可插拔 provider |
-| P-03 | **审计流水 100% 追加写入 + 活跃派生层默认激活**；不做入口不可逆丢弃；在线 `SurpriseGate` 仅作可开关 A/B 消融组 | 第一、三、四轮评审合并修正 |
-| P-04 | 混合召回：0.1 必选底座为「稀疏作用域键（至少含 `branch_id`、`perspective_id` 及实体/命名空间键）等值硬过滤 + 自建 BM25」；0.1 仅预留只读异步 `VectorRetrieverProvider` 接口（默认 `null` 空实现），不引入本地 embedding 运行时；`Baseline-2b` 必须复用与被测系统完全一致的作用域硬过滤谓词以保证公平对比 | 第二轮评审；终审合并修订，2026-12-26 已拍板 |
-| P-05 | `branch_id` / `perspective_id` 进 0.1 schema（默认 `'main'` / `'global'`），**读路径同步等值过滤**；CoW 祖先链继承与 MERGE 放 0.2，跨分支 Diff 只产 `proposed` 假设 | 第三轮评审 |
-| P-06 | `cognitive_mode` / `encoding_gain` / `BudgetProfile` 进 0.1 协议；工作台采用高水位滚动压缩 + `PinnedVariables` 钉住区 + 固定保留最近 2～3 轮原始对话缓冲（纳入硬保底预算，不得被滚动压缩或插件槽位挤出，上限由 Q2 规定）；`effort-router.js` 在 0.1 仅支持 `oracle`（剧本标签透传）与 `auto`（显式确定性规则粗分）两种模式并分账报告评测指标 | 第二、四轮评审；终审合并修订，2026-12-26 已拍板 |
-| P-07 | 信任与安全：`TrustTier` 优先于 `encoding_gain`；负向记录 `FailureEpisode` 只接**结构化可信信号**（退出码/测试 runner/当前用户指令）；0.1/0.2 **禁止硬否决闸**（0.2 仅 advisory 卡片并测误拦截率） | 第三、四轮评审 |
-| P-08 | 元记忆进 0.1（修订口径）：`slot_coverage`（槽位覆盖率，主）+ `query_key_coverage`（辅）、`unresolved_conflicts`、`source_drift_count`（替代纯天数 staleness）、`pruned_high_salience_count`；冲突硬约束是**显式披露来源**而非禁言 | 第三轮评审 |
-| P-09 | 0.1 靶场优先三大主剧本（S1 地基抽离级联修订、S2 AB-AC 显式语境切换、S3 延迟引爆倒溯捞回）与注入/指代交叉测试集；全链路注入虚拟时钟 `clock.nowMs()`，禁止业务模块直接调用 `Date.now()`；基线组固定包含 Baseline-1a/1b/2a/2b/StateTable；`Baseline-UltraLong-Native`（原生超长上下文直塞）与冷/暖缓存双工况在 0.1 仅预留 runner 接口、报告字段与 mock 适配桩，不纳入 0.1 强制实跑门禁（真实 API 实跑整体按 D-09 延后到测试阶段决定） | 第四轮评审 + 1.4 节 + 终审合并修订，2026-12-26 已拍板 |
-| P-10 | 0.1 仅定义 `MemoryConsumerAdapter` 接口规范（`render(workspaceFrame, options)`）及默认 `TextLlmAdapter` 实现，并在 `schema/` 目录落盘 `transition-event/v1` JSON Schema 草案与 `rollout_branch` 命名约定；VLM 图文卡片适配器、世界模型状态/转移约束适配器及想象 rollout 隔离运行逻辑全部延后至 0.2/0.3，不在 0.1 编写非文本渲染或模拟代码 | 11.3 节 + 终审合并拆分，2026-12-26 已拍板 |
-| P-11 | 可插拔模块契约：保留 6 插槽命名规范，但 0.1 主干仅实装 `S2_post_ingest_derive`、`S3_recall_rerank`、`S4_workspace_slot` 三插槽调度与最小 `ProposalArbiter`，`S1_pre_ingest`/`S5_post_action_feedback`/`S6_sleep_batch` 仅留空钩子签名（不写调度队列）；插件标签只写派生层不写账本原件；Proposal Journal（`proposal-journal.jsonl`）只持久化 `PARAM_SNAPSHOT` 与 `EXTERNAL_NONDET` 两类载荷（0.1 纯主干运行时允许为空文件），硬卸载一致性通过「在同一固定审计账本上按 `excludeDerivedBy` 过滤 Journal 后，全量重跑保留的主干与模块确定性派生算子」保证；幂等键仅含模块版本、插槽、触发事件 ID 与目标键，不含时钟读数；时间尺度统一 `clock.nowMs()`；重排前 `baseScore` 归一化至 `[0,1]`；插件禁用 `SYSTEM_REDLINE` 标签与持久 `activation` 乘子；grounded 锚点只认 `USER_VERIFIED` 确定性判定与 `tool_exit_code`/`test_runner` 结构化结论，排除 `tool_stdout` 自由文本；S3 区分池内 `rerank_score_delta`（净 delta 汇总截断 `[-0.25, +0.25]`，`USER_VERIFIED` 与红线禁净负 delta）与池外 `propose_candidate_injection`（`{ eventId, priorScore01, reason }`，`priorScore01 ∈ [0,1]`，须过白名单与 `SUPERSEDES` 过滤）。`LineageGuard` 与 `ContextCueAnchor` 不进 0.1 主干，延至 0.1 主干基线验收通过后以 0.1.x 独立 A/B 接入 | `docs/06` + `docs/09` 终审合并修订，2026-12-26 已拍板 |
-| P-12 | 对外交付形态分层：0.1 只交付与宿主无关的内核 `MemoryRuntime`（Node.js 库）+ CLI + `harness/` 压测靶场（runner 自身模拟 Hook 调用 `compileFrame` / `onToolResult`），不写特定宿主专属壳；未来接入真实 agent 采用分层外壳——Hooks（或黑盒客户端的 OpenAI 兼容反向代理）接管每轮自动落盘、工作台装帧与工具反馈回路，MCP Server 提供 0.3 按需钻取工具（查证据、钻原文、查血统），薄 Skill 仅作输出块语义与工具使用说明书 | 2026-12-26 交付形态讨论确认纳入提案，2026-12-26 已拍板（详见 11.4 节） |
-| P-13 | 微型参数化功能模型层（非 LLM）：可训练参数 `paramCount` 与冻结统计量 `frozenStatCount` 分别报告、合并受 `<= 100,000` 上限约束（遵守 C-15）；纯 JS `Float64Array` 推理（同步在线插槽单次 `<= 2ms`，零外部运行时），沿用 `ZERO_LLM`；在线严格只读参数，离线参数快照以 `PARAM_SNAPSHOT` 写入 Proposal Journal，重放时绝不重新训练，仅在 `appliedAfterLedgerSeq` 边界按序加载生效快照并随固定账本重跑确定性前向算子；训练 seed 池（如 `[10000,19999]`）、评测 seed 池（如 `[50000,59999]`）与独立盲测池严格隔离；特征禁含裸 `eventId`、剧本专属字符串及剧本真值答案标记；主对照组为同模块启发式硬编码版，打不过即淘汰；每个非平凡预测附 Top-3 特征贡献解释。所有 P-13 模型均不进 0.1 主干，仅在 0.1 主干基线验收通过后按 0.1.x 独立赛道接入 | `docs/07` + `docs/08` + `docs/09` 终审合并修订，2026-12-26 已拍板 |
+| RFC-01 | 主线押 **PGW 外置认知回路减法版**（方案 A 主干）：0.1 外存工作台 + 显式时间线；0.2 睡眠巩固；0.3 按需记忆钻取（Memory Syscall 轻量版） | 第一轮评审；Micro-LoRA 降为可选支线，KV Cache 热拼接不进主线 |
+| RFC-02 | 实现语言 **Node.js（ESM `.mjs` / `.js`，`type: module`）**，原型运行时**零外部依赖**（JSONL + 自建倒排/BM25；测试用 `node:test`）；仿真打分器同为 Node.js（`eval-runner.mjs`，不用 Python `eval_runner.py`） | 复用 CP JS 生态，避免跨语言 IPC；向量检索后续作为可插拔 provider |
+| RFC-03 | **审计流水 100% 追加写入 + 活跃派生层默认激活**；不做入口不可逆丢弃；在线 `SurpriseGate` 仅作可开关 A/B 消融组 | 第一、三、四轮评审合并修正 |
+| RFC-04 | 混合召回：0.1 必选底座为「稀疏作用域键（至少含 `branch_id`、`perspective_id` 及实体/命名空间键）等值硬过滤 + 自建 BM25」；0.1 仅预留只读异步 `VectorRetrieverProvider` 接口（默认 `null` 空实现），不引入本地 embedding 运行时；`Baseline-2b` 必须复用与被测系统完全一致的作用域硬过滤谓词以保证公平对比 | 第二轮评审；终审合并修订，2026-12-26 已拍板 |
+| RFC-05 | `branch_id` / `perspective_id` 进 0.1 schema（默认 `'main'` / `'global'`），**读路径同步等值过滤**；CoW 祖先链继承与 MERGE 放 0.2，跨分支 Diff 只产 `proposed` 假设 | 第三轮评审 |
+| RFC-06 | `cognitive_mode` / `encoding_gain` / `BudgetProfile` 进 0.1 协议；工作台采用高水位滚动压缩 + `PinnedVariables` 钉住区 + 固定保留最近 2～3 轮原始对话缓冲（纳入硬保底预算，不得被滚动压缩或插件槽位挤出，上限由 Q2 规定）；`effort-router.js` 在 0.1 仅支持 `oracle`（剧本标签透传）与 `auto`（显式确定性规则粗分）两种模式并分账报告评测指标 | 第二、四轮评审；终审合并修订，2026-12-26 已拍板 |
+| RFC-07 | 信任与安全：`TrustTier` 优先于 `encoding_gain`；负向记录 `FailureEpisode` 只接**结构化可信信号**（退出码/测试 runner/当前用户指令）；0.1/0.2 **禁止硬否决闸**（0.2 仅 advisory 卡片并测误拦截率） | 第三、四轮评审 |
+| RFC-08 | 元记忆进 0.1（修订口径）：`slot_coverage`（槽位覆盖率，主）+ `query_key_coverage`（辅）、`unresolved_conflicts`、`source_drift_count`（替代纯天数 staleness）、`pruned_high_salience_count`；冲突硬约束是**显式披露来源**而非禁言 | 第三轮评审 |
+| RFC-09 | 0.1 靶场优先三大主剧本（S1 地基抽离级联修订、S2 AB-AC 显式语境切换、S3 延迟引爆倒溯捞回）与注入/指代交叉测试集；全链路注入虚拟时钟 `clock.nowMs()`，禁止业务模块直接调用 `Date.now()`；基线组固定包含 Baseline-1a/1b/2a/2b/StateTable；`Baseline-UltraLong-Native`（原生超长上下文直塞）与冷/暖缓存双工况在 0.1 仅预留 runner 接口、报告字段与 mock 适配桩，不纳入 0.1 强制实跑门禁（真实 API 实跑整体按 D-09 延后到测试阶段决定） | 第四轮评审 + 1.4 节 + 终审合并修订，2026-12-26 已拍板 |
+| RFC-10 | 0.1 仅定义 `MemoryConsumerAdapter` 接口规范（`render(workspaceFrame, options)`）及默认 `TextLlmAdapter` 实现，并在 `schema/` 目录落盘 `transition-event/v1` JSON Schema 草案与 `rollout_branch` 命名约定；VLM 图文卡片适配器、世界模型状态/转移约束适配器及想象 rollout 隔离运行逻辑全部延后至 0.2/0.3，不在 0.1 编写非文本渲染或模拟代码 | 11.3 节 + 终审合并拆分，2026-12-26 已拍板 |
+| RFC-11 | 可插拔模块契约：保留 6 插槽命名规范，但 0.1 主干仅实装 `S2_post_ingest_derive`、`S3_recall_rerank`、`S4_workspace_slot` 三插槽调度与最小 `ProposalArbiter`，`S1_pre_ingest`/`S5_post_action_feedback`/`S6_sleep_batch` 仅留空钩子签名（不写调度队列）；插件标签只写派生层不写账本原件；Proposal Journal（`proposal-journal.jsonl`）只持久化 `PARAM_SNAPSHOT` 与 `EXTERNAL_NONDET` 两类载荷（0.1 纯主干运行时允许为空文件），硬卸载一致性通过「在同一固定审计账本上按 `excludeDerivedBy` 过滤 Journal 后，全量重跑保留的主干与模块确定性派生算子」保证；幂等键仅含模块版本、插槽、触发事件 ID 与目标键，不含时钟读数；时间尺度统一 `clock.nowMs()`；重排前 `baseScore` 归一化至 `[0,1]`；插件禁用 `SYSTEM_REDLINE` 标签与持久 `activation` 乘子；grounded 锚点只认 `USER_VERIFIED` 确定性判定与 `tool_exit_code`/`test_runner` 结构化结论，排除 `tool_stdout` 自由文本；S3 区分池内 `rerank_score_delta`（净 delta 汇总截断 `[-0.25, +0.25]`，`USER_VERIFIED` 与红线禁净负 delta）与池外 `propose_candidate_injection`（`{ eventId, priorScore01, reason }`，`priorScore01 ∈ [0,1]`，须过白名单与 `SUPERSEDES` 过滤）。`LineageGuard` 与 `ContextCueAnchor` 不进 0.1 主干，延至 0.1 主干基线验收通过后以 0.1.x 独立 A/B 接入 | `docs/06` + `docs/09` 终审合并修订，2026-12-26 已拍板 |
+| RFC-12 | 对外交付形态分层：0.1 只交付与宿主无关的内核 `MemoryRuntime`（Node.js 库）+ CLI + `harness/` 压测靶场（runner 自身模拟 Hook 调用 `compileFrame` / `onToolResult`），不写特定宿主专属壳；未来接入真实 agent 采用分层外壳——Hooks（或黑盒客户端的 OpenAI 兼容反向代理）接管每轮自动落盘、工作台装帧与工具反馈回路，MCP Server 提供 0.3 按需钻取工具（查证据、钻原文、查血统），薄 Skill 仅作输出块语义与工具使用说明书 | 2026-12-26 交付形态讨论确认纳入提案，2026-12-26 已拍板（详见 11.4 节） |
+| RFC-13 | 微型参数化功能模型层（非 LLM）：可训练参数 `paramCount` 与冻结统计量 `frozenStatCount` 分别报告、合并受 `<= 100,000` 上限约束（遵守 CON-15）；纯 JS `Float64Array` 推理（同步在线插槽单次 `<= 2ms`，零外部运行时），沿用 `ZERO_LLM`；在线严格只读参数，离线参数快照以 `PARAM_SNAPSHOT` 写入 Proposal Journal，重放时绝不重新训练，仅在 `appliedAfterLedgerSeq` 边界按序加载生效快照并随固定账本重跑确定性前向算子；训练 seed 池（如 `[10000,19999]`）、评测 seed 池（如 `[50000,59999]`）与独立盲测池严格隔离；特征禁含裸 `eventId`、剧本专属字符串及剧本真值答案标记；主对照组为同模块启发式硬编码版，打不过即淘汰；每个非平凡预测附 Top-3 特征贡献解释。所有 RFC-13 模型均不进 0.1 主干，仅在 0.1 主干基线验收通过后按 0.1.x 独立赛道接入 | `docs/07` + `docs/08` + `docs/09` 终审合并修订，2026-12-26 已拍板 |
 
 ---
 
@@ -666,11 +667,11 @@ ContextPocket-neuro-exp/
 - **零依赖目标**：0.1 核心 `src/` 只用 Node 内置模块（`node:fs`、`node:crypto`、`node:path`、`node:test`）；若未来引入向量 provider 或 SQLite，放进可插拔 adapter 并记入 `package.json` 可选依赖。
 - **可复现哈希**：`computePrefixHash` 与内容哈希统一对稳定序列化（key 字典序排序）的 UTF-8 字符串做 SHA-256，消除对象键顺序差异导致的假漂移。
 
-### 8.4 可插拔扩展模块契约（P-11，2026-12-26 已拍板）
+### 8.4 可插拔扩展模块契约（RFC-11，2026-12-26 已拍板）
 
 在不重写 8.1–8.3 主干 11 项能力的前提下，可插拔功能模块统一挂在 6 个生命周期插槽：`S1_pre_ingest`（PrivacyGate 后、落盘前只读观测）、`S2_post_ingest_derive`（落盘后派生）、`S3_recall_rerank`（scope 白名单与初筛后重排/补召建议）、`S4_workspace_slot`（工作台自定义槽位申报）、`S5_post_action_feedback`（结构化反馈后建议）、`S6_sleep_batch`（离线睡眠批次，唯一允许 `LLM_OFFLINE` 调模型的插槽）。模块间禁止直接引用或回调，只返回 `Proposal[]` 给 `ProposalArbiter` 仲裁；`costClass` 分为 `ZERO_LLM`、`LOCAL_COMPUTE`、`LLM_OFFLINE`、`LLM_INLINE_BOUNDED`（本候选库中为 0 个）。每个模块独立维护调参面板、遥测字段、正反向成对 A/B 指标与模块级 Kill Criterion，可单独启用、调参、升级与关闭。**按已拍板终审合并基线（2026-12-26 拍板，`docs/09`）：0.1 主干仅实装 `S2`/`S3`/`S4` 三插槽最小调度（其余三槽仅留空钩子签名），0.1 主干不实现任何具体插件或小模型，全部延至 0.1 主干基线验收后的 0.1.x 独立 A/B。**
 
-插件与主干契约的强制边界（已拍板约束，对应 `P-11`）：
+插件与主干契约的强制边界（已拍板约束，对应 `RFC-11`）：
 
 - **账本原件隔离**：`S1` 等插件产出的标签一律写入派生标签层（带 `derivedBy` 与 `idempotencyKey`），绝不回写 JSONL 审计账本原件字段。
 - **Proposal Journal 与硬卸载一致性（统一重放口径，已拍板）**：Proposal Journal（`proposal-journal.jsonl`）只持久化 `PARAM_SNAPSHOT`（参数与冻结统计快照）与 `EXTERNAL_NONDET`（外部非确定性载荷）两类记录（带 `appliedAfterLedgerSeq` 与 `journalSeq`），S3 瞬时 `scoreDelta` 与 S4 工作台编排属查询期内存计算、不入 Journal。硬卸载通过 `rebuildDerived({ excludeDerivedBy })` 在**同一份固定审计账本**上过滤 X 的 Journal 记录后，按序加载到期参数快照并重跑全部保留的主干与模块确定性派生算子重建派生状态（不重调 LLM、不重跑 S3/S4、绝不重新训练），保证派生状态哈希与「从未安装该模块」一致（完整 6 步规范见 `docs/09` 3.1 节）。0.1 纯主干运行时 `proposal-journal.jsonl` 允许为空文件。
@@ -686,7 +687,7 @@ ContextPocket-neuro-exp/
 | 0.2 批 | `EpisodeBoundary`（事件边界切分）、`TopologyLoci`（轻量文件拓扑补召）、`SpacingPolicy`（间隔排程衰减）；可选低优先级实验 `ReconsolidationReval`（纠错相关标脏） | `ZERO_LLM` / `LOCAL_COMPUTE` | 滚动压缩对齐语义边界、零词重叠邻域召回（`M-ZeroOverlap`）、冷门高危规则跨月保持（`S7` 时间快进） |
 | 0.2 末–0.3 批 | `SchemaRefactor`（图式顺应拆分）、`FuturePreplay`（离线情景未来预演） | `LLM_OFFLINE`（在线零模型开销） | 规则条件范围拆分与演进（`M-Paradigm`）、复合陷阱变体前瞻避坑（`M-NearMiss`）；预演卡严格隔离于 `rollout:efs_*` 分支 |
 
-### 8.5 微型参数化功能模型层（非 LLM 小模型，P-13 契约与演进路线，2026-12-26 已拍板）
+### 8.5 微型参数化功能模型层（非 LLM 小模型，RFC-13 契约与演进路线，2026-12-26 已拍板）
 
 模块内部的「算法芯」允许采用**非 LLM 的微型参数化模型**（参数量 <= 100,000 浮点参数，JSON 可读快照，纯 JS 数组前向推理，单次 <= 2ms），替代硬编码公式中的固定常数与固定半衰期；成本级别仍归为 `ZERO_LLM`，额外登记 `tinyModel`（参数数、预算与版本）。与 LLM 无关，不引入任何模型推理进程。
 
@@ -702,7 +703,7 @@ ContextPocket-neuro-exp/
 - **0.1.x 首发独立赛道候选**：`T-1`（272p 线性预测残差，0.1.x 先做信号质量赛道：异常突变 `AUC` 对比恒等基线 `A=I`）、`T-4`（7p 生存危险率，改挂 S4 高水位淘汰风险建议，窗口 `W=32` 事件步）、`T-5`（13p 逻辑回归重排，训练标签仅用训练池 `goldEvidenceIds(q)` 且结论不外推真实任务）、`T-6`（2p Platt 校准配件）。每个模型独立赛道对比启发式，禁止捆绑上线。
 - **0.2 梯队 B 挑战者（须先完成前置修正）**：`M3-fixed`（修正凸组合全局均值收缩与参数账后，待反馈样本充足再测）、`M7-lite`（去嵌入表的 34p 子模去重建议器）、`T-5-X`（显式二阶交叉逻辑回归，先验证 XOR 收益再让 `M5-fixed` 立项）、`M4-fixed`（常系数双态闭式演化修正版）、`T-3` ART + 小型定向转移补召头、`M1-fixed`（去下游回流的阶段 HMM）。
 - **0.3 梯队 C 与移除项**：`M6-lite` 仅在 `T-1` 于 0.1.x 跑赢恒等基线后立项；`M2` DDM 收手仲裁器从正式候选移除（若未来 0.3 多轮钻取出现过度检索再另立新卡）。
-- **补充契约 C-14～C-18（待拍板，终审修订全文见 `docs/09` 3.3 节）**：统一 `rebuildDerived` 与固定账本哈希重放、`paramCount + frozenStatCount` 合并上限、禁 S3/S4 下游信号回流 S1/S2 与跨模块 `featureDeps` DAG、受控词表默认零参数编码（区分作用域隔离键与模型特征，允许相对目录距离等零参数特征）与防空测门禁（含下游消费出口敏感性与 `offlineLabelBudget` 预算登记）。
+- **补充契约 CON-14～CON-18（待拍板，终审修订全文见 `docs/09` 3.3 节）**：统一 `rebuildDerived` 与固定账本哈希重放、`paramCount + frozenStatCount` 合并上限、禁 S3/S4 下游信号回流 S1/S2 与跨模块 `featureDeps` DAG、受控词表默认零参数编码（区分作用域隔离键与模型特征，允许相对目录距离等零参数特征）与防空测门禁（含下游消费出口敏感性与 `offlineLabelBudget` 预算登记）。
 
 ---
 
@@ -1031,7 +1032,7 @@ flowchart TB
 2. **0.3（黑盒世界模型 / 仿真器桥接验证）**：针对只能通过 API/环境步进交互的黑盒环境或视频预测模型，实现 `WorldModelTextBridge`：记忆库向规划器（如 LLM planner 或树搜索器）提供历史转移因果规则、已知物理约束与已证伪动作表；当世界模型输出高 `predictionError` 时触发倒溯捞回相关历史观测片段。
 3. **远期（开放潜空间的白盒世界模型）**：对外提供向量/张量索引 provider 接口，把召回的记忆观测编码成潜空间条件张量供外部预测适配器消费（对应 HERA 的寄存器注入思路），但这依赖具体开源世界模型权重与训练栈，列为独立预研项，不进入 0.1–0.3 验收承诺。
 
-### 11.4 对外交付形态与宿主接入壳（候选提案 P-12，待拍板）
+### 11.4 对外交付形态与宿主接入壳（候选提案 RFC-12，待拍板）
 
 neuro-exp **既不是单纯的 Skill，也不是单一的 MCP 工具插件**；其根本形态是外置于宿主 agent 的独立记忆引擎。为避免混淆「引擎内部 S1–S6 可插拔功能模块」与「交付给外部 agent 客户端的宿主接入包」，交付物按内核与外壳分层：
 
@@ -1065,11 +1066,11 @@ neuro-exp **既不是单纯的 Skill，也不是单一的 MCP 工具插件**；�
 
 ### 12.2 开放问题拍板记录（Q1～Q4 已于 2026-12-26 按推荐答案全部拍板）
 
-`P-01`～`P-13` 与 `C-14`～`C-18` 已于 2026-12-26 通过 `Q1` 拍板冻结为 0.1 实现基线；`Q2`～`Q4` 同日拍板如下。真实模型 API 配置与真实 API 测试计划按 **`D-09`** 整体延期到测试阶段再定，当前不填写、不执行。
+`RFC-01`～`RFC-13` 与 `CON-14`～`CON-18` 已于 2026-12-26 通过 `Q1` 拍板冻结为 0.1 实现基线；`Q2`～`Q4` 同日拍板如下。真实模型 API 配置与真实 API 测试计划按 **`D-09`** 整体延期到测试阶段再定，当前不填写、不执行。
 
 | # | 拍板项 | 已拍板结果（2026-12-26） |
 |---|---|---|
-| Q1 | 实现基线范围 | 冻结终审合并修订版 `P-01`～`P-13` 与 `C-14`～`C-18`（Node.js ESM 零运行时依赖、BM25 + 作用域硬过滤、0.1 主干仅 S2/S3/S4 三实装插槽骨架 + 空载合法 Journal、插件与 P-13 小模型全延至 0.1 主干基线验收后的 0.1.x 起接入）。 |
+| Q1 | 实现基线范围 | 冻结终审合并修订版 `RFC-01`～`RFC-13` 与 `CON-14`～`CON-18`（Node.js ESM 零运行时依赖、BM25 + 作用域硬过滤、0.1 主干仅 S2/S3/S4 三实装插槽骨架 + 空载合法 Journal、插件与 RFC-13 小模型全延至 0.1 主干基线验收后的 0.1.x 起接入）。 |
 | Q2 | 工作台预算与近期缓冲 | 默认 `B = 4096` tokens（近期 2～3 轮原文缓冲硬保底上限 `1024` tokens），预留 `B = 2048` tokens 消融档（缓冲上限 `512` tokens，本地自检双档可跑）。 |
 | Q3 | 靶场规模与自检分档 | 纯脚本生成 3 主剧本 × 20 seed（共 60 实例，单实例填充语料 `>= 10 * B`）+ 注入/指代交叉测试集；编码交付自检只跑 `node --test` 单元测试与确定性 mock 管线自检（零 API Key、零网络），真实模型测试遵 `D-09` 延后。 |
 | Q4 | 分步开工顺序 | 先实现 M0.1.1～M0.1.2（时钟、schema、事件账本、PrivacyGate、TrustTier、派生层与统一 `rebuildDerived`、Proposal Journal 读写器、稀疏索引/BM25、supersession、dirty-bit 及对应单测），跑通并汇报后再推进 M0.1.3～M0.1.4，分步交付不超前。M0.1.1～M0.1.2 具体编码交由外部编程模型按交接提示词执行（`references/2026-12-26-prompt-handoff-m0.1.1-m0.1.2.md`）。 |
@@ -1086,7 +1087,7 @@ neuro-exp **既不是单纯的 Skill，也不是单一的 MCP 工具插件**；�
 - `docs/04-reply3-review.md`：第三轮（CoW 分支、负向记忆否决闸、前瞻触发、元记忆仪表盘、可重构遗忘）评审。
 - `docs/05-cognitive-sim-scenarios-review.md`：第四轮（6 类认知压测剧本与 Cognitive Sim Harness）评审。
 - `docs/06-pluggable-modules-review.md`：第五轮可插拔模块库（两份独立提案对比合并）评审，含 13 条插件契约修正、8 组模块融合裁决与卸载一致性测试矩阵。
-- `docs/07-tiny-biomimetic-models.md`：非 LLM 微型参数化功能模型层初探（6 个首发小模型原型、参数快照重放契约与 seed 防泄题规则，对应待拍板提案 `P-13`）。
-- `docs/08-tiny-models-reply1-review.md`：外部 8 个非 LLM 微型功能模型提案的批判性评审（逐模型代码/数学硬伤、嵌入表去肥、硬卸载固定账本重放口径、合并后梯队 A/B/C 与 C-14～C-18 补充契约）。
+- `docs/07-tiny-biomimetic-models.md`：非 LLM 微型参数化功能模型层初探（6 个首发小模型原型、参数快照重放契约与 seed 防泄题规则，对应待拍板提案 `RFC-13`）。
+- `docs/08-tiny-models-reply1-review.md`：外部 8 个非 LLM 微型功能模型提案的批判性评审（逐模型代码/数学硬伤、嵌入表去肥、硬卸载固定账本重放口径、合并后梯队 A/B/C 与 CON-14～CON-18 补充契约）。
 - `docs/09-decision-review-synthesis.md`：外部终审拍板建议的复核合并稿（复核补丁 R-01～R-07、统一 `rebuildDerived` 标准步骤、终审稿 P/C/Q 全文、`D-09` 测试延后决定与批复模板）。
 - `references/`：发给外部模型的首轮及模块化/微型小模型征集提示词、第 1～4 轮回复原文与第五轮两份模块提案原文完整存档，以及 `2026-12-26-prompt-handoff-m0.1.1-m0.1.2.md`（外部编程模型执行 M0.1.1～M0.1.2 的开工交接提示词）。

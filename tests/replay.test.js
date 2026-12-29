@@ -63,7 +63,7 @@ function buildFixedLedger(t, dir) {
   return { logPath: log.filePath, onlineStore };
 }
 
-test('C-14: online derived state hash equals deterministic rebuild hash with missing or 0-byte Journal', (t) => {
+test('CON-14: online derived state hash equals deterministic rebuild hash with missing or 0-byte Journal', (t) => {
   const dir = setupDir(t, 'cpn-replay-');
   const { logPath, onlineStore } = buildFixedLedger(t, dir);
   const hash1 = onlineStore.computeStateHash();

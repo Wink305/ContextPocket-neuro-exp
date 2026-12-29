@@ -1,0 +1,25 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-reconsolidate",
+  "armId": "Exp-Reconsolidate",
+  "kind": "experiment",
+  "expId": "EXP-05",
+  "description": "Exp-Reconsolidate 离线预研臂：可重放反馈信号 + 纯内存 mark_needs_reval 建议层，严格评测隔离、不写回生产状态。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": true,
+    "dirtyBitEnabled": true
+  },
+  "modules": [],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

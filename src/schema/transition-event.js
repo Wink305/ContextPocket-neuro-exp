@@ -2,7 +2,7 @@ import { ContractValidationError } from '../errors.js';
 import { assertFiniteNumbers } from './canonical.js';
 import { TRUST_TIERS } from './event.js';
 
-// P-10 & PLAN 11.3.3 / 11.3.4: schema-only reservation for cross-paradigm consumers.
+// RFC-10 & PLAN 11.3.3 / 11.3.4: schema-only reservation for cross-paradigm consumers.
 // No world-model simulation, VLM rendering or imagined-rollout execution in 0.1.
 export const TRANSITION_EVENT_SCHEMA = 'transition-event/v1';
 export const ROLLOUT_BRANCH_PREFIX = 'rollout:';
@@ -118,7 +118,7 @@ export function assertTransitionEvent(value) {
 export const TRANSITION_EVENT_JSON_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'transition-event/v1',
-  title: 'TransitionEvent (schema-only reservation, P-10)',
+  title: 'TransitionEvent (schema-only reservation, RFC-10)',
   type: 'object',
   additionalProperties: false,
   required: [

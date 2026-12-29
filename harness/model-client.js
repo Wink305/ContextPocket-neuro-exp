@@ -1,4 +1,4 @@
-// Pluggable model clients for Cognitive Sim Harness (PLAN 8.1, P-09, D-09).
+// Pluggable model clients for Cognitive Sim Harness (PLAN 8.1, RFC-09, D-09).
 // - createMockModelClient: deterministic local context-frame reader. Reads ONLY
 //   request.messages strings; NEVER receives or inspects ground_truth / expect.
 // - createOpenAICompatibleClient: OpenAI-compatible chat client. Network is

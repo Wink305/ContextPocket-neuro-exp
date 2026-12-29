@@ -1,7 +1,7 @@
 // Long-context baselines:
 // - Baseline-1a: native context window sliding truncation (nativeWindowTokens).
 // - Baseline-1b: same-workspace-budget B truncation (budgetTokens = B).
-// - Baseline-UltraLong-Native: reserved interface + mock stub ONLY (P-09, D-09).
+// - Baseline-UltraLong-Native: reserved interface + mock stub ONLY (RFC-09, D-09).
 
 import { ContractValidationError } from '../../src/errors.js';
 import { estimateTokens } from '../../src/workspace/compiler.js';
@@ -143,7 +143,7 @@ export function createBaseline1b(options = {}) {
 }
 
 /**
- * P-09 / D-09 reserved adapter stub for Baseline-UltraLong-Native (4M/1M native
+ * RFC-09 / D-09 reserved adapter stub for Baseline-UltraLong-Native (4M/1M native
  * window direct stuffing, W1 static warm cache / W2 dynamic change). Never
  * executes real API calls in 0.1; metrics are reported as null (not 0, not fake).
  */
@@ -165,7 +165,7 @@ export function createUltraLongNativeStub({
       return {
         executed: false,
         status: 'reserved_interface_and_mock_stub_only',
-        reason: 'P-09 / D-09: real long-context API evaluation deferred to human-approved test phase',
+        reason: 'RFC-09 / D-09: real long-context API evaluation deferred to human-approved test phase',
         nativeWindowTokens,
         cacheProfile: profile,
         coldCacheInputTokens: null,

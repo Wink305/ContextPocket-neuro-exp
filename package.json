@@ -9,7 +9,8 @@
   },
   "scripts": {
     "test:hygiene": "node scripts/check-hygiene.mjs",
-    "test": "node scripts/check-hygiene.mjs && node --test",
+    "test": "node scripts/check-hygiene.mjs && node scripts/check-governance.mjs && node --test",
+    "governance:check": "node scripts/check-governance.mjs",
     "cli": "node src/cli.js",
     "selfcheck:mock": "node scripts/run-mock-selfcheck.mjs",
     "fok:ablation": "node scripts/run-fok-ablation.mjs",
