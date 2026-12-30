@@ -175,5 +175,23 @@
 | EXP-10 | 全局调制、工作记忆门控、证据缺口检测与预取 | planned | M0.1.6-4 | 待定 |
 | EXP-11 | 资格迹延迟归因与再巩固索引 | planned | M0.1.7-2 | 待定 |
 | EXP-12 | 假设真值依赖网（ATMS 轻量版） | planned | M0.1.7-1 | 待定 |
+| EXP-13 | 时空网格编码与习惯化/敏感化门控 | planned | M0.1.6-2 | 待定 |
+| EXP-14 | 熟悉感/回忆双轨召回 | planned | M0.1.6-3 | 待定 |
+| EXP-15 | 编码特异性语境对齐 | planned | M0.1.6-3 | 待定 |
+| EXP-16 | 来源监控与记忆免疫 | planned | M0.1.7-1 | 待定 |
+| EXP-17 | 侧抑制与提取竞争仲裁 | planned | M0.1.6-4 | 待定 |
+| EXP-18 | 间隔效应与优先经验回放调度 | planned | M0.1.7-2 | 待定 |
+| EXP-19 | 图式+差量记忆重构汇编 | planned | M0.1.7-3 | 待定 |
+| EXP-20 | 程序性微技能编译 | planned | 0.2 | 待定 |
+| EXP-21 | 前扣带错误监控审计 | planned | M0.1.6-4 | 待定 |
+| EXP-22 | 社会认知视角水位 | planned | 0.2 | 待定 |
+| EXP-23 | VibeCoding 卡带与 CodexBridgeAdapter | planned | 0.2 | 待定 |
+| EXP-24 | 学术研究卡带 | planned | 0.3 | 待定 |
+| EXP-25 | 稳态缩放与记忆负荷指数 | planned | 0.2 | 待定 |
+| EXP-26 | 节律睡眠编排与微巩固 | planned | 0.2 | 待定 |
+| EXP-27 | 结构映射类比迁移引擎 | planned | 0.3 | 待定 |
+| EXP-28 | 自传体叙事与时间自我 | planned | 0.3 | 待定 |
+| EXP-29 | 分形多时间尺度索引 | planned | 0.2 | 待定 |
+| EXP-30 | 元治理与架构自省 | planned | 0.2 | 待定 |
 
-架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围、模块矩阵与修订后的里程碑路线见 `docs/12-architecture-direction-v2.md`。
+架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围、模块矩阵与修订后的里程碑路线见 `docs/12-architecture-direction-v2.md`。架构方向 v3（LSM 四层温冷物化、双轨召回、七原语、四维调质总线、七子系统联邦）、场景卡带生态与 v4 扩展（稳态与节律、类比迁移与自传体自我、元治理与架构自省）见 `docs/13-architecture-v3-ecosystem-v4-expansion.md`；v3 采纳后 `EXP-07` 的"双视图"按 RFC-14 修订为 LSM 四层物化，EXP-13～EXP-30 均为规划登记，未实现。

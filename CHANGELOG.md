@@ -4,6 +4,17 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [M0.1.6-0] - 2026-12-30
+
+- 阶段状态：架构方向 v3（LSM 分层认知内核与子系统联邦）、场景卡带生态与 v4 自有扩展采纳（本地提交、未打 Git 标签、未推送远端）。本轮为纯规划/治理层，未实现任何新模块，不改变默认主干算法、评分器、剧本与 `D`/`E` 计算。
+- **架构方向 v3 采纳（`docs/13-architecture-v3-ecosystem-v4-expansion.md`，新建）**：v2 快/慢双视图升级为 LSM 四层温冷物化（L0/L1/L2/L3，均可由 WAL 重放）；S3 熟悉感/回忆双轨 + 编码特异性语境对齐；原语 5 → 7（`SourceTag`、`HabitPolicy`）；4 维调质总线 ACh/NE/DA/5-HT；7 大子系统联邦与 14 个新模块分级采纳；`SourceTag` 血缘只降不升、侧抑制零持久写回、习惯化不阻断落盘。
+- **场景卡带生态采纳**：微内核 / 场景卡带（`cartridge-manifest/v1`，RFC-16 提案）/ 宿主适配器三层解耦；VibeCoding 卡带 + `CodexBridgeAdapter` 0.2 首发、学术卡带 0.3；`.cpcap` 胶囊、Memory DevTools、跨 Agent Handoff、`PreferenceDriftTracker`；治理第五维 `C` 与 `vibe-coding-bench`/`academic-rigor-bench` 仅作提案/候选。
+- **v4 自有扩展（非外部清单复述）**：新增子系统 VIII 稳态与节律控制（`HomeostaticPlasticityController` / `AllostaticLoadMonitor` / `CircadianSleepOrchestrator` / `MicroConsolidationSaccade`）、IX 类比迁移与自传体自我（`AnalogicalTransferEngine` / `NarrativeIdentityWeaver` / `TemporalSelfModel` / `FractalTimescaleIndexer`）、X 元治理与架构自省（`ArchitectureFitnessLedger` / `ContractEvolutionSimulator` / `CartridgeReproducibilitySeal`）；原语提案扩为 9（`CounterfactualBranch` 反事实隔离、`ControlIntent` 体制变更仲裁）；胶囊供应链安全（派生证明、撤销注册表、`ConsentScopeToken`、`PrivacyDecayVault`）。
+- **治理登记**：`EXP-13`～`EXP-30`（全部 planned）进入 `src/governance/experiments.js`；新增 `source-immune` / `spacing-compaction` / `procedural-habit` 三套独立种子池，八池互不相交并纳入 `npm run governance:check`；`src/index.js` 同步导出。
+- **规划同步**：`PLAN.md` 新增 10.2.2 修订节（重排 M0.1.6-0～M0.1.8，0.2/0.3/0.4～1.0 增补）并更新 10.1 总图；`docs/10` 附录 B 扩至 EXP-30；`docs/12` 架构图改为 mermaid；新增第三轮外部咨询提示词 `references/2026-12-30-prompt-to-gemini-architecture-v3.md`。
+- **验证**：`npm run governance:check` 7 profiles / 30 EXP / 八池不相交，manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:2c458c98`；`npm test` 卫生门禁通过、136 用例全过（治理测试扩为八池断言与 EXP-30 注册表断言）。
+- **诚实限制**：RFC-14/15/16 与 K1.1 原语扩展均为未拍板提案；新种子池尚未生成剧本；本轮未重跑 mock 自检与结构消融；规划不构成机制效力或 Gate 0.1 通过证据。
+
 ## [M0.1.5-6] - 2026-12-30
 
 - 阶段状态：向量提供器契约（`vector-provider/v1`）与架构方向 v2 收口（本地提交、未打 Git 标签、未推送远端）；不改变默认主干算法、评分器、剧本与 `vectorProvider=null` 默认，不接真实模型，mock 结果不构成机制效力或 Gate 0.1 通过证明。

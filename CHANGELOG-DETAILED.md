@@ -4,6 +4,31 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.6-0] - 2026-12-30
+
+- 阶段状态：架构方向 v3、场景卡带生态与 v4 扩展采纳，本地提交、未打 Git 标签、未推送远端。纯规划/治理层，未实现新模块；默认主干算法、评分器、剧本与 `D`/`E` 计算不变。
+- 边界：`EXP-13`～`EXP-30` 全部 `planned`；RFC-14（LSM 四层）、RFC-15（分层 Merkle `D_root`）、RFC-16（卡带与 `C` 维）、K1.1（`CounterfactualBranch`/`ControlIntent`）均为未拍板提案；新增种子池仅登记与不相交校验。
+
+### 新增/修改文件
+
+- `docs/13-architecture-v3-ecosystem-v4-expansion.md`（新建）：回复 C/D 采纳总表（含我方约束）、LSM 四层内核总图（mermaid）、v4 五个扩展方向、子系统硬协议增补（反事实隔离锁、控制意图仲裁锁）、治理接入、修订路线（mermaid timeline）、新押注/陷阱与待拍板 Q1–Q5。
+- `src/governance/experiments.js`：新增 `EXP-13`（时空网格/习惯化）、`EXP-14`（双轨召回）、`EXP-15`（编码特异性）、`EXP-16`（来源监控/免疫）、`EXP-17`（侧抑制）、`EXP-18`（间隔/PER 调度）、`EXP-19`（图式+差量重构）、`EXP-20`（程序性微技能）、`EXP-21`（错误监控）、`EXP-22`（视角水位）、`EXP-23`（VibeCoding 卡带）、`EXP-24`（学术卡带）、`EXP-25`（稳态/负荷）、`EXP-26`（节律/微巩固）、`EXP-27`（类比迁移）、`EXP-28`（自传体自我）、`EXP-29`（分形时间索引）、`EXP-30`（元治理与封印），均含 hypothesis/primaryMetric/guardMetric/stopCondition。
+- `src/governance/seeds.js`：新增 `SOURCE_IMMUNE_SEED_POOL`（15000/25000/35000/45000/45100）、`SPACING_COMPACTION_SEED_POOL`（16000/26000/36000/46000/46100）、`PROCEDURAL_HABIT_SEED_POOL`（17000/27000/37000/47000/47100）。
+- `scripts/check-governance.mjs`：八池不相交校验，里程碑/版本号更新为 `M0.1.6-0`。
+- `src/index.js`：导出新种子池。
+- `tests/governance.test.js`：种子池用例扩为八池（含跨池 base 复用拒绝）；EXP 注册表用例断言 `>= 30` 项、`EXP-06` 为 `completed_offline`、每项含 guardMetric。
+- `PLAN.md`：10.1 总图 0.1 段改为 v3/v4 描述；新增 10.2.2 修订节（v3/v4 修订点、里程碑表、0.2/0.3/0.4～1.0 增补、新增硬约束）。
+- `docs/10-chronicle-matrix-governance.md`：附录 B 扩至 EXP-30 并注明 v3 对 EXP-07 的 LSM 修订。
+- `docs/12-architecture-direction-v2.md`：第 3 节 ASCII 骨架图替换为 mermaid flowchart。
+- `README.md`：进度行、E 种子池说明、文档索引（docs/13）、进度事实 M0.1.6-0、尚未实现清单、governance:check 描述、诚实限制第 14 条。
+- `references/2026-12-30-prompt-to-gemini-architecture-v3.md`（新建）：第三轮外部咨询提示词（完整背景 + 开放任务 + mermaid 绘图要求）。
+
+### 验证
+
+- `npm run governance:check`：7 profiles、30 EXP、八池不相交；manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:2c458c98`。
+- `npm test`：卫生门禁 97 文件通过，136 用例全过。
+- 未重跑 `selfcheck:mock` / `struct:ablation`（未触碰默认臂/算法/评分器/剧本）。
+
 ## [M0.1.5-6] - 2026-12-30
 
 - 阶段状态：向量提供器契约（`vector-provider/v1`）与架构方向 v2 收口，本地提交、未打 Git 标签、未推送远端；不改变默认主干算法、评分器、剧本与 `vectorProvider = null` 默认，不接真实模型。

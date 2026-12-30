@@ -1,7 +1,10 @@
 // Seed-pool registry for E (eval) dimension isolation. Pools are disjoint:
 // gate01 (default 68-instance selfcheck / gate 0.1), router diagnostic pool,
-// structure-ablation independent pool, semantic-bridge independent pool and
-// dual-view independent pool (M0.1.6 architecture v2). Never tune on an eval pool.
+// structure-ablation independent pool, semantic-bridge independent pool,
+// dual-view independent pool (architecture v2/v3), plus v3 additions:
+// source-immune (sleep contamination / latent injection), spacing-compaction
+// (long-horizon spacing and consolidation) and procedural-habit (skill
+// acquisition vs habit reversal). Never tune on an eval pool.
 
 import { ContractValidationError } from '../errors.js';
 
@@ -50,6 +53,33 @@ export const DUAL_VIEW_SEED_POOL = Object.freeze({
   s3: 34000,
   x1: 44000,
   x2: 44100
+});
+
+export const SOURCE_IMMUNE_SEED_POOL = Object.freeze({
+  id: 'source-immune',
+  s1: 15000,
+  s2: 25000,
+  s3: 35000,
+  x1: 45000,
+  x2: 45100
+});
+
+export const SPACING_COMPACTION_SEED_POOL = Object.freeze({
+  id: 'spacing-compaction',
+  s1: 16000,
+  s2: 26000,
+  s3: 36000,
+  x1: 46000,
+  x2: 46100
+});
+
+export const PROCEDURAL_HABIT_SEED_POOL = Object.freeze({
+  id: 'procedural-habit',
+  s1: 17000,
+  s2: 27000,
+  s3: 37000,
+  x1: 47000,
+  x2: 47100
 });
 
 export function assertSeedPoolsDisjoint(...pools) {

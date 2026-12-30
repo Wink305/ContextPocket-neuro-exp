@@ -871,8 +871,8 @@ flowchart LR
     A2 --> A3["M0.1.3 工作台编译器<br/>槽位竞价 / PinnedVariables<br/>滚动压缩 / 元记忆探针"]
     A3 --> A4["M0.1.4 倒溯激活与 Harness<br/>虚拟时钟 Runner / 5 类公平基线<br/>S1 S2 S3 + 注入/指代测试"]
     A4 --> A5["M0.1.5 测量口径 / 路由 v2 / FOK / 事件结构 / 治理与 Profile<br/>L/D/K/E 编年史矩阵 · EXP 注册表 · 四池隔离 · vector-provider 契约"]
-    A5 --> A6["M0.1.6 双视图与睡眠闭环（v2）<br/>快/慢视图 · S6 NREM/REM · 情景块 · 离线桥接图 + 在线两跳补全<br/>全局调制 · 工作记忆门控 · 证据缺口检测"]
-    A6 --> A7["M0.1.7 真值网与认知回路（v2）<br/>ATMS 轻量真值依赖网 · 资格迹归因 · 再巩固索引<br/>Shadow Replay 与晋升通道"]
+    A5 --> A6["M0.1.6 LSM 四层与睡眠闭环（v3/v4）<br/>M0.1.6-0 方向采纳 · RFC-14/15 · L0-L3 物化 · S6 NREM/REM<br/>时空网格/习惯化 · S3 双轨破冰 · 调质总线/侧抑制/错误监控"]
+    A6 --> A7["M0.1.7 真值网/免疫/间隔与元治理（v3/v4）<br/>ATMS + 记忆免疫 · 资格迹 + 间隔/PER 调度<br/>Shadow Replay 分层 Diff · 晋升通道 · 重构汇编/稳态预研"]
     A7 --> A8["M0.1.8 Gate 0.1 真实评测执行包<br/>等通道，D-09 由测试阶段拍板 baseURL/model/apiKeyEnv"]
     A8 --> G1{"Gate 0.1<br/>是否过 Kill Criteria？"}
   end
@@ -976,6 +976,38 @@ flowchart LR
 8. **M0.1.8 Gate 0.1 真实评测执行包**（原 M0.1.5-7 顺延）
    - 落点：等测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`；按 `D-09` 本仓库不预置密钥或网络调用；评测前须固定模型版本与采样参数并重跑 `E` 锚点。
    - 验收：真实 API 对比表与消融表附日期、token 实测与失败案例原文；mock 结果与真实结果分开呈现；Gate 0.1 Kill Criteria 按 10.2 表判定。
+
+### 10.2.2 架构方向 v3 与 v4 扩展修订（2026-12-30 采纳）
+
+在 10.2.1（v2）基础上，本轮采纳两份外部回复并叠加自有扩展，详见 `docs/13-architecture-v3-ecosystem-v4-expansion.md`。与 10.2.1 冲突处以本节为准；0.1 交付与 Kill Criteria 不变。
+
+- **v2 双视图 → v3 LSM 四层温冷物化**：`L0` 工作台 MemTable（纯内存瞬时）、`L1` 高保真情景块 + 时空网格坐标、`L2` Bridge-IR 桥接图 + 程序性微技能 + 折叠摘要、`L3` 规范语义图式 + ATMS 真值网 + 视角水位；全部层可由 WAL 重放。`EXP-07` 的"双视图"按 RFC-14 修订为 LSM 四层。
+- **S3 召回升级**：熟悉感/回忆双轨（`FamiliaritySketchProbe`）+ 编码特异性语境对齐（`EncodingSpecificityMatcher`）+ 离线桥接两跳补全（`PatternCompleter`），S3 hard 破冰从"单轮"变"双轮 + 双轨"。
+- **原语 5 → 7 → 9**：v3 新增 `SourceTag`（血缘只能降级不能提权）、`HabitPolicy`（程序性微策略）；v4 提案新增 `CounterfactualBranch`（反事实仅在隔离宇宙求值）、`ControlIntent`（体制变更必须仲裁），纳入 K1.1 提案，未拍板不实装。
+- **4 维调质总线**：ACh/NE/DA/5-HT 为确定性控制标量；DA 只影响 S6 调度权重，不改在线持久 activation。
+- **7 大子系统联邦 + v4 新增 3 个子系统**：VIII 稳态与节律控制（`HomeostaticPlasticityController` / `AllostaticLoadMonitor` / `CircadianSleepOrchestrator` / `MicroConsolidationSaccade`）、IX 类比迁移与自传体自我（`AnalogicalTransferEngine` / `NarrativeIdentityWeaver` / `TemporalSelfModel` / `FractalTimescaleIndexer`）、X 元治理与架构自省（`ArchitectureFitnessLedger` / `ContractEvolutionSimulator` / `CartridgeReproducibilitySeal`）。
+- **生态层（0.2 起）**：微内核 / 场景卡带（`cartridge-manifest/v1`，RFC-16）/ 宿主适配器三层解耦；VibeCoding 卡带 + `CodexBridgeAdapter` 首发，学术卡带 0.3；`.cpcap` 胶囊须带派生证明、撤销注册表与 `ConsentScopeToken` 授权；治理扩展第五维 `C`（提案，未拍板）。
+- **治理登记**：`EXP-13`～`EXP-30` 已登记进 `src/governance/experiments.js`（全部 planned）；种子池扩为 8 套（新增 `source-immune` / `spacing-compaction` / `procedural-habit`）；`vibe-coding-bench` / `academic-rigor-bench` 仅登记为 E 升版候选。
+
+**修订后里程碑（取代 10.2.1 中 M0.1.6 之后的顺序）**：
+
+| 里程碑 | 内容 | 关键验收 |
+|---|---|---|
+| M0.1.6-0 | v3/生态/v4 方向采纳、EXP-13～30 登记、8 种子池（本轮，纯规划/治理层） | `governance:check` 30 EXP / 8 池不相交；默认主干零变化 |
+| M0.1.6-1 | RFC-14 LSM 四层契约 + RFC-15 模块独立版本与分层 Merkle `D_root` + S6 最小睡眠闭环 + `SourceTag` 血缘 | 各层可重放；分层指纹未拍板前 `D` 不变；快照原子切换 |
+| M0.1.6-2 | 写入侧：情景块/预测误差/模式分离 + 时空网格 + 习惯化门控（EXP-08/13） | 门控不阻断落盘；折叠保留计数与首末引用 |
+| M0.1.6-3 | S3 破冰：编码特异性 + 离线桥接/两跳补全 + 熟悉感双轨（EXP-09/14/15） | `dual-view` 池如实报告 S3 hard；串味增幅 ≤ 0.5% |
+| M0.1.6-4 | 调质总线 + 侧抑制 + 证据缺口 + 错误监控 + 前瞻/预取（EXP-10/17/21） | 侧抑制零持久写回；审计只读；过度弃答不升 |
+| M0.1.7-1 | ATMS + 记忆免疫（EXP-12/16） | `source-immune` 池零污染；有效召回损失 < 1% |
+| M0.1.7-2 | 资格迹归因 + 再巩固索引 + 间隔/PER 调度（EXP-11/18） | `spacing-compaction` 池；离线预算受控 |
+| M0.1.7-3 | Shadow Replay 分层 Diff + 晋升通道 + 重构汇编与稳态控制器预研（EXP-19/25 预研） | 五切片 Diff；晋升前 source-immune 零污染 |
+| M0.1.8 | Gate 0.1 真实评测执行包（D-09 等通道拍板） | 真实模型对比表 + 失败案例原文 |
+
+**0.2 增补**：RFC-16 卡带协议与 `C` 维治理、`ProceduralSkillCompiler`、`MemoryImmuneSentinel` 完整版、稳态/负荷/节律/微巩固、分形时间索引、VibeCoding 卡带 + CodexBridgeAdapter、跨 Agent Handoff、Memory DevTools、`PerspectiveEpistemicLedger` + `BeliefBranchManager`、元治理与卡带封印。
+**0.3 增补**：学术卡带、`SerendipityREMBridge`、类比迁移引擎、自传体自我、契约演化仿真、胶囊撤销/同意域/隐私衰减。
+**0.4～1.0（长期愿景）**：`.cpcap` 胶囊生态、CRDT 联邦共享 L3、`CerebellarForwardPredictor`、`MemoryPalaceIndex`。
+
+**新增硬约束**：图式默认永不得当作账本实证（EXP-19 零幻觉门槛）；反事实分支与主干物理隔离；调质/节律/预算体制变更只能经 `ControlIntent` 仲裁并进入 `runManifest`；稳态控制器只读结构性指标，禁止读剧本标签；卡带/胶囊必须可撤销、可验证、可授权。
 
 ### 10.3 0.2 交付与门禁（前提：0.1 通过）
 

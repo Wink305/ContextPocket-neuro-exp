@@ -138,6 +138,210 @@ export const EXPERIMENT_REGISTRY = Object.freeze({
     primaryMetric: 'stale conclusion residual rate / justification precision',
     guardMetric: 'false suspension rate <= 3%; replay determinism',
     stopCondition: '若需要改动账本语义或破坏现有重放哈希，则不落地，退回 dirty-bit 增强规则。'
+  }),
+
+  // EXP-13 ~ EXP-24: architecture v3 (LSM four-layer, dual-track recall,
+  // subsystem federation) and ecosystem cartridges, adopted 2026-12-30.
+  'EXP-13': Object.freeze({
+    id: 'EXP-13',
+    name: '时空网格编码与习惯化/敏感化门控（SpacetimeGridEncoder / HabituationSensitizationFilter）',
+    status: 'planned',
+    milestone: 'M0.1.6-2',
+    armIds: Object.freeze([]),
+    hypothesis: '为情景块赋予确定性多尺度逻辑时空坐标，并对高频重复信息做编码折叠、对红线域做敏感度放大，可提升跨情景邻近补召与信噪比。',
+    primaryMetric: 'S3 spatiotemporal neighbor recall / effective_memory_density_per_1k_tokens',
+    guardMetric: 'critical fact omission <= 5%; ledger write never blocked; zero-fingerprint ratio',
+    stopCondition: '若折叠导致关键事实漏记超阈值，习惯化只保留计数指针，不再折叠索引。'
+  }),
+  'EXP-14': Object.freeze({
+    id: 'EXP-14',
+    name: '熟悉感/回忆双轨召回（FamiliaritySketchProbe）',
+    status: 'planned',
+    milestone: 'M0.1.6-3',
+    armIds: Object.freeze([]),
+    hypothesis: 'S3 入口以 O(1) 草图探针区分熟悉捷径、舌尖效应与零熟悉，可动态调节扩散半径并抑制零熟悉场景的强行拼凑。',
+    primaryMetric: 'M0/M1 token and latency reduction / TOT-triggered recall gain',
+    guardMetric: 'effective fact accuracy must not drop; over-abstention rate must not rise',
+    stopCondition: '若熟悉感捷径造成准确率下降或误弃答上升，退回单一混合漏斗。'
+  }),
+  'EXP-15': Object.freeze({
+    id: 'EXP-15',
+    name: '编码特异性语境对齐（EncodingSpecificityMatcher）',
+    status: 'planned',
+    milestone: 'M0.1.6-3',
+    armIds: Object.freeze([]),
+    hypothesis: '写入期区分性语境签名与查询期语境槽位同构匹配，可在零词法重合时捞回弱线索记忆，与离线桥接图形成双轮。',
+    primaryMetric: 'S3 hard zero-overlap gold clue recall rate',
+    guardMetric: 'cross_context_leak_rate increase <= 0.5%; decoy activation count',
+    stopCondition: '独立种子池提升 < 15% 或串味突破阈值即停止，不进入 Gate 0.1 主判。'
+  }),
+  'EXP-16': Object.freeze({
+    id: 'EXP-16',
+    name: '来源监控与记忆免疫（SourceMonitoringVerifier / MemoryImmuneSentinel）',
+    status: 'planned',
+    milestone: 'M0.1.7-1',
+    armIds: Object.freeze([]),
+    hypothesis: 'SourceTag 血缘不可逆降级 + 派生期免疫隔离，可阻断睡眠推导反客为主与潜伏期注入跨信任域扩散。',
+    primaryMetric: 'sleep-derived contamination rate = 0 / latent injection execution rate = 0',
+    guardMetric: 'legitimate recall loss < 1%; replay determinism; source-immune pool',
+    stopCondition: '若免疫规则误伤有效召回超阈值，降级为只读告警，不自动 quarantine。'
+  }),
+  'EXP-17': Object.freeze({
+    id: 'EXP-17',
+    name: '侧抑制与提取竞争仲裁（LateralInhibitionArbiter）',
+    status: 'planned',
+    milestone: 'M0.1.6-4',
+    armIds: Object.freeze([]),
+    hypothesis: '当次查询瞬时侧抑制（MMR/冗余递减）可在低预算下把席位让给异质关键证据，且零持久写回。',
+    primaryMetric: 'effective fact density under tight budget',
+    guardMetric: 'weak-clue retro recall must not drop; persistent activation writes = 0',
+    stopCondition: '若弱线索捞回率下降或出现任何持久负向写回，撤回为简单阈值过滤。'
+  }),
+  'EXP-18': Object.freeze({
+    id: 'EXP-18',
+    name: '间隔效应与优先经验回放调度（SpacingPriorityScheduler）',
+    status: 'planned',
+    milestone: 'M0.1.7-2',
+    armIds: Object.freeze([]),
+    hypothesis: '按遗忘临界点 × 预测误差 × DA 资格迹确定性排程睡眠批次，可在有限离线预算内优先巩固高价值低频记忆。',
+    primaryMetric: 'long-horizon retention under fixed offline budget / compaction amortized cost',
+    guardMetric: 'spacing-compaction pool isolation; deterministic replay; compactionOpsBudget respected',
+    stopCondition: '若调度相对均匀抽样无显著收益，退回确定性均匀批次。'
+  }),
+  'EXP-19': Object.freeze({
+    id: 'EXP-19',
+    name: '图式+差量记忆重构汇编（ReconstructiveMemoryAssembler）',
+    status: 'planned',
+    milestone: 'M0.1.7-3',
+    armIds: Object.freeze([]),
+    hypothesis: '以 L3 图式搭骨架、L1 情景差量填特例，可在同预算下提升有效事实密度，同时以 SourceTag 区分图式默认与账本实证。',
+    primaryMetric: 'effective facts per 1k tokens / stale detail noise reduction',
+    guardMetric: 'schema-default-as-fact error rate = 0; drill-down availability = 100%',
+    stopCondition: '若出现图式默认被当作账本实证，立即退回整段原文打包。'
+  }),
+  'EXP-20': Object.freeze({
+    id: 'EXP-20',
+    name: '程序性微技能编译（ProceduralSkillCompiler / HabitPolicy）',
+    status: 'planned',
+    milestone: '0.2',
+    armIds: Object.freeze([]),
+    hypothesis: '从 S5 显式正向反馈轨迹离线提炼确定性条件→核查清单微技能，可降低重复认知套路的 token 与推演成本。',
+    primaryMetric: 'repeated multi-hop task token saving / step completeness',
+    guardMetric: 'novel-task false habit trigger rate < 2%; procedural-habit pool',
+    stopCondition: '若误触发旧习惯率超阈值，冻结微技能注入，只保留只读提示。'
+  }),
+  'EXP-21': Object.freeze({
+    id: 'EXP-21',
+    name: '前扣带错误监控审计（ErrorMonitoringAuditor）',
+    status: 'planned',
+    milestone: 'M0.1.6-4',
+    armIds: Object.freeze([]),
+    hypothesis: 'S4 出口只读一致性体检可捕获隐性断言张力、压缩截断失真与来源降级风险，并经 ControlIntent 请求提升谨慎度。',
+    primaryMetric: 'post-compile conflict detection rate / truncation distortion catch rate',
+    guardMetric: 'no online writes; over-abstention rate must not rise',
+    stopCondition: '若审计退化为保守弃答，保持只读诊断，不得直接改调质状态。'
+  }),
+  'EXP-22': Object.freeze({
+    id: 'EXP-22',
+    name: '社会认知视角水位（PerspectiveEpistemicLedger）',
+    status: 'planned',
+    milestone: '0.2',
+    armIds: Object.freeze([]),
+    hypothesis: '以版本向量追踪各 perspective 的逻辑水位，可支持视角差集与受控同步，而非非黑即白硬隔离。',
+    primaryMetric: 'cross-perspective delta correctness / unsynchronized-claim disclosure rate',
+    guardMetric: 'scope hard isolation unchanged; cross-context leak rate = 0',
+    stopCondition: '若破坏既有硬隔离，退回 0.1 静态 perspective 过滤。'
+  }),
+  'EXP-23': Object.freeze({
+    id: 'EXP-23',
+    name: 'VibeCoding 卡带与 CodexBridgeAdapter（RFC-16 首发场景）',
+    status: 'planned',
+    milestone: '0.2',
+    armIds: Object.freeze([]),
+    hypothesis: '以卡带形式提供分支叠加、失败伤疤、架构决策钉子与共变更桥接，可在真实编码工作流中降低重复踩坑率并压缩上下文。',
+    primaryMetric: 'repeat-bug rate / per-task context token compression',
+    guardMetric: 'invariant violation rate = 0%; cartridge uninstall replay hash parity',
+    stopCondition: '任一模块打不过静态 AGENTS.md 或 BM25 基线即淘汰该模块。'
+  }),
+  'EXP-24': Object.freeze({
+    id: 'EXP-24',
+    name: '学术研究卡带（CitationProvenanceVault / HypothesisRefutationLedger / SerendipityREMBridge）',
+    status: 'planned',
+    milestone: '0.3',
+    armIds: Object.freeze([]),
+    hypothesis: '学术级引文血缘与假设-证伪级联可根治编造引文，并让失败实验成为可复用证据链。',
+    primaryMetric: 'zero-hallucination citation rate = 100% / superseded claim detection rate',
+    guardMetric: 'derived hypothesis never promoted to primary quote; academic-rigor-bench candidate',
+    stopCondition: '若引文血缘无法达到零幻觉硬门槛，学术卡带不进入可用状态。'
+  }),
+
+  // EXP-25 ~ EXP-30: v4 in-house extensions adopted 2026-12-30
+  // (homeostasis/rhythm, analogy/autobiographical self, meta-governance).
+  'EXP-25': Object.freeze({
+    id: 'EXP-25',
+    name: '稳态缩放与记忆负荷指数（HomeostaticPlasticityController / AllostaticLoadMonitor）',
+    status: 'planned',
+    milestone: '0.2',
+    armIds: Object.freeze([]),
+    hypothesis: '对派生层激活分布、桥接密度与 L2/L3 体积设目标区间并只调 S6 配额，可防止长周期巩固膨胀失控。',
+    primaryMetric: 'L2/L3 growth boundedness / long-run recall SNR stability',
+    guardMetric: 'controller reads structural metrics only (no scenario labels); no online writes',
+    stopCondition: '若稳态控制对靶场分布过拟合或引起召回退化，退回固定配额。'
+  }),
+  'EXP-26': Object.freeze({
+    id: 'EXP-26',
+    name: '昼夜/超日节律睡眠编排与微巩固（CircadianSleepOrchestrator / MicroConsolidationSaccade）',
+    status: 'planned',
+    milestone: '0.2',
+    armIds: Object.freeze([]),
+    hypothesis: '按写入压力、错误率与负荷指数决定何时进入 NREM/REM/微巩固，可在同等离线成本下提升巩固收益。',
+    primaryMetric: 'consolidation gain per offline budget unit / long-session L1 backlog',
+    guardMetric: 'deterministic logical-clock scheduling; replay hash parity',
+    stopCondition: '若节律调度不优于固定批次，退回固定 S6 批次。'
+  }),
+  'EXP-27': Object.freeze({
+    id: 'EXP-27',
+    name: '结构映射类比迁移引擎（AnalogicalTransferEngine）',
+    status: 'planned',
+    milestone: '0.3',
+    armIds: Object.freeze([]),
+    hypothesis: '在受控抽象槽位上做关系结构对齐而非词面相似，可产出带双向证据的可检验跨域类比假设。',
+    primaryMetric: 'analogy precision under human/structured verification',
+    guardMetric: 'analogy cards stay read-only DiagnosticNote; SourceTag = ANALOGY ceiling',
+    stopCondition: '若类比假设不可证伪或污染事实层，撤销引擎，仅保留 REM 弱连接。'
+  }),
+  'EXP-28': Object.freeze({
+    id: 'EXP-28',
+    name: '自传体叙事与时间自我（NarrativeIdentityWeaver / TemporalSelfModel）',
+    status: 'planned',
+    milestone: '0.3',
+    armIds: Object.freeze([]),
+    hypothesis: '把长周期事件编织成带 SourceTag 的项目/用户自传叙事线，可回答架构演化与偏好漂移类问题。',
+    primaryMetric: 'evolution-question answerability / abandoned-decision recall',
+    guardMetric: 'every narrative sentence carries SourceTag; unsupported attribution stays hypothesis',
+    stopCondition: '若叙事出现无助记支撑的自我美化归因，降级为纯时间线索引。'
+  }),
+  'EXP-29': Object.freeze({
+    id: 'EXP-29',
+    name: '分形多时间尺度索引（FractalTimescaleIndexer）',
+    status: 'planned',
+    milestone: '0.2',
+    armIds: Object.freeze([]),
+    hypothesis: '多分辨率时间金字塔可支持跨尺度查询（上周同期/上一里程碑期间），弥补单一逻辑时钟窗口。',
+    primaryMetric: 'cross-scale temporal query recall',
+    guardMetric: 'index derived-only and replayable; no extra online latency budget breach',
+    stopCondition: '若多尺度索引收益不显著，合并进 SpacetimeGridEncoder 单一实现。'
+  }),
+  'EXP-30': Object.freeze({
+    id: 'EXP-30',
+    name: '元治理与架构自省（ArchitectureFitnessLedger / ContractEvolutionSimulator / CartridgeReproducibilitySeal）',
+    status: 'planned',
+    milestone: '0.2',
+    armIds: Object.freeze([]),
+    hypothesis: '模块帕累托账本、RFC 升级 Shadow 预演与卡带可复现封印，可让架构演化本身可审计、可回滚。',
+    primaryMetric: 'module fitness traceability / RFC impact-report completeness / seal verification rate',
+    guardMetric: 'no automatic promotion; shadow universes physically isolated from trunk',
+    stopCondition: '若自省机制引入隐式自动晋升或污染主干，退回人工评审与静态门禁。'
   })
 });
 

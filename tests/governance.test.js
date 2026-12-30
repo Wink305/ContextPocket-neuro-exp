@@ -35,6 +35,11 @@ import {
   GATE01_SEED_POOL,
   ROUTER_DIAGNOSTIC_SEED_POOL,
   STRUCTURE_ABLATION_SEED_POOL,
+  SEMANTIC_BRIDGE_SEED_POOL,
+  DUAL_VIEW_SEED_POOL,
+  SOURCE_IMMUNE_SEED_POOL,
+  SPACING_COMPACTION_SEED_POOL,
+  PROCEDURAL_HABIT_SEED_POOL,
   assertSeedPoolsDisjoint
 } from '../src/governance/seeds.js';
 import { buildAggregateReport, renderReportMarkdown } from '../harness/report.js';
@@ -168,12 +173,16 @@ test('legacy P/C identifiers map to RFC/CON and are rejected as canonical input'
 
 test('experiment registry records hypothesis, metrics and stop condition for every EXP', () => {
   const all = listExperiments();
-  assert.ok(all.length >= 6);
+  assert.ok(all.length >= 30);
   assert.ok(EXPERIMENT_REGISTRY['EXP-03']);
+  assert.ok(EXPERIMENT_REGISTRY['EXP-13']);
+  assert.ok(EXPERIMENT_REGISTRY['EXP-25']);
+  assert.ok(EXPERIMENT_REGISTRY['EXP-30']);
+  assert.equal(EXPERIMENT_REGISTRY['EXP-06'].status, 'completed_offline');
   for (const exp of all) {
     assert.match(exp.id, /^EXP-\d{2}$/);
     assert.ok(exp.name && exp.status && exp.milestone);
-    assert.ok(exp.hypothesis && exp.primaryMetric && exp.stopCondition);
+    assert.ok(exp.hypothesis && exp.primaryMetric && exp.guardMetric && exp.stopCondition);
     assert.ok(Array.isArray(exp.armIds));
   }
   assert.ok(getExperiment('EXP-03').armIds.includes('Exp-OpenEffect'));
@@ -214,9 +223,19 @@ test('declarative arm profiles load, keep trunk experimental switches off, and m
   assert.deepEqual(specA, specB);
 });
 
-test('seed pools are disjoint across gate01, router-diagnostic and structure-ablation', () => {
-  assert.equal(assertSeedPoolsDisjoint(GATE01_SEED_POOL, ROUTER_DIAGNOSTIC_SEED_POOL, STRUCTURE_ABLATION_SEED_POOL), true);
+test('seed pools are disjoint across all eight registered pools', () => {
+  assert.equal(assertSeedPoolsDisjoint(
+    GATE01_SEED_POOL,
+    ROUTER_DIAGNOSTIC_SEED_POOL,
+    STRUCTURE_ABLATION_SEED_POOL,
+    SEMANTIC_BRIDGE_SEED_POOL,
+    DUAL_VIEW_SEED_POOL,
+    SOURCE_IMMUNE_SEED_POOL,
+    SPACING_COMPACTION_SEED_POOL,
+    PROCEDURAL_HABIT_SEED_POOL
+  ), true);
   assert.throws(() => assertSeedPoolsDisjoint(GATE01_SEED_POOL, { ...ROUTER_DIAGNOSTIC_SEED_POOL, s3: GATE01_SEED_POOL.s3 }), /reused/);
+  assert.throws(() => assertSeedPoolsDisjoint(SOURCE_IMMUNE_SEED_POOL, { ...PROCEDURAL_HABIT_SEED_POOL, x1: SOURCE_IMMUNE_SEED_POOL.x1 }), /reused/);
 });
 
 test('aggregate report embeds runManifest and markdown renders the L/D/K/E fingerprint', () => {
