@@ -22,6 +22,9 @@
 - `docs/12-architecture-direction-v2.md`：第 3 节 ASCII 骨架图替换为 mermaid flowchart。
 - `README.md`：进度行、E 种子池说明、文档索引（docs/13）、进度事实 M0.1.6-0、尚未实现清单、governance:check 描述、诚实限制第 14 条。
 - `references/2026-12-30-prompt-to-gemini-architecture-v3.md`（新建）：第三轮外部咨询提示词（完整背景 + 开放任务 + mermaid 绘图要求）。
+- `PLAN.md`（整体重写）：唯一当前总规划（2026-12-30 重构版，290 行），不再使用追加修订节方式；旧版完整存档为 `references/2026-12-30-plan-legacy.md`，代码注释中的 `PLAN x.y` 章节号继续指向该存档。
+- `references/2026-12-30-handoff-prompt.md`（新建）：交接提示词（仓库/工作方式、当前进度、规划入口、硬约束、M0.1.6-1 下一步与禁止事项）。
+- `docs/12-architecture-direction-v2.md`、`docs/13-architecture-v3-ecosystem-v4-expansion.md`：头部状态改为指向重构版 PLAN 与其继任关系。
 
 ### 验证
 

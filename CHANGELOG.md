@@ -12,6 +12,7 @@
 - **v4 自有扩展（非外部清单复述）**：新增子系统 VIII 稳态与节律控制（`HomeostaticPlasticityController` / `AllostaticLoadMonitor` / `CircadianSleepOrchestrator` / `MicroConsolidationSaccade`）、IX 类比迁移与自传体自我（`AnalogicalTransferEngine` / `NarrativeIdentityWeaver` / `TemporalSelfModel` / `FractalTimescaleIndexer`）、X 元治理与架构自省（`ArchitectureFitnessLedger` / `ContractEvolutionSimulator` / `CartridgeReproducibilitySeal`）；原语提案扩为 9（`CounterfactualBranch` 反事实隔离、`ControlIntent` 体制变更仲裁）；胶囊供应链安全（派生证明、撤销注册表、`ConsentScopeToken`、`PrivacyDecayVault`）。
 - **治理登记**：`EXP-13`～`EXP-30`（全部 planned）进入 `src/governance/experiments.js`；新增 `source-immune` / `spacing-compaction` / `procedural-habit` 三套独立种子池，八池互不相交并纳入 `npm run governance:check`；`src/index.js` 同步导出。
 - **规划同步**：`PLAN.md` 新增 10.2.2 修订节（重排 M0.1.6-0～M0.1.8，0.2/0.3/0.4～1.0 增补）并更新 10.1 总图；`docs/10` 附录 B 扩至 EXP-30；`docs/12` 架构图改为 mermaid；新增第三轮外部咨询提示词 `references/2026-12-30-prompt-to-gemini-architecture-v3.md`。
+- **规划重构与交接**：`PLAN.md` 整体重写为唯一当前总规划（290 行，以 v3/生态/v4 为主线，含硬约束、现状、目标架构、模块矩阵、治理、里程碑路线、Kill Criteria、风险与待拍板），旧版存档为 `references/2026-12-30-plan-legacy.md`（代码注释中的 `PLAN x.y` 章节号指向该存档）；新增 `references/2026-12-30-handoff-prompt.md` 交接提示词；`docs/12`/`docs/13` 头部与 README 引用同步。
 - **验证**：`npm run governance:check` 7 profiles / 30 EXP / 八池不相交，manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:2c458c98`；`npm test` 卫生门禁通过、136 用例全过（治理测试扩为八池断言与 EXP-30 注册表断言）。
 - **诚实限制**：RFC-14/15/16 与 K1.1 原语扩展均为未拍板提案；新种子池尚未生成剧本；本轮未重跑 mock 自检与结构消融；规划不构成机制效力或 Gate 0.1 通过证据。
 
