@@ -4,6 +4,17 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [M0.1.6-1] - 2026-12-30
+
+- 阶段状态：RFC-14 LSM 四层温冷物化 + RFC-15 分层 Merkle 派生指纹 + S6 最小睡眠闭环 + `SourceTag` 血缘原语的离线基线落地（本地提交、未打 Git 标签、未推送远端）。全部新能力为独立 opt-in 离线模块，不接入默认运行时召回/写入侧，不改变默认主干、评分器、剧本与既有 `D`/`E` 计算；mock 结果不构成机制效力或 Gate 0.1 通过证明。
+- **Q1/Q2 拍板**：`PLAN.md` 第 10 节 Q1（RFC-14 将双视图修订为 LSM 四层温冷物化）与 Q2（RFC-15 模块独立版本与分层 Merkle `D_root`）按建议拍板为“是”，并记录到第 11 节沿革；其余 Q3–Q8 状态不变。
+- **RFC-14 文档与实现**：新增 `docs/14-rfc-14-lsm-four-layer.md`；`src/store/lsm-layers.js` 实现 `materializeL1`（不可变情景块 + 时空网格坐标，按 scope 连续分段）、`buildNremFolds`（计数 + 首末引用 + 逐键折叠）、`buildRemBridges`（仅跨块共享 sparseKeys）、`buildEligibilityAttributions`（仅结构化成功事件的正向归因）、`buildL2`/`buildL3`（图式 + 轻量 ATMS 依据 + 视角水位）与 `buildL0MemTable`（瞬时内存表）；`src/experimental/sleep-batch.js` 实现 `scheduleSpacingPriority`、`runMinimalSleepCycle`（逻辑时钟 + 确定性 seed，受 `offlineLabelBudget` 与 `compactionOpsBudget` 约束）、`LsmSnapshotManager`（内容寻址快照头 `(L, D, K, sleep_epoch)`、层哈希、派生根、全量校验后原子切换、失效原因码）与 `rebuildLsmSnapshot`（WAL → 派生 → 分层快照，遵守 `excludeDerivedBy` 硬卸载）。
+- **RFC-15 文档与实现**：新增 `docs/15-rfc-15-layered-merkle.md`；`src/governance/layered-merkle.js` 新增 `parseModuleRef`/`formatModuleRef`、`classifyModuleVersionBump`、`affectedLayersForBump`、`computeLayerFingerprint`、`computeLayeredMerkleRoot`（`D_root = sha256(D_L1|D_L2|D_L3|D_cartridge)`）与 `buildLayeredDerivation`；扁平 `computeDerivationFingerprint` 与 `runManifest.D` 不变。
+- **SourceTag 原语**：新增 `src/experimental/source-tag.js`，实现 `USER_VERIFIED/DIRECT_LEDGER > NREM_ABSTRACT > REM_BRIDGE > ANALOGY` 偏序、`canDowngradeSourceTag`/`downgradeSourceTag`/`capSourceTag`/`combineSourceTags`/`deriveSourceTag`/`ledgerEventSourceTag`/`assertNoSourceUpgrade`，只允许保持或降级，睡眠推导节点封顶 `NREM_ABSTRACT`/`REM_BRIDGE`。
+- **治理与评测脚本**：`EXP-07` 更新为“LSM 四层温冷物化、S6 最小睡眠闭环与 SourceTag 血缘”（`completed_offline`），`EXP-08`～`EXP-30` 仍 `planned`；新增 `scripts/run-dual-view-ablation.mjs`（`npm run dualview:ablation`），在独立 `dual-view` 种子池上运行 `Neuro-Exp` 并执行 LSM/S6 快照诊断；`scripts/check-governance.mjs` 里程碑更新为 `M0.1.6-1`；`src/index.js` 导出全部新 API；`docs/10` 附录 B 与 `PLAN.md` 第 2/6/10/11 节、`README.md` 同步。
+- **实测（mock/离线，仅工程事实）**：`npm test` 29 个测试文件 146 用例全过（新增 `tests/lsm-sleep.test.js` 10 用例）；`npm run governance:check` 7 profiles / 30 EXP / 八池不相交，manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:a7af5809`；默认 `selfcheck:mock` 68 实例 / 516 臂 / 7588 探针、29/29 不变量、`fetch` 拦截 0、`Neuro-Exp` 1004/1044；`struct:ablation` 19/19 不变量、四臂通过数不变（`Exp-OpenEffect` 1044/1044，`S3 hard` 0/40→40/40）；`dualview:ablation` 12 实例（S3 standard/hard 各 2）、`Neuro-Exp` 134/144（93.1%）、快照诊断 12/12 重放一致/有效/账本只读、6/6 不变量、`fetch` 拦截 0、召回行为差 0pp。
+- **诚实限制**：本轮仅离线物化/快照/派生指纹/原语基础，LSM/S6 未接入默认召回或在线写入，快照不改变通过率；`EXP-07` 完成仅指离线工程口径；mock/离线结果不构成机制效力、真实 LLM 收益或 Gate 0.1 通过证据；`EXP-08`～`EXP-30`、RFC-16、K1.1 仍未实现/未拍板。
+
 ## [M0.1.6-0] - 2026-12-30
 
 - 阶段状态：架构方向 v3（LSM 分层认知内核与子系统联邦）、场景卡带生态与 v4 自有扩展采纳（本地提交、未打 Git 标签、未推送远端）。本轮为纯规划/治理层，未实现任何新模块，不改变默认主干算法、评分器、剧本与 `D`/`E` 计算。

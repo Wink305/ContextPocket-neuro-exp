@@ -4,6 +4,36 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.6-1] - 2026-12-30
+
+- 阶段状态：RFC-14 LSM 四层温冷物化、RFC-15 分层 Merkle 派生指纹、S6 最小睡眠闭环与 `SourceTag` 原语的离线基线，本地提交、未打 Git 标签、未推送远端。默认主干、评分器、剧本与既有 `D`/`E` 计算不变。
+- 边界：LSM/S6 为独立 opt-in 离线模块，未接入 `MemoryRuntime` 默认路径或 `harness` 默认臂；`EXP-07` 为 `completed_offline`，`EXP-08`～`EXP-30` 仍 `planned`；RFC-16/K1.1 未拍板；mock/离线结果不构成机制效力或 Gate 0.1 通过证明。
+
+### 新增/修改文件
+
+- `docs/14-rfc-14-lsm-four-layer.md`（新建）：RFC-14 提案与实施基线；四层模型（L0 瞬时 MemTable、L1 情景块 + 网格、L2 NREM 折叠/REM 桥接/正向资格迹归因、L3 图式/ATMS 依据/视角水位）、内容寻址快照头 `(L, D, K, sleep_epoch)`、原子切换与失效原因码、S6 调度公式与预算、兼容/迁移/硬卸载语义、验收测试映射。
+- `docs/15-rfc-15-layered-merkle.md`（新建）：RFC-15 提案与实施基线；`subsystem/module@semver` 引用、PATCH/MINOR/MAJOR 层刷新规则、`computeLayerFingerprint`、`D_root = sha256(D_L1|D_L2|D_L3|D_cartridge)`、扁平 `D` 不变、兼容/硬卸载/验收口径。
+- `src/experimental/source-tag.js`（新建）：`SOURCE_TAGS`/`SOURCE_TAG_RANK`/`isSourceTag`/`assertSourceTag`/`canDowngradeSourceTag`/`assertSourceTagDowngrade`/`downgradeSourceTag`/`capSourceTag`/`combineSourceTags`/`deriveSourceTag`/`ledgerEventSourceTag`/`assertNoSourceUpgrade`。只允许保持或降低血缘，顶层 `USER_VERIFIED`/`DIRECT_LEDGER` 之间不互转。
+- `src/governance/layered-merkle.js`（新建）：`parseModuleRef`/`formatModuleRef`/`classifyModuleVersionBump`/`affectedLayersForBump`/`computeLayerFingerprint`/`computeLayeredMerkleRoot`/`buildLayeredDerivation`。
+- `src/store/lsm-layers.js`（新建）：`materializeL1`（同 scope 连续事件块、`blockId`、`seqRange`、`grid`、事件记录与过滤后的 `derivedTags`）、`computeL1Hash`/`listL1Events`、`buildNremFolds`（计数、首末引用、事件指针、逐 sparse key 折叠）、`buildRemBridges`（同 scope 不同块共享 sparseKeys）、`buildEligibilityAttributions`（结构化 `outcome=success` 正向归因，`traceWeight ∈ (0,1]`）、`buildL2`/`computeL2Hash`、`buildL3`/`computeL3Hash`（图式节点 `derivedDefaults: []`、ATMS 依据、视角水位）、`buildL0MemTable`/`clearL0MemTable`。
+- `src/experimental/sleep-batch.js`（新建）：`DEFAULT_SLEEP_BUDGETS`/`normalizeSleepBudgets`（拒绝非零 `mainModelCalls` 与 `maxTestRunnerCallsPerSample`）、`scheduleSpacingPriority`、`runMinimalSleepCycle`、`LsmSnapshotManager`（`buildCandidate`/`refresh` 原子切换/`checkActiveValidity`/`validateSnapshot`/`createL0MemTable`）、`rebuildLsmSnapshot`（先按 `excludeDerivedBy` 过滤模块与 tag，再重建派生与 L1–L3）。
+- `src/index.js`：导出 `source-tag.js`、`layered-merkle.js`、`lsm-layers.js`、`sleep-batch.js` 全部公开 API。
+- `src/governance/experiments.js`：`EXP-07` 名称/假设/指标/停止条件更新为 LSM 四层 + S6 + SourceTag，状态 `completed_offline`，里程碑 `M0.1.6-1`。
+- `scripts/check-governance.mjs`：manifest 里程碑/版本更新为 `M0.1.6-1`。
+- `scripts/run-dual-view-ablation.mjs`（新建）+ `package.json` 新增 `dualview:ablation`：在独立 `dual-view` 种子池上运行 `Neuro-Exp`（mock），并从同池剧本重建确定性账本执行 LSM/S6 快照诊断，输出 `summary.json`/`summary.md` 与 6 项工程不变量。
+- `tests/lsm-sleep.test.js`（新建，10 用例）：SourceTag 偏序与封顶；RFC-15 引用/变更规则/层指纹/Merkle 根/扁平 `D` 不变；L1 重放确定与只读；S6 确定性/预算/预算截断/SourceTag 降级/仅正向归因；L0 瞬时与清空；快照头字段、内容地址、原子切换（失败不切换、epoch 递增）；失效检测（账本增长、版本漂移、层/头篡改、重建恢复）；硬卸载层哈希与快照哈希等同从未安装；L2/L3 跨重建稳定且预算变化不改 L1；默认主干运行时行为不变与账本只读。
+- `docs/10-chronicle-matrix-governance.md`：附录 B `EXP-07` 更新为 `completed_offline` 并注明 RFC-14/15 文档。
+- `PLAN.md`：第 2 节补 M0.1.6-1 交付与基线，第 6 节当前进度推进到 M0.1.6-2，第 10 节 Q1/Q2 标记拍板，第 11 节记录沿革。
+- `README.md`、`CHANGELOG.md`、`CHANGELOG-DETAILED.md`：进度、文档索引、命令、实测摘要与诚实限制同步。
+
+### 验证（mock/离线）
+
+- `npm test`：卫生门禁通过；`governance:check` 7 profiles / 30 EXP / 八池不相交，manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:a7af5809`；29 个测试文件 146 用例全过。
+- `npm run selfcheck:mock`：68 实例 / 516 臂 / 7588 探针、29/29 不变量、`fetch` 拦截 0、`Neuro-Exp` 1004/1044（S3 standard 12/12、hard 0/8），与 M0.1.6-0 一致。
+- `npm run struct:ablation`：19/19 不变量、四臂通过数不变（`Neuro-Exp`/`Exp-CueAnchor`/`Exp-Reconsolidate` 1004/1044，`Exp-OpenEffect` 1044/1044，`S3 hard post_failure 0/40 -> 40/40`）。
+- `npm run dualview:ablation`（默认 `--instances 2`）：12 实例（S1/S2/X1/X2 各 2，S3 standard 2 + hard 2），`Neuro-Exp` 134/144（93.1%，S3 hard 2/7×2）；快照诊断 12/12 重放一致、12/12 有效、12/12 账本只读；6/6 不变量；`fetch` 拦截 0；因不改变在线召回，双视图/主干召回行为差 0pp。
+- 诚实限制：以上只证明工程接线、确定性重放、原子切换/失效检测、预算约束、只降不升血缘与默认主干不变；快照不改变通过率，不构成任何召回收益、机制效力或 Gate 0.1 通过证据。
+
 ## [M0.1.6-0] - 2026-12-30
 
 - 阶段状态：架构方向 v3、场景卡带生态与 v4 扩展采纳，本地提交、未打 Git 标签、未推送远端。纯规划/治理层，未实现新模块；默认主干算法、评分器、剧本与 `D`/`E` 计算不变。

@@ -231,6 +231,69 @@ export {
 // M0.1.5-6 (slice 1): RFC-04/RFC-13 vector-provider/v1 contract and the
 // deterministic offline reference provider (interface/replay verification only,
 // semanticClaim=false; default vectorProvider stays null).
+// M0.1.6-1: RFC-14 LSM four-layer read-only materialization, RFC-15 layered
+// Merkle derivation, S6 minimal sleep loop / snapshot manager, SourceTag primitive.
+export {
+  SOURCE_TAG_SCHEMA,
+  SOURCE_TAGS,
+  SOURCE_TAG_RANK,
+  isSourceTag,
+  assertSourceTag,
+  sourceTagRank,
+  canDowngradeSourceTag,
+  assertSourceTagDowngrade,
+  downgradeSourceTag,
+  capSourceTag,
+  combineSourceTags,
+  deriveSourceTag,
+  ledgerEventSourceTag,
+  assertNoSourceUpgrade
+} from './experimental/source-tag.js';
+export {
+  LAYERED_MERKLE_SCHEMA,
+  MODULE_REF_SCHEMA,
+  LAYER_FINGERPRINT_SCHEMA,
+  LAYER_CHAIN,
+  parseModuleRef,
+  formatModuleRef,
+  classifyModuleVersionBump,
+  affectedLayersForBump,
+  computeLayerFingerprint,
+  computeLayeredMerkleRoot,
+  buildLayeredDerivation
+} from './governance/layered-merkle.js';
+export {
+  L0_MEMTABLE_SCHEMA,
+  L1_SCHEMA,
+  L2_SCHEMA,
+  L3_SCHEMA,
+  DEFAULT_LSM_CONFIG,
+  materializeL1,
+  computeL1Hash,
+  listL1Events,
+  buildNremFolds,
+  buildRemBridges,
+  buildEligibilityAttributions,
+  buildL2,
+  computeL2Hash,
+  buildL3,
+  computeL3Hash,
+  buildL0MemTable,
+  clearL0MemTable
+} from './store/lsm-layers.js';
+export {
+  SLEEP_SNAPSHOT_HEAD_SCHEMA,
+  SLEEP_SNAPSHOT_SCHEMA,
+  SLEEP_CYCLE_SCHEMA,
+  SLEEP_BUDGETS_SCHEMA,
+  DEFAULT_SLEEP_BUDGETS,
+  normalizeSleepBudgets,
+  scheduleSpacingPriority,
+  runMinimalSleepCycle,
+  LsmSnapshotManager,
+  rebuildLsmSnapshot
+} from './experimental/sleep-batch.js';
+
 export {
   VECTOR_PROVIDER_SCHEMA,
   REFERENCE_PROVIDER_NAME,

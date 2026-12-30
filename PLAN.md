@@ -31,7 +31,7 @@
 - **血缘只降不升**：`SourceTag` 偏序 `USER_VERIFIED/DIRECT_LEDGER > NREM_ABSTRACT > REM_BRIDGE > ANALOGY`；睡眠推导与类比永远不得提权为直接事实，图式默认不得当作账本实证。
 - **评测诚实**：不得篡改 mock/评分器/剧本；默认主干零变化，新能力全部 opt-in 并绑定独立 EXP 与种子池；不得为刷分写剧本特化捷径。
 
-## 2. 现状与已交付事实（截至 M0.1.6-0）
+## 2. 现状与已交付事实（截至 M0.1.6-1）
 
 ### 2.1 已实现（0.1 骨架，本地提交）
 
@@ -52,13 +52,15 @@
 | M0.1.5-5 | L/D/K/E 治理层、`profiles/*.json`、EXP 注册表、`runManifest` 运行指纹、`RFC/CON/EXP` 命名整改 |
 | M0.1.5-6 | `vector-provider/v1` 契约与离线参考实现（`semanticClaim: false`）、RFC-04/13 修正案草案、架构方向 v2 采纳 |
 | M0.1.6-0 | 架构方向 v3 + 场景卡带生态 + v4 扩展采纳；`EXP-13`～`EXP-30` 登记；8 套种子池；本规划重构 |
+| M0.1.6-1 | RFC-14 离线 LSM 四层物化 + 内容寻址快照头/原子切换/失效检测 + S6 最小睡眠闭环 + RFC-15 分层 Merkle 指纹 + `SourceTag` 血缘原语；独立 opt-in 模块，`EXP-07` `completed_offline` |
 
 ### 2.3 实测基线（mock，仅作工程事实）
 
 - 默认 `selfcheck:mock`：68 实例 / 516 臂 / 7588 探针，29/29 不变量，`fetch` 拦截 0；`Neuro-Exp` 1004/1044；S3 standard 12/12、**hard 0/8**（40 条失败探针集中于零稀疏键重合子集）。
 - `struct:ablation`（独立池）：19/19 不变量；`Exp-OpenEffect` 1044/1044（依赖显式 `key = value` 共现，**不是语义能力**）；`Exp-CueAnchor` 0pp、`Exp-Reconsolidate` 与默认臂一致。
-- `governance:check`：7 profiles、30 EXP、8 池不相交；`npm test` 136 用例全过。
-- **未实现**：架构 v2/v3/v4 的全部新模块均为 `planned`；RFC-14/15/16、K1.1 原语扩展未拍板；真实模型评测未开始。
+- `governance:check`：7 profiles、30 EXP、8 池不相交；`manifest L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:a7af5809`；`npm test` 29 个测试文件 146 用例全过（新增 `tests/lsm-sleep.test.js` 10 用例）。
+- `dualview:ablation`（`dual-view` 独立池，默认 12 实例）：`Neuro-Exp` 134/144（93.1%，S3 hard 2/7×2）；快照诊断 12/12 重放一致、12/12 有效、12/12 账本只读；6/6 工程不变量；`fetch` 拦截 0；因不改变在线召回，行为差 0pp。
+- **未实现**：`EXP-08`～`EXP-30` 仍为 `planned`（LSM/S6 仅离线物化与快照基线，未接入默认召回/写入侧）；RFC-16、K1.1 未拍板；真实模型评测未开始。
 
 ## 3. 目标架构（v3 主线 + v4 扩展）
 
@@ -203,7 +205,7 @@ v4 提案再增 2 种（K1.1，未拍板）：`CounterfactualBranch`（反事实
 
 ### 6.1 当前位置
 
-`M0.1.6-0` 已完成（方向采纳 + 治理登记 + 本规划重构）。下一步为 `M0.1.6-1`，需先拍板 RFC-14/15。
+`M0.1.6-1` 已完成（RFC-14/15 已拍板为“是”，LSM 四层离线基线、S6 最小睡眠闭环、RFC-15 分层 Merkle 与 `SourceTag` 原语落地，本地提交）。下一步为 `M0.1.6-2`（写入侧：情景块底座、预测误差门控、模式分离 + 时空网格 + 习惯化门控）。
 
 ### 6.2 0.1.x 剩余里程碑
 
@@ -272,8 +274,8 @@ v4 提案再增 2 种（K1.1，未拍板）：`CounterfactualBranch`（反事实
 
 ## 10. 待拍板问题
 
-- **Q1（RFC-14）**：双视图修订为 LSM 四层温冷物化？（建议：是，L0 纯内存、L1–L3 可重放）
-- **Q2（RFC-15）**：模块独立版本与分层 Merkle `D_root`？（建议：拍板规则，M0.1.6-1 才改实现）
+- **Q1（RFC-14）**：双视图修订为 LSM 四层温冷物化？**已拍板：是**（L0 纯内存、L1–L3 可由 WAL 重放；见 `docs/14`）。
+- **Q2（RFC-15）**：模块独立版本与分层 Merkle `D_root`？**已拍板：是**（`subsystem/module@semver` + `D_root = sha256(D_L1|D_L2|D_L3|D_cartridge)`，扁平 `D` 不变；见 `docs/15`）。
 - **Q3（K1.1）**：原语扩为 9（`CounterfactualBranch`/`ControlIntent`）？（建议：纳入提案，0.2 才实装）
 - **Q4（RFC-16）**：卡带协议与第五维 `C` 立项为 0.2 前提？（建议：是）
 - **Q5**：`compactionOpsBudget` 与记忆负荷指数进入巩固摊销口径？（建议：先只读遥测，不改通过数）
@@ -285,6 +287,7 @@ v4 提案再增 2 种（K1.1，未拍板）：`CounterfactualBranch`（反事实
 
 - **当前总规划**：本文件。
 - **架构依据**：`docs/13-architecture-v3-ecosystem-v4-expansion.md`（v3/v4 当前）；`docs/12-architecture-direction-v2.md`（v2 评审记录，双视图已被 LSM 四层继任）。
-- **治理**：`docs/10-chronicle-matrix-governance.md`；向量契约 `docs/11-rfc-04-vector-provider-amendment.md`。
+- **治理**：`docs/10-chronicle-matrix-governance.md`；向量契约 `docs/11-rfc-04-vector-provider-amendment.md`；RFC-14 `docs/14-rfc-14-lsm-four-layer.md`；RFC-15 `docs/15-rfc-15-layered-merkle.md`。
+- **沿革**：2026-12-30 M0.1.6-1 —— 拍板 Q1/Q2 为是；完成 RFC-14/15、LSM 四层离线物化、S6 最小睡眠闭环、分层 Merkle、SourceTag 原语、dual-view 对照脚本与单测；`EXP-07` 更新为 `completed_offline`；第 2/6/10 节同步，未追加修订节。
 - **0.1 契约与历史评审**：`docs/00`～`docs/09`；旧规划存档 `references/2026-12-30-plan-legacy.md`；外部咨询与提示词存档 `references/`。
 - **关键推翻点**：① 在线语义向量主线 → 离线桥接 + 在线两跳扩散；② 快/慢双视图 → LSM 四层；③ 扁平插件 → 子系统联邦 + 正交原语；④ 单一内核 → 微内核 + 卡带 + 宿主适配器；⑤ 固定 S6 批次 → 间隔/PER + 稳态与节律调度；⑥ Gate 0.1 真实评测执行包 → `M0.1.8`。

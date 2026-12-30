@@ -15,6 +15,7 @@
     "selfcheck:mock": "node scripts/run-mock-selfcheck.mjs",
     "fok:ablation": "node scripts/run-fok-ablation.mjs",
     "struct:ablation": "node scripts/run-structure-ablation.mjs",
+    "dualview:ablation": "node scripts/run-dual-view-ablation.mjs",
     "router:diagnostic": "node scripts/run-router-diagnostic.mjs",
     "eval:real": "node scripts/run-real-eval.mjs"
   }

@@ -169,7 +169,7 @@
 | EXP-04 | ContextCueAnchor 最小版 | completed_offline | M0.1.5-4 | `Exp-CueAnchor` |
 | EXP-05 | Exp-Reconsolidate 离线预研 | completed_offline | M0.1.5-4 | `Exp-Reconsolidate` |
 | EXP-06 | 向量提供器契约与离线参考实现 | completed_offline | M0.1.5-6 | 待定 |
-| EXP-07 | 快慢双视图与 S6 最小睡眠巩固闭环 | planned | M0.1.6-1 | 待定 |
+| EXP-07 | LSM 四层温冷物化、S6 最小睡眠闭环与 SourceTag 血缘 | completed_offline | M0.1.6-1 | 离线模块直测（dual-view 池对照脚本） |
 | EXP-08 | 预测误差门控、情景边界切分与模式分离 | planned | M0.1.6-2 | 待定 |
 | EXP-09 | 离线桥接图与在线模式补全 | planned | M0.1.6-3 | 待定 |
 | EXP-10 | 全局调制、工作记忆门控、证据缺口检测与预取 | planned | M0.1.6-4 | 待定 |
@@ -194,4 +194,4 @@
 | EXP-29 | 分形多时间尺度索引 | planned | 0.2 | 待定 |
 | EXP-30 | 元治理与架构自省 | planned | 0.2 | 待定 |
 
-架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围、模块矩阵与修订后的里程碑路线见 `docs/12-architecture-direction-v2.md`。架构方向 v3（LSM 四层温冷物化、双轨召回、七原语、四维调质总线、七子系统联邦）、场景卡带生态与 v4 扩展（稳态与节律、类比迁移与自传体自我、元治理与架构自省）见 `docs/13-architecture-v3-ecosystem-v4-expansion.md`；v3 采纳后 `EXP-07` 的"双视图"按 RFC-14 修订为 LSM 四层物化，EXP-13～EXP-30 均为规划登记，未实现。
+架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围、模块矩阵与修订后的里程碑路线见 `docs/12-architecture-direction-v2.md`。架构方向 v3（LSM 四层温冷物化、双轨召回、七原语、四维调质总线、七子系统联邦）、场景卡带生态与 v4 扩展（稳态与节律、类比迁移与自传体自我、元治理与架构自省）见 `docs/13-architecture-v3-ecosystem-v4-expansion.md`；v3 采纳后 `EXP-07` 的“双视图”按 `docs/14-rfc-14-lsm-four-layer.md`（RFC-14）修订为 LSM 四层物化，`docs/15-rfc-15-layered-merkle.md`（RFC-15）新增分层 Merkle 派生指纹；`EXP-07` 已在 M0.1.6-1 以离线方式完成（`completed_offline`，不构成机制效力或 Gate 0.1 通过证明），EXP-08～EXP-30 均为规划登记，未实现。

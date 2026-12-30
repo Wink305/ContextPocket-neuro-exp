@@ -75,14 +75,14 @@ export const EXPERIMENT_REGISTRY = Object.freeze({
   }),
   'EXP-07': Object.freeze({
     id: 'EXP-07',
-    name: '快慢双视图与 S6 最小睡眠巩固闭环',
-    status: 'planned',
+    name: 'LSM 四层温冷物化、S6 最小睡眠闭环与 SourceTag 血缘',
+    status: 'completed_offline',
     milestone: 'M0.1.6-1',
     armIds: Object.freeze([]),
-    hypothesis: '在固定账本上把派生层拆为快视图（情景索引）与只读慢视图（语义图式/真值网），并以 S6 离线快照原子切换，可在不破坏硬卸载与重放的前提下支撑后续桥接与巩固机制。',
-    primaryMetric: 'slow-view snapshot replay equality / incremental replay hit rate',
-    guardMetric: 'hard-uninstall derived hash equality; fast-view latency regression <= 5%',
-    stopCondition: '若双视图无法在不改账本语义的前提下保证重放哈希一致，则退回单视图加只读快照层。'
+    hypothesis: '在固定账本上把派生层物化为 L1 情景块、L2 压缩桥接与 L3 语义真值格（L0 纯内存），并以 S6 离线睡眠循环和内容寻址快照头 (L, D, K, sleep_epoch) 原子切换，可在不破坏硬卸载与重放的前提下支撑后续桥接与巩固机制。',
+    primaryMetric: 'layer replay hash equality / snapshot atomic switch and invalidation detection / dual-view diagnostic invariants',
+    guardMetric: 'hard-uninstall derived and layer hash equality; offlineLabelBudget/compactionOpsBudget respected; SourceTag only downgrade',
+    stopCondition: '若各层无法在不改账本语义的前提下保证重放哈希一致或硬卸载不等价，则冻结 L2/L3 并退回 L1 只读快照层；mock 结果不构成机制效力或 Gate 0.1 通过证明。'
   }),
   'EXP-08': Object.freeze({
     id: 'EXP-08',
