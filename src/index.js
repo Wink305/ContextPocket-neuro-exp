@@ -220,5 +220,25 @@ export {
   GATE01_SEED_POOL,
   ROUTER_DIAGNOSTIC_SEED_POOL,
   STRUCTURE_ABLATION_SEED_POOL,
+  SEMANTIC_BRIDGE_SEED_POOL,
+  DUAL_VIEW_SEED_POOL,
   assertSeedPoolsDisjoint
 } from './governance/seeds.js';
+
+// M0.1.5-6 (slice 1): RFC-04/RFC-13 vector-provider/v1 contract and the
+// deterministic offline reference provider (interface/replay verification only,
+// semanticClaim=false; default vectorProvider stays null).
+export {
+  VECTOR_PROVIDER_SCHEMA,
+  REFERENCE_PROVIDER_NAME,
+  REFERENCE_PROVIDER_VERSION,
+  REFERENCE_PROVIDER_KIND,
+  DEFAULT_VECTOR_DIMS,
+  MIN_VECTOR_DIMS,
+  MAX_VECTOR_DIMS,
+  describeVectorProvider,
+  toDerivationProviderSpec,
+  assertOfflineVectorProvider,
+  tokenizeForVector,
+  createHashedLexicalVectorProvider
+} from './retrieve/vector-provider.js';

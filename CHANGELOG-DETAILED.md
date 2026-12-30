@@ -4,6 +4,43 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.5-6] - 2026-12-30
+
+- 阶段状态：向量提供器契约（`vector-provider/v1`）与架构方向 v2 收口，本地提交、未打 Git 标签、未推送远端；不改变默认主干算法、评分器、剧本与 `vectorProvider = null` 默认，不接真实模型。
+- 边界：`offline-lexical-hash@0.1.0` 是词袋哈希参考实现，`semanticClaim: false`，只验证接口、重放确定性、`D` 指纹接线与 `D-09` 网络门控，不是语义嵌入；架构方向 v2 的模块全部仍为 `planned`。
+
+### 向量提供器契约（`src/retrieve/vector-provider.js`，新建）
+
+- 常量：`VECTOR_PROVIDER_SCHEMA = 'vector-provider/v1'`、`REFERENCE_PROVIDER_NAME = 'offline-lexical-hash'`、`REFERENCE_PROVIDER_VERSION = '0.1.0'`、`REFERENCE_PROVIDER_KIND = 'offline-lexical-hash'`、`DEFAULT_VECTOR_DIMS = 64`、`MIN_VECTOR_DIMS = 8`、`MAX_VECTOR_DIMS = 1024`。
+- 描述符字段：`schema/name/version/kind/dims/costClass/network/semanticClaim`；`describeVectorProvider(provider)` 接受 `null`、字符串、`{ name, version }`、`{ descriptor }` 或实现 `getDescriptor()` 的实例，`null` 保持 `null`。
+- `toDerivationProviderSpec(provider)` 返回 `{ name, version }` 或 `null`，与 `computeDerivationFingerprint` 的 `vectorProvider` 字段兼容。
+- `assertOfflineVectorProvider(provider, { allowNetwork = false })`：描述符声明 `network: true` 且未显式放行时抛 `ContractValidationError`（`D-09` 门控）。
+- `createHashedLexicalVectorProvider({ events, dims, name, version })`：分词为小写拉丁词 `w:` + CJK 二元组 `c:`；FNV-1a 32 位哈希定维与符号，L2 归一化并四舍五入 6 位；`embed(text)`、`cosineSimilarity(a, b)`、`search(queryText, filter)`（异步，按 `projectId/branchId/perspectiveId` 过滤、`score` 降序、`eventId` 升序稳定排序）；`getDescriptor()` 返回冻结描述符。快照进、快照出，不读时钟、不随机、不写任何存储。
+- `createRecall` 的 `RFC-04` 鸭子类型校验保持不变；参考实现未被接入任何默认臂或运行脚本。
+
+### RFC-04 / RFC-13 修正案草案（`docs/11-rfc-04-vector-provider-amendment.md`，新建）
+
+- 记录四个缺口（无描述符、无网络门控、无离线参考实现、无非对称接口），提案 A（`vector-provider/v1` 描述符）、提案 B（`D-09` 网络门控）、提案 C（离线参考实现定位与诚实边界）、提案 D（非对称因果桥接接口预留）、评测/隔离/停止条件，以及待拍板 Q1–Q3。
+
+### 架构方向 v2（`docs/12-architecture-direction-v2.md`，新建；`PLAN.md` 10.2.1）
+
+- 评审两份外部架构回复：以去营销化的互补学习（CLS）快/慢双视图、在线/离线双时钟、全局调制向量、声明式 DAG 认知回路与五种正交输出原语为主干；吸收回复 A 的内容寻址快照、Shadow Replay、晋升通道、Bridge-IR、突触剪枝、证据缺口检测；延后 ATMS 之外的 `BeliefBranchManager`、`Token Auctioneer`、`Epistemic Git`；拒绝把 RFC-13 微型模型训练成通用 embedding 与在线期 LLM 语义猜测。
+- 新模块矩阵（工程化命名）：`PredictionErrorGate`、`EventBoundarySegmenter`、`PatternSeparator`、`PatternCompleter`、`WorkingMemoryGate`、`ProspectiveIntentBuffer`、`TrajectoryPrefetcher`、`SchemaExtractor`、`CrossEpisodeLinker`（Bridge-IR）、`EligibilityTraceConsolidator`、`ReconsolidationIndexer`、`EpistemicGapDetector`、`AssumptionDependencyGraph`、`BeliefBranchManager`。
+- 修订后的里程碑：`M0.1.5-6`（本轮）→ `M0.1.6-1` 双视图与 S6 最小睡眠闭环（需 RFC-14）→ `M0.1.6-2` 写入侧 → `M0.1.6-3` 离线桥接图与模式补全 → `M0.1.6-4` 全局调制/工作记忆门控/证据缺口检测 → `M0.1.7-1` ATMS → `M0.1.7-2` 资格迹与再巩固索引 → `M0.1.7-3` Shadow Replay 与晋升通道 → `M0.1.8` Gate 0.1 真实评测执行包（原 M0.1.5-7 顺延）。
+- 硬约束：`D-09` 零 API Key/零网络；预测误差门控只影响 `encoding_gain`/排序/激活权重、禁止阻断落盘；慢视图折叠节点必须保留溯源指针；`S3` 截断与信任域保护不变。
+
+### 治理登记
+
+- `src/governance/experiments.js`：`EXP-06` 改为“向量提供器契约与离线参考实现”（`completed_offline`）；新增 `EXP-07`～`EXP-12`（`planned`，含假设、主指标、保护指标、停止条件）。
+- `src/governance/seeds.js`：新增 `SEMANTIC_BRIDGE_SEED_POOL`（`13000/23000/33000/43000/43100`）与 `DUAL_VIEW_SEED_POOL`（`14000/24000/34000/44000/44100`）；`scripts/check-governance.mjs` 校验五套种子池互不相交；`docs/10` 附录 B 同步；`src/index.js` 导出新增 API。
+- `tests/vector-provider.test.js`（新建，9 用例）。
+
+### 实测
+
+- `npm run governance:check`：7 个 profile、12 个 `EXP`、五套种子池不相交，manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:a88c362b`。
+- `npm test`：卫生门禁 97 文件通过；28 个测试文件 136 用例全过。
+- 未重跑 `selfcheck:mock` / `struct:ablation`：本轮未触碰默认臂、算法、评分器与剧本，`vectorProvider` 默认仍为 `null`。
+
 ## [M0.1.5-5] - 2026-12-29
 
 - 阶段状态：版本治理与模块架构整改（L/D/K/E 编年史矩阵 + `RFC`/`CON`/`EXP` 命名 + 声明式 Profile Manifest），本地提交、未打 Git 标签、未推送远端；不改变默认主干算法、评分器与剧本，不接真实模型。

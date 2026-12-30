@@ -4,6 +4,16 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [M0.1.5-6] - 2026-12-30
+
+- 阶段状态：向量提供器契约（`vector-provider/v1`）与架构方向 v2 收口（本地提交、未打 Git 标签、未推送远端）；不改变默认主干算法、评分器、剧本与 `vectorProvider=null` 默认，不接真实模型，mock 结果不构成机制效力或 Gate 0.1 通过证明。
+- **向量提供器契约与离线参考实现（`src/retrieve/vector-provider.js`，新建）**：`VECTOR_PROVIDER_SCHEMA = 'vector-provider/v1'` 描述符（`name/version/kind/dims/costClass/network/semanticClaim`）；`describeVectorProvider`、`toDerivationProviderSpec`、`assertOfflineVectorProvider`（`D-09` 网络门控：声明 `network: true` 且未显式 `allowNetwork` 时拒绝）；`createHashedLexicalVectorProvider` 提供确定性离线参考实现 `offline-lexical-hash@0.1.0`（64 维有符号 token 哈希 + L2 归一化，`semanticClaim: false`，仅作接口/重放/指纹验证，不是语义嵌入），遵循 `RFC-04` 鸭子类型 `search(queryText, filter) -> Promise<Array<{ eventId, score }>>`。
+- **RFC-04/RFC-13 修正案草案（`docs/11-rfc-04-vector-provider-amendment.md`，新建）**：定义描述符、网络门控、离线参考实现定位、非对称桥接接口预留、种子池与停止条件，附待拍板 Q1–Q3。
+- **架构方向 v2 采纳（`docs/12-architecture-direction-v2.md`，新建；`PLAN.md` 新增 10.2.1 修订节）**：以去营销化的互补学习（CLS）快/慢双视图、在线/离线双时钟、`EffortRouter` 全局调制向量、声明式 DAG 认知回路与五种正交输出原语为新主线；吸收内容寻址快照、Shadow Replay、晋升通道、Bridge-IR、突触剪枝与证据缺口检测；延后 ATMS 之外的 `BeliefBranchManager`、`Token Auctioneer`、`Epistemic Git`；拒绝把 RFC-13 微型模型训练成通用 embedding、拒绝在线期 LLM 语义猜测。语义倒溯改道为“离线桥接图 + 在线两跳确定性激活扩散”，原在线语义向量主线被推翻；里程碑插入 `M0.1.6-1`～`M0.1.7-3`，原 Gate 0.1 真实评测执行包顺延为 `M0.1.8`。
+- **治理登记**：`src/governance/experiments.js` 将 `EXP-06` 改为“向量提供器契约与离线参考实现”（`completed_offline`），新增 `EXP-07`～`EXP-12`（`planned`，覆盖双视图/写入侧/离线桥接/工作记忆门控/资格迹/ATMS）；`src/governance/seeds.js` 新增 `SEMANTIC_BRIDGE_SEED_POOL` 与 `DUAL_VIEW_SEED_POOL`，`scripts/check-governance.mjs` 校验五套种子池互不相交；`docs/10` 附录 B 同步。
+- **实测**：`npm run governance:check` 加载 7 个 profile、12 个 `EXP`、五套种子池不相交，manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:a88c362b`；`npm test` 卫生门禁 97 文件、28 个测试文件 136 用例全过（新增 `tests/vector-provider.test.js` 9 用例：默认 `null`、描述符规范化、`D-09` 网络门控、参考实现确定性与 L2 归一化、作用域过滤、分词、`D` 指纹对 provider 版本敏感、五池不相交、`EXP-06`～`EXP-12` 登记）。
+- **诚实限制**：`offline-lexical-hash` 是词袋哈希而非语义嵌入，不构成语义召回收益证据；架构方向 v2 的新模块全部仍为 `planned`，本轮未实现任何新模块；`docs/12` 的 `D` 指纹扩展与 `E` 诊断指标仅为待拍板提案，未改动现有 `D`/`E` 计算。
+
 ## [M0.1.5-5] - 2026-12-29
 
 - 阶段状态：版本治理与模块架构整改（L/D/K/E 编年史矩阵 + `RFC`/`CON`/`EXP` 命名 + 声明式 Profile Manifest；本地提交、未打 Git 标签、未推送远端）；不改变默认主干算法、评分器与剧本，不接真实模型，mock 结果不构成机制效力或 Gate 0.1 通过证明。

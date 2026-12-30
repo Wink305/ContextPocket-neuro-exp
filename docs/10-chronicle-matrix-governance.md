@@ -168,4 +168,12 @@
 | EXP-03 | 事件边界与 Open-Effect 表 | completed_offline | M0.1.5-4 | `Exp-OpenEffect`、`Exp-NoRetro` |
 | EXP-04 | ContextCueAnchor 最小版 | completed_offline | M0.1.5-4 | `Exp-CueAnchor` |
 | EXP-05 | Exp-Reconsolidate 离线预研 | completed_offline | M0.1.5-4 | `Exp-Reconsolidate` |
-| EXP-06 | 语义向量与非对称因果桥接 | planned | M0.1.5-6 | 待定 |
+| EXP-06 | 向量提供器契约与离线参考实现 | completed_offline | M0.1.5-6 | 待定 |
+| EXP-07 | 快慢双视图与 S6 最小睡眠巩固闭环 | planned | M0.1.6-1 | 待定 |
+| EXP-08 | 预测误差门控、情景边界切分与模式分离 | planned | M0.1.6-2 | 待定 |
+| EXP-09 | 离线桥接图与在线模式补全 | planned | M0.1.6-3 | 待定 |
+| EXP-10 | 全局调制、工作记忆门控、证据缺口检测与预取 | planned | M0.1.6-4 | 待定 |
+| EXP-11 | 资格迹延迟归因与再巩固索引 | planned | M0.1.7-2 | 待定 |
+| EXP-12 | 假设真值依赖网（ATMS 轻量版） | planned | M0.1.7-1 | 待定 |
+
+架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围、模块矩阵与修订后的里程碑路线见 `docs/12-architecture-direction-v2.md`。

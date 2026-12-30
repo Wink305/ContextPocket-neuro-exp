@@ -15,6 +15,8 @@ import {
   GATE01_SEED_POOL,
   ROUTER_DIAGNOSTIC_SEED_POOL,
   STRUCTURE_ABLATION_SEED_POOL,
+  SEMANTIC_BRIDGE_SEED_POOL,
+  DUAL_VIEW_SEED_POOL,
   assertSeedPoolsDisjoint
 } from '../src/governance/seeds.js';
 import { listExperiments } from '../src/governance/experiments.js';
@@ -29,9 +31,9 @@ const manifest = buildRunManifest({
   modelClient: { name: 'governance-check', kind: 'mock', version: '0.1.5-5' }
 });
 validateRunManifest(manifest);
-assertSeedPoolsDisjoint(GATE01_SEED_POOL, ROUTER_DIAGNOSTIC_SEED_POOL, STRUCTURE_ABLATION_SEED_POOL);
+assertSeedPoolsDisjoint(GATE01_SEED_POOL, ROUTER_DIAGNOSTIC_SEED_POOL, STRUCTURE_ABLATION_SEED_POOL, SEMANTIC_BRIDGE_SEED_POOL, DUAL_VIEW_SEED_POOL);
 
 console.log(`[governance] profiles=${profiles.files.length} (${armIds.join(', ')})`);
 console.log(`[governance] experiments=${listExperiments().length}`);
-console.log(`[governance] seed pools disjoint: gate01 / router-diagnostic / structure-ablation`);
+console.log(`[governance] seed pools disjoint: gate01 / router-diagnostic / structure-ablation / semantic-bridge / dual-view`);
 console.log(`[governance] manifest: ${formatManifestShort(manifest)}`);

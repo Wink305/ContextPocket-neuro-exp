@@ -1,6 +1,7 @@
 // Seed-pool registry for E (eval) dimension isolation. Pools are disjoint:
 // gate01 (default 68-instance selfcheck / gate 0.1), router diagnostic pool,
-// and structure-ablation independent pool. Never tune on an eval pool.
+// structure-ablation independent pool, semantic-bridge independent pool and
+// dual-view independent pool (M0.1.6 architecture v2). Never tune on an eval pool.
 
 import { ContractValidationError } from '../errors.js';
 
@@ -31,6 +32,24 @@ export const STRUCTURE_ABLATION_SEED_POOL = Object.freeze({
   s3: 32000,
   x1: 42000,
   x2: 42100
+});
+
+export const SEMANTIC_BRIDGE_SEED_POOL = Object.freeze({
+  id: 'semantic-bridge',
+  s1: 13000,
+  s2: 23000,
+  s3: 33000,
+  x1: 43000,
+  x2: 43100
+});
+
+export const DUAL_VIEW_SEED_POOL = Object.freeze({
+  id: 'dual-view',
+  s1: 14000,
+  s2: 24000,
+  s3: 34000,
+  x1: 44000,
+  x2: 44100
 });
 
 export function assertSeedPoolsDisjoint(...pools) {
