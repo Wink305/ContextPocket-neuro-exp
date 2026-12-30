@@ -870,7 +870,11 @@ flowchart LR
     A1["M0.1.1 基础设施<br/>Clock / EventLog JSONL / Derived replay<br/>PrivacyGate / TrustTier"] --> A2["M0.1.2 图谱与索引<br/>稀疏键 + BM25 / supersedes<br/>derived_from 脏标记传播"]
     A2 --> A3["M0.1.3 工作台编译器<br/>槽位竞价 / PinnedVariables<br/>滚动压缩 / 元记忆探针"]
     A3 --> A4["M0.1.4 倒溯激活与 Harness<br/>虚拟时钟 Runner / 5 类公平基线<br/>S1 S2 S3 + 注入/指代测试"]
-    A4 --> G1{"Gate 0.1<br/>是否过 Kill Criteria？"}
+    A4 --> A5["M0.1.5 测量口径 / 路由 v2 / FOK / 事件结构 / 治理与 Profile<br/>L/D/K/E 编年史矩阵 · EXP 注册表 · 四池隔离 · vector-provider 契约"]
+    A5 --> A6["M0.1.6 双视图与睡眠闭环（v2）<br/>快/慢视图 · S6 NREM/REM · 情景块 · 离线桥接图 + 在线两跳补全<br/>全局调制 · 工作记忆门控 · 证据缺口检测"]
+    A6 --> A7["M0.1.7 真值网与认知回路（v2）<br/>ATMS 轻量真值依赖网 · 资格迹归因 · 再巩固索引<br/>Shadow Replay 与晋升通道"]
+    A7 --> A8["M0.1.8 Gate 0.1 真实评测执行包<br/>等通道，D-09 由测试阶段拍板 baseURL/model/apiKeyEnv"]
+    A8 --> G1{"Gate 0.1<br/>是否过 Kill Criteria？"}
   end
 
   subgraph V2["0.2 离线睡眠巩固与负向/前瞻扩展（前提：G1 通过）"]
@@ -899,7 +903,7 @@ flowchart LR
 2. **M0.1.2 派生关系与检索**：`derived-store.js`（replay 重建）、`sparse-index.js`、`bm25.js`、`supersession.js`、`dirty-bit.js`；测试覆盖多跳传播、环保护、`branch/perspective/project` 三重隔离。
 3. **M0.1.3 工作台与元记忆**：`goal-tracker.js`、`effort-router.js`（透传 + 显式规则粗分，供 oracle/auto 对比）、`recall.js`、`metamemory.js`、`compiler.js`；测试覆盖硬预算不破、红线优先、来源漂移计数、`pruned_high_salience_count` 如实性。
 4. **M0.1.4 倒溯与评测靶场**：`retro-promoter.js`、`runtime.js`；`harness/`（scenario runner、mock model client 跑通确定性链路 + OpenAI 兼容 client、5 类基线、探针打分器、健康度报表）；写出 `scenarios/` 下 S1/S2/S3 种子生成器与注入/指代交叉集。
-5. **首轮实测报告（按 D-09 延后至测试阶段）**：真实模型测试渠道（如 Codex、反重力 Antigravity 等工具/或指定 OpenAI 兼容 API）与 `baseURL`/`model`/`apiKeyEnv` 推迟到测试阶段再拍板；届时若做真实 API 测试，须固定模型版本与采样参数（如 temperature = 0）跑对比表与消融表并附日期、token 实测值与失败案例原文。0.1 编码交付仅提交本地 `node --test` 与 mock 管线自检报告，且明确标注 mock 结果不证明记忆机制优于 RAG。
+5. **首轮实测报告（按 D-09 延后至测试阶段，对应 M0.1.8 执行包）**：真实模型测试渠道（如 Codex、反重力 Antigravity 等工具/或指定 OpenAI 兼容 API）与 `baseURL`/`model`/`apiKeyEnv` 推迟到测试阶段再拍板；届时若做真实 API 测试，须固定模型版本与采样参数（如 temperature = 0）跑对比表与消融表并附日期、token 实测值与失败案例原文。0.1 编码交付仅提交本地 `node --test` 与 mock 管线自检报告，且明确标注 mock 结果不证明记忆机制优于 RAG。
 
 **0.1 Kill Criteria（满足任一触发项即按对应动作止损，不硬推复杂架构）**：
 
@@ -921,6 +925,57 @@ flowchart LR
 - **里程碑插入**：`M0.1.5-6`（向量契约与架构收口）→ `M0.1.6-1` 双视图与 S6 最小睡眠闭环（需 RFC-14）→ `M0.1.6-2` 写入侧门控/情景块/模式分离 → `M0.1.6-3` 离线桥接图与模式补全（独立种子池 `dual-view`）→ `M0.1.6-4` 全局调制/工作记忆门控/证据缺口检测/预取 → `M0.1.7-1` ATMS 轻量真值依赖网 → `M0.1.7-2` 资格迹归因与再巩固索引 → `M0.1.7-3` Shadow Replay 与晋升通道 → `M0.1.8` Gate 0.1 真实评测执行包（原 M0.1.5-7 顺延）。`EXP-06`～`EXP-12` 已登记进 `src/governance/experiments.js`。
 - **明确延后/拒绝**：ATMS 之外的 `BeliefBranchManager`、`Token Auctioneer`、`Epistemic Git` 并入 0.2 候选；反事实梦境压测与记忆病理学家列为 0.3 之后长期愿景；拒绝把 RFC-13 微型模型训练成通用 embedding、拒绝在线期 LLM 语义猜测与随机神经网络衰减。
 - **硬约束不变**：`D-09` 零 API Key/零网络；预测误差门控只允许影响 `encoding_gain`/排序/激活权重，禁止阻断落盘；慢视图折叠节点必须保留指向原情景块与账本事件的溯源指针；`S3` 截断与信任域保护不变。
+
+#### 已完成里程碑摘要（M0.1.5 系列，本地提交）
+
+| 里程碑 | 交付 | 验收事实（mock/离线，不构成机制效力证明） |
+|---|---|---|
+| M0.1.5-1 | 测量口径升级 | 指标与报告口径统一 |
+| M0.1.5-2 | `auto` 路由 v2 确定性规则、`Exp-Gate` 门控修正、路由诊断脚本 | 独立 `router-diagnostic` 种子池 |
+| M0.1.5-3 | FOK 自适应预算预研（只读 FOK、`Neuro-FOK`、有效记忆密度/衰减投影/巩固摊销） | opt-in，默认主干不变 |
+| M0.1.5-4 | 事件边界与 Open-Effect 表、`ContextCueAnchor@0.1.0`、`Exp-Reconsolidate` 离线建议层 | 独立 `structure-ablation` 种子池；`Exp-OpenEffect` hard 40/40 依赖显式 `k=v` 共现，不作为语义能力 |
+| M0.1.5-5 | L/D/K/E 治理层、`profiles/*.json`、EXP 注册表、`runManifest` 运行指纹、`RFC-xx`/`CON-xx` 编号整改 | 7 profile / 6 EXP / 三池不相交；默认臂行为不变 |
+| M0.1.5-6 | `vector-provider/v1` 契约与离线参考实现 `offline-lexical-hash@0.1.0`（`semanticClaim: false`）、RFC-04/RFC-13 修正案草案、`docs/12` 架构方向 v2 采纳、`EXP-06`～`EXP-12` 登记、`semantic-bridge`/`dual-view` 种子池 | `vectorProvider=null` 默认不变；v2 新模块全部 `planned`，未实现 |
+
+#### 修订后里程碑详细拆解（M0.1.6-1 ～ M0.1.8）
+
+每个里程碑均要求：默认主干零变化（新能力全部 opt-in / 独立实验臂）、独立种子池、`runManifest` 记录 `(L, D, K, E, R)`、mock 结果不得写成机制效力或 Gate 0.1 通过证据。
+
+1. **M0.1.6-1 双视图契约与 S6 最小睡眠闭环**（需 RFC-14 拍板）
+   - 落点：`docs/13-rfc-14-dual-view.md`（提案）、`src/store/` 慢视图只读快照与内容寻址头 `(L, D, K, sleep_epoch)`、`src/experimental/sleep-batch.js`（S6 最小调度与原子切换）、`rebuildDerived` 增量重放。
+   - 验收：同一账本重建快/慢视图哈希确定；快照头失配可检测并触发局部重建；慢视图对在线读取严格只读；默认主干仍只读快视图，行为与 M0.1.5-6 一致；新增单测覆盖快照失效、原子切换与硬卸载重放哈希一致。
+   - EXP/种子池：`EXP-07`；`dual-view`。
+   - 禁止：不改账本协议、不改 `D` 现有计算（RFC-14 未拍板前）、不在线写慢视图、不做全量重编译。
+2. **M0.1.6-2 情景块底座与写入侧门控**
+   - 落点：`src/experimental/event-structure.js` 升级为 `EventBoundarySegmenter` 情景块底座；`PredictionErrorGate`（只调 `encoding_gain`/排序）；`PatternSeparator`（写入期注入区分性上下文签名）；对应 profile 与 EXP-08 登记。
+   - 验收：门控只影响编码增益/排序/激活权重，**不得阻断落盘**（Kill Criteria 回归测试）；情景块边界确定性、可由账本重放；跨语境串味指标成对记录；默认臂零变化。
+   - EXP/种子池：`EXP-08`；`dual-view`。
+   - 禁止：入口写入门控拦截、随机衰减、改写原始事件。
+3. **M0.1.6-3 离线桥接图与在线模式补全（S3 hard 破冰）**
+   - 落点：`CrossEpisodeLinker`（REM，受控抽象槽位 + 因果前后继边，写慢视图 Bridge Graph）；`PatternCompleter`（S3 两跳确定性激活扩散，经现有 `ProposalArbiter` 输出候选补召）；新实验臂 profile 与 EXP-09。
+   - 验收：在 `dual-view` 独立种子池如实报告 S3 hard 零键重合通过数（目标从 `0/8` 破冰，允许 0 收益如实记录）；零词法重合场景的召回路径可追溯到桥接边；无桥接边时不引入误激活；`[-0.25,+0.25]` 截断与信任域保护不变；硬卸载后派生哈希与从未安装一致。
+   - EXP/种子池：`EXP-09`；`dual-view`。
+   - 禁止：在线期 LLM 语义猜测、把微型模型训练成通用 embedding、依赖显式 `k=v` 特化捷径、为刷分调 `gate01`。
+4. **M0.1.6-4 全局调制、工作记忆门控与元认知诊断**
+   - 落点：`EffortRouter` 新增只读全局调制向量输出（不改 `budgetTokens` 语义）；`WorkingMemoryGate`（S3 候选冗余抑制/侧抑制，S4 编译器改造延后）；`EpistemicGapDetector`（扩展只读 FOK，输出结构化缺失证据清单）；`ProspectiveIntentBuffer`（轻量 `Condition → Pointer`）；`TrajectoryPrefetcher`（只预热候选集）；EXP-10。
+   - 验收：调制向量确定性、可进 `runManifest`；冗余抑制不挤掉红线/冲突披露/锚点；缺口清单只读、不改写工作台硬约束；预取不改变召回判定语义；成对指标（有效记忆密度 vs 漏召回、缺口识别率 vs 过度弃答率）如实记录。
+   - EXP/种子池：`EXP-10`；`dual-view`。
+   - 禁止：改 S4 编译器语义、按"召回未引用即惩罚"、在线发起模型/工具调用。
+5. **M0.1.7-1 ATMS 轻量真值依赖网**（需 RFC 修正案）
+   - 落点：慢视图 `AssumptionDependencyGraph`（最小支撑前提集）、`suspended` 状态与 `dirty-bit` 级联替换路径、EXP-12。
+   - 验收：前提失效时仅挂起失去唯一支撑的衍生结论，有独立支撑者存活；与现有 `dirty-bit` 对照的过时残留/误杀成对指标；重放哈希一致；默认主干不切换。
+   - EXP/种子池：`EXP-12`；`dual-view`。
+6. **M0.1.7-2 资格迹归因与再巩固索引**
+   - 落点：S5 只追加反馈事件（含资格迹锚点）；S6 `EligibilityTraceConsolidator`（正向巩固与线索扩充，不惩罚）；`ReconsolidationIndexer`（离线索引键追加，复用 `Exp-Reconsolidate` 建议层）；EXP-11。
+   - 验收：归因全部在 S6 确定性重放完成，在线期无权重回流；只做正向巩固；索引更新可重放、可硬卸载；指标成对报告（再召回收益 vs 误激活率）。
+   - EXP/种子池：`EXP-11`；`dual-view`。
+7. **M0.1.7-3 Shadow Replay 与晋升通道**
+   - 落点：同账本多视图对照运行（`Universe(trunk)` 与实验视图并行），输出派生哈希分歧、召回集合对称差、Token 成本差遥测；`shadow → canary → candidate → trunk` 晋升规则写入 `docs/10`/`docs/12` 与治理校验。
+   - 验收：同一账本单次运行产出多视图分歧报告；晋升规则可机检（未过主指标/保护指标/成本上限不得进 trunk）；不改变默认臂集合。
+   - 禁止：未拍板前不自动晋升、不把 Shadow 结果写成机制效力。
+8. **M0.1.8 Gate 0.1 真实评测执行包**（原 M0.1.5-7 顺延）
+   - 落点：等测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`；按 `D-09` 本仓库不预置密钥或网络调用；评测前须固定模型版本与采样参数并重跑 `E` 锚点。
+   - 验收：真实 API 对比表与消融表附日期、token 实测与失败案例原文；mock 结果与真实结果分开呈现；Gate 0.1 Kill Criteria 按 10.2 表判定。
 
 ### 10.3 0.2 交付与门禁（前提：0.1 通过）
 
