@@ -294,6 +294,29 @@ export {
   rebuildLsmSnapshot
 } from './experimental/sleep-batch.js';
 
+// M0.1.6-2: write-side encoding baseline (EXP-08 / EXP-13, opt-in offline).
+export {
+  WRITE_SIDE_CONFIG_SCHEMA,
+  EVENT_BOUNDARY_SCHEMA,
+  GATE_DECISION_SCHEMA,
+  PATTERN_SEPARATOR_SCHEMA,
+  SPACETIME_GRID_SCHEMA,
+  HABITUATION_SCHEMA,
+  WRITE_SIDE_PIPELINE_SCHEMA,
+  DEFAULT_WRITE_SIDE_CONFIG,
+  normalizeWriteSideConfig,
+  extractWriteSideContext,
+  EventBoundarySegmenter,
+  segmentEventBlocks,
+  PatternSeparator,
+  injectPatternContext,
+  SpacetimeGridEncoder,
+  PredictionErrorGate,
+  HabituationSensitizationFilter,
+  computeWriteSidePipelineSummary,
+  runWriteSidePipeline
+} from './experimental/write-side.js';
+
 export {
   VECTOR_PROVIDER_SCHEMA,
   REFERENCE_PROVIDER_NAME,

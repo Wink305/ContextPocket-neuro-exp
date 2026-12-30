@@ -4,6 +4,34 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.6-2] - 2026-12-30
+
+- 阶段状态：写入侧 opt-in 离线基线（本地提交、未打 Git 标签、未推送远端）。默认主干、评分器、剧本与既有 `D`/`E` 计算不变；新能力未接入默认在线召回/写入路径。
+
+### 新增/修改文件
+
+- `src/experimental/write-side.js`（新建）：`WRITE_SIDE_CONFIG_SCHEMA`、`EVENT_BOUNDARY_SCHEMA`、`GATE_DECISION_SCHEMA`、`PATTERN_SEPARATOR_SCHEMA`、`SPACETIME_GRID_SCHEMA`、`HABITUATION_SCHEMA`、`WRITE_SIDE_PIPELINE_SCHEMA`、`DEFAULT_WRITE_SIDE_CONFIG`、`normalizeWriteSideConfig`、`extractWriteSideContext`、`EventBoundarySegmenter`/`segmentEventBlocks`、`PatternSeparator`/`injectPatternContext`、`SpacetimeGridEncoder`、`PredictionErrorGate`、`HabituationSensitizationFilter`、`computeWriteSidePipelineSummary`、`runWriteSidePipeline`。
+- `src/store/lsm-layers.js`：`materializeL1` 新增 opt-in `writeSide` 参数，启用事件边界切分、`grid.episodeIndex/boundaryReasons/simHash/patternSetHash/spacetime` 与事件 `writeSide` 只读标注；默认路径保持 M0.1.6-1 行为与原哈希。
+- `src/experimental/sleep-batch.js`：`runMinimalSleepCycle`、`LsmSnapshotManager`、`rebuildLsmSnapshot` 新增 `writeSide` 透传参数（默认 `null`）。
+- `src/index.js`：导出写入侧全部公开 API。
+- `src/governance/experiments.js`：`EXP-08`、`EXP-13` 状态更新为 `completed_offline`，里程碑 `M0.1.6-2`。
+- `scripts/check-governance.mjs`：manifest 里程碑/版本更新为 `M0.1.6-2`。
+- `scripts/run-dual-view-ablation.mjs`：升级为 LSM 快照 + 写侧成对诊断（`scenarioToContextLedger` 按 `context_env` 区分 context；`pairSignatureStats` 统计跨语境/同语境签名碰撞成对指标；`buildWriteSideDiagnostics` 检查事件保留、门控不阻断、折叠首末引用、写侧 L1/快照重放与只读；不变量从 6 项扩到 12 项；schema `neuro-dual-view-writeside-contrast/v2`）。
+- `tests/write-side.test.js`（新建，9 用例）：EventBoundarySegmenter 确定性/边界原因；SpacetimeGridEncoder 坐标；PatternSeparator 跨语境签名/注入幂等；PredictionErrorGate 只调 `encoding_gain` 且 ledger append 永不丢失（Kill 回归）；HabituationSensitizationFilter 折叠计数/首末引用/保护信号敏感化/只读；runWriteSidePipeline 确定性/纯函数/零漏记；materializeL1 写侧 opt-in 与默认不变；LsmSnapshotManager 写侧快照重放一致/有效/账本只读；默认 trunk 运行时行为与账本不变。
+- `docs/16-write-side-encoding.md`（新建）：五类模块契约、Kill 回归口径、opt-in L1/快照接线、测试映射、dual-view mock 实测与诚实限制（含 mermaid 图）。
+- `docs/14-rfc-14-lsm-four-layer.md`：L1 切分规则说明默认 scope-run 保留、`writeSide` opt-in 启用 `EventBoundarySegmenter`。
+- `docs/10-chronicle-matrix-governance.md`：附录 B `EXP-08`/`EXP-13` 更新为 `completed_offline`。
+- `PLAN.md`：第 2 节 M0.1.6-2 交付/基线、第 6 节当前位置推进到 M0.1.6-3、第 10 节 Q6 按硬约束落地、第 11 节沿革与文档地图更新。
+- `README.md`、`CHANGELOG.md`、`CHANGELOG-DETAILED.md`：进度、文档索引、命令、实测摘要与诚实限制同步。
+
+### 验证（mock/离线）
+
+- `npm test`：卫生门禁通过；`governance:check` 7 profiles / 30 EXP / 八池不相交，manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:b0f3808d`；30 个测试文件 155 用例全过。
+- `npm run selfcheck:mock`：与 M0.1.6-1 一致（68 实例 / 516 臂 / 7588 探针、29/29 不变量、`fetch` 拦截 0、`Neuro-Exp` 1004/1044）。
+- `npm run struct:ablation`：与 M0.1.6-1 一致（19/19 不变量、四臂通过数不变）。
+- `npm run dualview:ablation`（默认 12 实例）：`Neuro-Exp` 134/144（93.1%）；写侧事件保留 244/244、门控阻断 0、关键事实漏记 0、折叠组 22（首末引用全部匹配）、跨语境签名碰撞率 0.25 -> 0（40 对可配对中 10 -> 0）、同语境碰撞率 0.05 -> 0.05（200 对中 10 -> 10）、写侧 L1/快照重放一致/有效/账本只读 12/12；工程不变量 12/12；`fetch` 拦截 0；在线召回行为差 0pp。
+- 诚实限制：上述结果仅证明确定性、接口结构（门控不阻断/不删除）、折叠指针保留、opt-in 快照重放与签名级离线代理指标成立；不证明真实模型或在线召回收益、机制效力或 Gate 0.1 通过。
+
 ## [M0.1.6-1] - 2026-12-30
 
 - 阶段状态：RFC-14 LSM 四层温冷物化、RFC-15 分层 Merkle 派生指纹、S6 最小睡眠闭环与 `SourceTag` 原语的离线基线，本地提交、未打 Git 标签、未推送远端。默认主干、评分器、剧本与既有 `D`/`E` 计算不变。

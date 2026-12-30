@@ -27,11 +27,11 @@ import { listExperiments } from '../src/governance/experiments.js';
 const profiles = loadArmProfiles();
 const armIds = Object.keys(profiles.byArmId).sort();
 const manifest = buildRunManifest({
-  milestone: 'M0.1.6-1',
+  milestone: 'M0.1.6-2',
   arms: armIds.map((id) => profileToArmSpec(profiles.byArmId[id])),
   evalSpec: { routerMode: 'auto', routerRuleSet: 'v2', budgetTokens: 4096, nativeWindowTokens: 32768 },
   seedPool: GATE01_SEED_POOL,
-  modelClient: { name: 'governance-check', kind: 'mock', version: '0.1.6-1' }
+  modelClient: { name: 'governance-check', kind: 'mock', version: '0.1.6-2' }
 });
 validateRunManifest(manifest);
 assertSeedPoolsDisjoint(

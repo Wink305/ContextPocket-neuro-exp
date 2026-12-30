@@ -162,18 +162,19 @@ export function runMinimalSleepCycle({
   seed = 'sleep-spacing-v1',
   sleepEpoch = 1,
   derivedStore = null,
-  excludeDerivedBy = []
+  excludeDerivedBy = [],
+  writeSide = null
 } = {}) {
   validateEvents(events);
   if (!Number.isSafeInteger(sleepEpoch) || sleepEpoch < 0) {
     throw new ContractValidationError('sleepEpoch must be a non-negative integer');
   }
   const normBudgets = normalizeSleepBudgets(budgets);
-  const fullL1 = materializeL1({ events, derivedStore, excludeDerivedBy });
+  const fullL1 = materializeL1({ events, derivedStore, excludeDerivedBy, writeSide });
   const schedule = scheduleSpacingPriority({ events, logicalNowMs, budgets: normBudgets, seed });
   const selectedSet = new Set(schedule.scheduledEventIds);
   const selectedEvents = events.filter((e) => selectedSet.has(e.id));
-  const scheduledL1 = materializeL1({ events: selectedEvents, derivedStore, excludeDerivedBy });
+  const scheduledL1 = materializeL1({ events: selectedEvents, derivedStore, excludeDerivedBy, writeSide });
   const compactionBudget = normBudgets.compactionOpsBudget;
   const l2 = buildL2({ l1: scheduledL1, maxOps: compactionBudget, config });
   const remainingOps = Math.max(0, compactionBudget - l2.opsUsed);
@@ -236,6 +237,7 @@ export class LsmSnapshotManager {
     vectorProvider = null,
     budgets = DEFAULT_SLEEP_BUDGETS,
     config = DEFAULT_LSM_CONFIG,
+    writeSide = null,
     seed = 'sleep-spacing-v1',
     sleepEpoch = 0
   } = {}) {
@@ -249,6 +251,7 @@ export class LsmSnapshotManager {
     this.vectorProvider = vectorProvider;
     this.budgets = normalizeSleepBudgets(budgets);
     this.config = config;
+    this.writeSide = writeSide;
     this.seed = seed;
     this.sleepEpoch = sleepEpoch;
     this.layeredDerivation = buildLayeredDerivation({
@@ -272,7 +275,7 @@ export class LsmSnapshotManager {
   } = {}) {
     validateEvents(events);
     const nextEpoch = Number.isSafeInteger(sleepEpoch) && sleepEpoch >= 0 ? sleepEpoch : this.sleepEpoch + 1;
-    const l1 = materializeL1({ events, derivedStore, excludeDerivedBy });
+    const l1 = materializeL1({ events, derivedStore, excludeDerivedBy, writeSide: this.writeSide });
     const cycle = runMinimalSleepCycle({
       events,
       logicalNowMs,
@@ -281,7 +284,8 @@ export class LsmSnapshotManager {
       seed: this.seed,
       sleepEpoch: nextEpoch,
       derivedStore,
-      excludeDerivedBy
+      excludeDerivedBy,
+      writeSide: this.writeSide
     });
     const l1Hash = computeL1Hash(l1);
     const l2Hash = computeL2Hash(cycle.l2);
@@ -446,6 +450,7 @@ export function rebuildLsmSnapshot({
   K = KERNEL_CONTRACT_ID,
   budgets = DEFAULT_SLEEP_BUDGETS,
   config = DEFAULT_LSM_CONFIG,
+  writeSide = null,
   seed = 'sleep-spacing-v1',
   logicalNowMs = 0,
   sleepEpoch = 1
@@ -472,6 +477,7 @@ export function rebuildLsmSnapshot({
     vectorProvider,
     budgets,
     config,
+    writeSide,
     seed
   });
   const snapshot = manager.buildCandidate({

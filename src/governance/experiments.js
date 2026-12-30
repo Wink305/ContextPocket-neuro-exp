@@ -87,13 +87,13 @@ export const EXPERIMENT_REGISTRY = Object.freeze({
   'EXP-08': Object.freeze({
     id: 'EXP-08',
     name: '预测误差门控、情景边界切分与模式分离',
-    status: 'planned',
+    status: 'completed_offline',
     milestone: 'M0.1.6-2',
     armIds: Object.freeze([]),
     hypothesis: '写入侧以预测误差调节 encoding_gain、以事件边界切分情景块、以区分性上下文签名抑制跨语境串味，可提升有效记忆密度与 S2 串味指标。',
     primaryMetric: 'S2 cross_subdomain_leak_rate / effective_memory_density_per_1k_tokens',
     guardMetric: 'critical fact omission <= 5% (gate never blocks ledger write); S3 recall parity',
-    stopCondition: '若门控导致关键事实漏记超过 5%，永久限定门控只影响排序/激活权重，不得阻断落盘。'
+    stopCondition: '若门控导致关键事实漏记超过 5%，永久限定门控只影响排序/激活权重，不得阻断落盘。离线工程口径（不证明机制效力或 Gate 0.1 通过）。'
   }),
   'EXP-09': Object.freeze({
     id: 'EXP-09',
@@ -145,13 +145,13 @@ export const EXPERIMENT_REGISTRY = Object.freeze({
   'EXP-13': Object.freeze({
     id: 'EXP-13',
     name: '时空网格编码与习惯化/敏感化门控（SpacetimeGridEncoder / HabituationSensitizationFilter）',
-    status: 'planned',
+    status: 'completed_offline',
     milestone: 'M0.1.6-2',
     armIds: Object.freeze([]),
     hypothesis: '为情景块赋予确定性多尺度逻辑时空坐标，并对高频重复信息做编码折叠、对红线域做敏感度放大，可提升跨情景邻近补召与信噪比。',
     primaryMetric: 'S3 spatiotemporal neighbor recall / effective_memory_density_per_1k_tokens',
     guardMetric: 'critical fact omission <= 5%; ledger write never blocked; zero-fingerprint ratio',
-    stopCondition: '若折叠导致关键事实漏记超阈值，习惯化只保留计数指针，不再折叠索引。'
+    stopCondition: '若折叠导致关键事实漏记超阈值，习惯化只保留计数指针，不再折叠索引。离线工程口径（不证明机制效力或 Gate 0.1 通过）。'
   }),
   'EXP-14': Object.freeze({
     id: 'EXP-14',

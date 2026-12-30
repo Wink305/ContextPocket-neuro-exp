@@ -4,6 +4,15 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [M0.1.6-2] - 2026-12-30
+
+- 阶段状态：写入侧 opt-in 基线落地（本地提交、未打 Git 标签、未推送远端）。所有新能力为独立离线模块，不接入默认在线召回/写入路径，不改变默认主干、评分器、剧本与既有 `D`/`E` 计算；mock 结果不构成机制效力或 Gate 0.1 通过证明。
+- **写入侧模块（`src/experimental/write-side.js`，EXP-08/EXP-13）**：`EventBoundarySegmenter`（scope/tool_kind/jaccard/supersession 边界，正反序确定性、事件全覆盖）；`PredictionErrorGate`（预测误差只调 `encoding_gain`，固定 `writeAllowed: true`/`ledgerWriteBlocked: false`，永不阻断落盘）；`PatternSeparator`（`ctx_<12hex>` 上下文签名、`baseSignature`/`patternSignature`、幂等注入 `injectPatternContext`）；`SpacetimeGridEncoder`（多尺度逻辑时间格 + `seqCell` + `gridHash`）；`HabituationSensitizationFilter`（重复组折叠保留 `count/firstRef/lastRef/eventIds`，`sourceTag` 封顶 `NREM_ABSTRACT`，红线/失败/覆盖信号敏感化不折叠，`ledgerDeletes=0`/`writesBlocked=0`）；`runWriteSidePipeline` 只读总流水线与零阻断/零漏记指标。
+- **opt-in 接线**：`materializeL1({ writeSide })` 启用事件边界切分、`grid.spacetime` 与每事件 `writeSide` 标注；`runMinimalSleepCycle`/`LsmSnapshotManager`/`rebuildLsmSnapshot` 透传 `writeSide`；未传时默认 L1/快照与 M0.1.6-1 完全一致。`src/index.js` 导出全部新 API。
+- **治理与评测**：`EXP-08`、`EXP-13` 更新为 `completed_offline`；`docs/10` 附录 B 同步；新增 `docs/16-write-side-encoding.md`（含 mermaid 架构图与契约/Kill 回归/成对指标口径）；`scripts/run-dual-view-ablation.mjs` 扩展为 LSM 快照 + 写侧成对诊断（schema `neuro-dual-view-writeside-contrast/v2`，里程碑 `M0.1.6-2`）；`scripts/check-governance.mjs` 里程碑/版本更新为 `M0.1.6-2`；`PLAN.md` 第 2/6/10/11 节与 `README.md` 同步。
+- **实测（mock/离线，仅工程事实）**：`npm test` 30 个测试文件 155 用例全过（新增 `tests/write-side.test.js` 9 用例）；`governance:check` 7 profiles / 30 EXP / 八池不相交，manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:b0f3808d`；默认 `selfcheck:mock` 与 `struct:ablation` 不变量与通过数不变；`dualview:ablation` 12 实例 `Neuro-Exp` 134/144（93.1%），写侧事件保留 244/244、阻断 0、漏记 0、折叠组 22 且首末引用全部匹配、跨语境签名碰撞率 0.25 -> 0（同语境 0.05 -> 0.05，成对离线代理指标）、写侧 L1/快照重放一致/有效/账本只读 12/12、工程不变量 12/12、`fetch` 拦截 0、在线召回行为差 0pp。
+- **诚实限制**：写入侧未接入默认在线路径；跨语境签名碰撞率变化只是离线 sparseKeys 签名代理，不代表在线召回串味下降；门控零阻断/零漏记是接口结构保证，不证明真实分布收益；`EXP-09`～`EXP-12`、`EXP-14`～`EXP-30` 仍为 `planned`，`S3 hard` 仍 `2/7×2`（未破冰）；mock/离线结果不构成机制效力、真实 LLM 收益或 Gate 0.1 通过证据。
+
 ## [M0.1.6-1] - 2026-12-30
 
 - 阶段状态：RFC-14 LSM 四层温冷物化 + RFC-15 分层 Merkle 派生指纹 + S6 最小睡眠闭环 + `SourceTag` 血缘原语的离线基线落地（本地提交、未打 Git 标签、未推送远端）。全部新能力为独立 opt-in 离线模块，不接入默认运行时召回/写入侧，不改变默认主干、评分器、剧本与既有 `D`/`E` 计算；mock 结果不构成机制效力或 Gate 0.1 通过证明。

@@ -37,7 +37,7 @@ flowchart LR
 ### 2.2 L1 高保真情景层（零原地修改）
 
 - schema：`lsm-l1/v1`；`materializeL1({ events, derivedStore, excludeDerivedBy })`。
-- 最小切分规则（M0.1.6-1 基线）：连续同 `scope = (project_id, branch_id, perspective_id)` 的账本事件组成一个不可变情景块；完整 `EventBoundarySegmenter` 在 M0.1.6-2 接替。
+- 切分规则：`materializeL1({ events, derivedStore, excludeDerivedBy, writeSide })` 未传 `writeSide`（默认）时保留 M0.1.6-1 最小规则——连续同 `scope = (project_id, branch_id, perspective_id)` 的账本事件组成不可变块；传入 `writeSide`（`{}` 或配置对象）时启用 M0.1.6-2 `EventBoundarySegmenter`，按 `stream_start / scope_change / tool_kind_shift / jaccard_distance / supersession` 切分，并写入时空坐标、边界原因与写侧标注（见 `docs/16-write-side-encoding.md`）。默认规则不变以保证既有快照与主干零变化。
 - 块结构：`blockId = l1b_<sha256前16>`、`scope`、`seqRange`、`grid`（`project_id/branch_id/perspective_id/seqFrom/seqTo/simTimeFrom/simTimeTo`）、`events` 记录（`eventId/seq/recordedSimTime/kind/trustTier/signalSource/sparseKeys/content/parentIds/derivedFrom/sourceTag/eventHash/derivedTags`）。
 - `derivedTags` 来自 DerivedStore 中的 tag，并按 `excludeDerivedBy` 段前缀规则过滤；事件原文不改写。
 - 层哈希：`computeL1Hash(l1) = sha256(stableStringify({ schema: 'lsm-l1-hash/v1', blocks }))`。
@@ -103,7 +103,7 @@ sequenceDiagram
 
 ## 5. 兼容与迁移
 
-- **默认主干零变化**：LSM/S6 全部为独立 opt-in 模块，不接入 `MemoryRuntime` 默认路径、不改变 `harness/` 默认臂、默认 `vectorProvider = null`、现有 `D`/`E` 口径不变。
+- **默认主干零变化**：LSM/S6 与 M0.1.6-2 写入侧模块全部为独立 opt-in 模块，不接入 `MemoryRuntime` 默认路径、不改变 `harness/` 默认臂、默认 `vectorProvider = null`、现有 `D`/`E` 口径不变。
 - **数据迁移**：无新账本字段、无账本格式变更（`L1.0` 不变）；L1–L3 均可从既有固定 WAL 重放重建，无需迁移脚本。升级层断代数只需重建快照（`D` 变化或层实现变更导致旧快照失效）。
 - **RFC-14 修订**：`docs/12` 双视图口径已被本文件替代；`EXP-07` 的“双视图”按本文件执行。
 

@@ -16,6 +16,10 @@ import {
   deriveSourceTag,
   ledgerEventSourceTag
 } from '../experimental/source-tag.js';
+import {
+  normalizeWriteSideConfig,
+  runWriteSidePipeline
+} from '../experimental/write-side.js';
 
 export const L0_MEMTABLE_SCHEMA = 'lsm-l0/v1';
 export const L1_SCHEMA = 'lsm-l1/v1';
@@ -110,8 +114,8 @@ function collectDerivedTagsByEvent(derivedStore, excludeDerivedBy) {
   return byEvent;
 }
 
-function l1EventRecord(e, tags = []) {
-  return {
+function l1EventRecord(e, tags = [], writeSide = null) {
+  const record = {
     eventId: e.id,
     seq: e.seq,
     recordedSimTime: e.recorded_sim_time,
@@ -126,18 +130,83 @@ function l1EventRecord(e, tags = []) {
     eventHash: hashOf(e),
     derivedTags: tags
   };
+  if (writeSide !== null) {
+    record.writeSide = {
+      contextDiscriminator: writeSide.contextDiscriminator,
+      patternSignature: writeSide.patternSignature,
+      baseSignature: writeSide.baseSignature,
+      injectedSparseKey: writeSide.injectedSparseKey,
+      spacetime: writeSide.spacetime,
+      predictionError: writeSide.gateDecision.predictionError,
+      encodingGainMultiplier: writeSide.gateDecision.encodingGainMultiplier,
+      recommendedEncodingGain: writeSide.gateDecision.recommendedEncodingGain,
+      habituationAction: writeSide.habituation.action,
+      habituationRepetitionCount: writeSide.habituation.repetitionCount,
+      habituationMultiplier: writeSide.habituation.sensitivityMultiplier,
+      combinedEncodingGain: writeSide.combinedEncodingGain,
+      writeAllowed: true,
+      ledgerWriteBlocked: false
+    };
+  }
+  return record;
 }
 
 /**
  * L1: immutable episodic blocks with spacetime grid coordinates.
- * Minimal boundary rule for M0.1.6-1: contiguous same-scope runs form a block
- * (the full EventBoundarySegmenter arrives in M0.1.6-2). Never mutates events.
+ * Default (writeSide=null) keeps the M0.1.6-1 minimal boundary rule: contiguous
+ * same-scope runs form a block. Passing a writeSide config opts into the full
+ * EventBoundarySegmenter + PatternSeparator + SpacetimeGridEncoder +
+ * PredictionErrorGate + HabituationSensitizationFilter annotations; input
+ * events are never mutated and no write is ever blocked.
  */
-export function materializeL1({ events, derivedStore = null, excludeDerivedBy = [] } = {}) {
+export function materializeL1({ events, derivedStore = null, excludeDerivedBy = [], writeSide = null } = {}) {
   const excludes = normalizeExclude(excludeDerivedBy);
   if (!Array.isArray(events)) throw new ContractValidationError('events must be an array');
   const tagsByEvent = collectDerivedTagsByEvent(derivedStore, excludes);
   const sorted = [...events].sort((a, b) => (a.seq - b.seq) || utf8Compare(a.id, b.id));
+  if (writeSide !== null && writeSide !== undefined && writeSide !== false) {
+    const cfg = normalizeWriteSideConfig(writeSide === true ? {} : writeSide);
+    const pipeline = runWriteSidePipeline({ events: sorted, config: cfg });
+    const annotationById = new Map(pipeline.events.map((a) => [a.eventId, a]));
+    const eventById = new Map(sorted.map((e) => [e.id, e]));
+    const frozenBlocks = pipeline.blocks.map((block) => {
+      const records = block.eventIds
+        .map((id) => l1EventRecord(eventById.get(id), tagsByEvent.get(id) || [], annotationById.get(id) || null))
+        .sort((a, b) => a.seq - b.seq);
+      const core = {
+        scope: block.scope,
+        seqRange: { from: records[0].seq, to: records[records.length - 1].seq },
+        grid: {
+          project_id: block.scope.project_id,
+          branch_id: block.scope.branch_id,
+          perspective_id: block.scope.perspective_id,
+          seqFrom: records[0].seq,
+          seqTo: records[records.length - 1].seq,
+          simTimeFrom: records[0].recordedSimTime,
+          simTimeTo: records[records.length - 1].recordedSimTime,
+          episodeIndex: block.episodeIndex,
+          boundaryReasons: block.boundaryReasons,
+          simHash: block.simHash,
+          patternSetHash: block.patternSetHash,
+          spacetime: {
+            contextDiscriminator: block.contextDiscriminator,
+            coordinateFrom: block.spacetimeFrom,
+            coordinateTo: block.spacetimeTo,
+            gridHash: block.gridHash,
+            scalesMs: cfg.gridScalesMs
+          }
+        },
+        events: records
+      };
+      return { blockId: shortId('l1b', core), ...core };
+    });
+    return deepCloneFrozen({
+      schema: L1_SCHEMA,
+      blockCount: frozenBlocks.length,
+      eventCount: sorted.length,
+      blocks: frozenBlocks
+    });
+  }
   const blocks = [];
   let current = null;
   for (const e of sorted) {
