@@ -131,6 +131,7 @@ M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网�
 - `docs/17-anti-plastic-calibration.md`：反塑料五层校准体系（L1 工程不变量/L2 合成基准/L3 隐藏留出/L4 真实模型离线/L5 真实任务端到端）、B1–B5 强基线、反作弊铁律、自校验边界与角色隔离。
 - `docs/18-multi-agent-event-reservation.md`：多 Agent/子 Agent/多会话团队记忆的 `memory-event/v1` 预留字段、四层可见性边界、集体幻觉防火墙与 Handoff 胶囊。
 - `docs/19-rfc-12-computer-use-boundary.md`：RFC-12 Computer-Use/Skydive 边界修正案（离散语义边界事件、TTL BlobStore、`UNTRUSTED_SCREEN_OBS`、5 个前瞻抽象，不实现 `SkydiveBridgeAdapter`）。
+- `docs/20-component-naming-versioning.md`：组件命名与独立升级治理定稿（复用 RFC-15 `namespace/name@semver`，0.1.x 组件注册表、`alpha→beta→rc→stable` 生命周期、版本升级/合并/默认启用三动作解耦、`E` 与锁定清单约束；旧 `mod.*` 仅作历史别名）。
 
 ## 运行时与开发环境
 

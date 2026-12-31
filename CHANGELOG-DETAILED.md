@@ -4,6 +4,22 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [2026-12-31 组件命名与独立升级设计定稿] - 2026-12-31
+
+- 阶段状态：治理/文档层定稿（本地提交、未打 Git 标签、未推送远端）。不新增或修改运行时模块、profile、EXP 行政状态、评分器、剧本与默认臂，既有 `D`/`E` 与运行指纹不变。
+
+### 新增/修改文件
+
+- `docs/20-component-naming-versioning.md`（新建）：组件命名与独立升级治理定稿；复用 RFC-15 `<namespace>/<name>@<MAJOR>.<MINOR>.<PATCH>` 唯一规范主键，保留 `write`/`recall`/`workspace`/`sleep`/`eval`/`baseline`/`gate`/`adapter` 八个当前命名空间，登记现有与 0.1.x 计划组件（含改名 `write/prediction_error_gain`、`write/habituation_fold`、`sleep/offline_consolidation`、`workspace/reconsolidation_proposer`、`recall/offline_lexical_hash_provider`）；生命周期收敛为 `alpha→beta→rc→stable` 四阶段，`canary` 仅指受限 opt-in 实验臂回归；状态与 stage 正交；不新增 `components.lock.json`；版本升级、合并 main、默认启用三动作解耦；派生组件进 `D_root`，`eval`/`baseline`/影响评分的 `gate` 只记 `runManifest.evalComponents`，其改动必须升 `E` 并重签 `eval/LOCKFILE.sha256`；`deferred`/0.2 冻结/`dropped` 条目不预分配组件 ID；0.1.x 模块在 Gate 0.1 前保持 `0.x.y`。
+- `docs/10-chronicle-matrix-governance.md`：模块命名规则改为指向 `docs/20`，旧 `mod.*` 降为历史别名并保留 `ContextCueAnchor` 映射示例，运行期 `name` 不变。
+- `PLAN.md`：第 5 节新增组件命名与独立升级治理摘要，第 11 节更新文档地图与 2026-12-31 组件命名设计沿革（未追加修订节）。
+- `README.md`、`CHANGELOG.md`：同步文档索引与治理层更新摘要。
+
+### 验证（文档/治理层）
+
+- 仅文档变更，不触及运行时源码、评分器、剧本、默认臂与既有 `D`/`E`；后续运行 `npm test` 确认卫生门禁、治理检查与既有测试基线不变。
+- 组件注册表机检、`governance:check` 集成与 `runManifest.components`/`evalComponents` 字段实现排在 M0.1.6-3 验收底座之后或同步收口，本轮不声称已实现。
+
 ## [2026-12-31 红队评审采纳] - 2026-12-31
 
 - 阶段状态：外部红队评审（反塑料校准与收敛）的规划/治理层采纳（本地提交、未打 Git 标签、未推送远端）。本轮为纯规划/治理层，不新增或修改运行时模块、评分器、剧本与默认臂，既有 `D`/`E` 与运行指纹不变。

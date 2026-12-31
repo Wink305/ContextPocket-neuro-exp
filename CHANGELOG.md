@@ -4,6 +4,14 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [2026-12-31 组件命名与独立升级设计定稿] - 2026-12-31
+
+- 阶段状态：治理/文档层定稿（本地提交、未打 Git 标签、未推送远端）。不新增或修改运行时模块、profile、EXP 行政状态、评分器、剧本与默认臂，既有 `D`/`E` 与运行指纹不变。
+- **统一命名**：新增 `docs/20-component-naming-versioning.md`，复用 RFC-15 的 `<namespace>/<name>@<MAJOR>.<MINOR>.<PATCH>` 作为唯一组件规范引用；旧 `docs/10` 的 `mod.*` 改为历史别名（示例 `mod.recall.cue_anchor@v0.1` → `recall/context_cue_anchor@0.1.0`），不再引入 `cp.*` 第三套体系。
+- **组件注册表与边界**：登记 `write`/`recall`/`workspace`/`sleep`/`eval`/`baseline`/`gate` 七个命名空间下的 0.1.x 现有与计划组件（含 `write/prediction_error_gain`、`write/habituation_fold`、`sleep/offline_consolidation`、`workspace/reconsolidation_proposer`、`recall/offline_lexical_hash_provider` 等改名）；账本/schema/时钟/重放/SourceTag/DerivedStore/BM25/ProposalArbiter 等内核基础件不单列组件，归 `L`/`K` 协议；`deferred`、0.2/0.3 冻结与 `dropped` 条目暂不分配组件 ID。
+- **生命周期与升级**：收敛为 `alpha→beta→rc→stable` 四阶段，`canary` 仅指受限 opt-in 实验臂回归而非版本阶段/线上灰度；状态与 stage 正交；不新增 `components.lock.json`；版本升级、合并 main、默认启用三动作解耦；派生组件进入 `D_root`，`eval`/`baseline`/影响评分的 `gate` 只记 `runManifest.evalComponents`，改动必须升 `E` 并重签 `eval/LOCKFILE.sha256`；0.1.x 认知模块在 Gate 0.1 前保持 `0.x.y`。
+- **实施边界**：本轮仅文档与 `docs/10`/`PLAN.md`/`README.md` 同步；组件注册表机检、`governance:check` 集成与 `runManifest.components`/`evalComponents` 排在 M0.1.6-3 验收底座之后或同步收口，不阻塞主线。
+
 ## [2026-12-31 红队评审采纳] - 2026-12-31
 
 - 阶段状态：外部红队评审（反塑料校准与收敛）的规划/治理层采纳（本地提交、未打 Git 标签、未推送远端）。不新增或修改运行时模块、评分器、剧本与默认臂，既有 `D`/`E` 与运行指纹不变；`EXP-25`～`30` 等仍为注册表历史条目（`dropped`），不代表已实现。

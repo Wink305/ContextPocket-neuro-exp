@@ -76,7 +76,7 @@
 | `Qx` | 决策问题 | 保留 |
 | `M0.1.x` | 里程碑 | 保留 |
 
-模块命名采用 `mod.<domain>.<mechanism>@v<major>.<minor>`，`<domain>` 枚举为 `ledger | gate | boundary | index | recall | retro | reconsol | sleep | compile`。例如 `ContextCueAnchor` 的治理名为 `mod.recall.cue_anchor@v0.1`，其 `ProposalArbiter` 描述符 `name` 仍为 `ContextCueAnchor` 以保持冻结契约兼容。
+模块与组件的规范命名自 2026-12-31 起以 `docs/20-component-naming-versioning.md` 为准：复用 RFC-15 的 `<namespace>/<name>@<MAJOR>.<MINOR>.<PATCH>`，仅覆盖可独立启用/禁用的组件（`write | recall | workspace | sleep | eval | baseline | gate`）；内核基础件归 `L`/`K` 协议，文档归 RFC 与 Git。旧 `mod.<domain>.<mechanism>@v<major>.<minor>` 仅作历史别名，不再用于新代码与报告；映射示例：`mod.recall.cue_anchor@v0.1` → `recall/context_cue_anchor@0.1.0`（其 `ProposalArbiter` 描述符 `name` 仍为 `ContextCueAnchor` 以保持冻结契约兼容）。
 
 实验注册表要求每个 `EXP-xx` 在实现前登记：假设、主指标、反向/保护指标、停止条件、关联实验臂、里程碑。未登记的实验不得进入默认臂集合。
 
