@@ -45,7 +45,18 @@ assertSeedPoolsDisjoint(
   PROCEDURAL_HABIT_SEED_POOL
 );
 
+const experiments = listExperiments();
+for (const exp of experiments) {
+  if (!exp.strongBaselineTarget || !exp.placeboControl || !exp.killCriteria) {
+    throw new Error(`experiment ${exp.id} missing acceptance fields (strongBaselineTarget/placeboControl/killCriteria)`);
+  }
+}
+const statusCounts = experiments.reduce((acc, exp) => {
+  acc[exp.status] = (acc[exp.status] || 0) + 1;
+  return acc;
+}, {});
+
 console.log(`[governance] profiles=${profiles.files.length} (${armIds.join(', ')})`);
-console.log(`[governance] experiments=${listExperiments().length}`);
+console.log(`[governance] experiments=${experiments.length} (${Object.entries(statusCounts).map(([k, v]) => `${k}:${v}`).sort().join(', ')})`);
 console.log('[governance] seed pools disjoint: gate01 / router-diagnostic / structure-ablation / semantic-bridge / dual-view / source-immune / spacing-compaction / procedural-habit');
 console.log(`[governance] manifest: ${formatManifestShort(manifest)}`);

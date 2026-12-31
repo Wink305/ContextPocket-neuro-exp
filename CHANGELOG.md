@@ -4,6 +4,15 @@
 
 本仓库为纯实验线，不发布正式 GitHub Release 或 npm 包；已发版本条目标注对应 Git 标签，未打标签的开发里程碑如实注明本地提交状态。
 
+## [2026-12-31 红队评审采纳] - 2026-12-31
+
+- 阶段状态：外部红队评审（反塑料校准与收敛）的规划/治理层采纳（本地提交、未打 Git 标签、未推送远端）。不新增或修改运行时模块、评分器、剧本与默认臂，既有 `D`/`E` 与运行指纹不变；`EXP-25`～`30` 等仍为注册表历史条目（`dropped`），不代表已实现。
+- **评审存档与新增文档**：`references/2026-12-31-gemini-redteam-review.md`（原文存档）；`docs/17-anti-plastic-calibration.md`（五层校准、B1–B5 强基线含 B3 `BM25+StateTable`、安慰剂/LOO/统计/失败披露铁律、自校验边界与角色隔离）；`docs/18-multi-agent-event-reservation.md`（多 Agent/子会话字段预留、四层可见性、集体幻觉防火墙、Handoff 胶囊）；`docs/19-rfc-12-computer-use-boundary.md`（Computer-Use/Skydive 边界修正：离散语义边界事件、TTL BlobStore、`UNTRUSTED_SCREEN_OBS`、5 个前瞻抽象，不实现 `SkydiveBridgeAdapter`）。
+- **PLAN.md 同步裁剪**：新增 2.4 评审采纳结论；第 1 节新增“先证伪后扩展”硬约束；第 3 节 4 维调质降级为 `retrievalBreadth`/`conflictStrictness` 两开关，原语锁 5+1；第 4 节裁剪模块矩阵，`EXP-25`～`30` 标 dropped；第 5 节写入反塑料校准与强基线；第 6 节路线重排为 M0.1.6-3 止血与验收底座、M0.1.6-4 极简收敛（FOK 校准 + MMR + 多 Agent/双时间预留字段）、M0.1.7 第一轮真实 LLM 评测（原 M0.1.8 前移）、M0.1.8 条件补强；第 7 节补两条反塑料 Kill Criteria；第 10 节拍板 Q3（不扩原语）/Q4（RFC-16 极简 0.2）/Q5（`compactionOpsBudget` 进、负荷指数删）/Q7（Bridge Graph 落 L2）/Q8（微型模型按 RFC-13 登记、0.1.x 暂停新参数化模型）；第 11 节记录沿革并补 E 回复采纳映射，未追加修订节。
+- **治理登记**：`src/governance/experiments.js` 为全部 EXP 补充 `strongBaselineTarget`/`placeboControl`/`killCriteria` 验收字段；EXP-09/15 限定 Structural-Hard 并改到 M0.1.6-3；EXP-10/17 收敛到 M0.1.6-4；EXP-11/12 延后至 M0.1.8-conditional；EXP-14/16/18 延后至 post-Gate-0.1；EXP-19/22 延后到 0.2；EXP-21 改 `dropped`（并入工作台编译出口断言）；EXP-25～30 改 `dropped`。`scripts/check-governance.mjs` 校验验收字段并输出状态计数（30 EXP：completed 2、completed_offline 7、planned 7、deferred 7、dropped 7）；`tests/governance.test.js` 增加验收字段与状态断言；`docs/10` 附录 B 与 `docs/13` 顶部覆盖说明同步。
+- **实测（静态/治理层）**：`npm test` 卫生门禁 105 文件通过，30 个测试文件 155 用例全过；`governance:check` 7 profiles / 30 EXP / 八池不相交 / manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:b0f3808d`（与 M0.1.6-2 一致）；未新增运行时实现，未执行真实模型评测。
+- **诚实限制**：本轮只完成评审采纳、规划裁剪与治理字段校验，M0.1.6-3/4、验收门禁脚本（B3、安慰剂、隐藏集锁、变异测试）、真实评测与多 Agent 运行时均未实现；`dropped`/`deferred` 条目仅保留登记历史；mock/离线结果仍不构成机制效力或 Gate 0.1 通过证明。
+
 ## [M0.1.6-2] - 2026-12-30
 
 - 阶段状态：写入侧 opt-in 基线落地（本地提交、未打 Git 标签、未推送远端）。所有新能力为独立离线模块，不接入默认在线召回/写入路径，不改变默认主干、评分器、剧本与既有 `D`/`E` 计算；mock 结果不构成机制效力或 Gate 0.1 通过证明。

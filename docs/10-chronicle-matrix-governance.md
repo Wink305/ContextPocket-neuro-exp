@@ -159,7 +159,7 @@
 | — | — | C-17 | CON-17 |
 | — | — | C-18 | CON-18 |
 
-## 附录 B：EXP 注册表（当前）
+## 附录 B：EXP 注册表（当前，2026-12-31 红队评审后）
 
 | 编号 | 名称 | 状态 | 里程碑 | 实验臂 |
 |---|---|---|---|---|
@@ -168,30 +168,34 @@
 | EXP-03 | 事件边界与 Open-Effect 表 | completed_offline | M0.1.5-4 | `Exp-OpenEffect`、`Exp-NoRetro` |
 | EXP-04 | ContextCueAnchor 最小版 | completed_offline | M0.1.5-4 | `Exp-CueAnchor` |
 | EXP-05 | Exp-Reconsolidate 离线预研 | completed_offline | M0.1.5-4 | `Exp-Reconsolidate` |
-| EXP-06 | 向量提供器契约与离线参考实现 | completed_offline | M0.1.5-6 | 待定 |
+| EXP-06 | 向量提供器契约与离线参考实现 | completed_offline | M0.1.5-6 | — |
 | EXP-07 | LSM 四层温冷物化、S6 最小睡眠闭环与 SourceTag 血缘 | completed_offline | M0.1.6-1 | 离线模块直测（dual-view 池对照脚本） |
 | EXP-08 | 预测误差门控、情景边界切分与模式分离 | completed_offline | M0.1.6-2 | 离线模块直测（dual-view 池对照脚本） |
-| EXP-09 | 离线桥接图与在线模式补全 | planned | M0.1.6-3 | 待定 |
-| EXP-10 | 全局调制、工作记忆门控、证据缺口检测与预取 | planned | M0.1.6-4 | 待定 |
-| EXP-11 | 资格迹延迟归因与再巩固索引 | planned | M0.1.7-2 | 待定 |
-| EXP-12 | 假设真值依赖网（ATMS 轻量版） | planned | M0.1.7-1 | 待定 |
-| EXP-13 | 时空网格编码与习惯化/敏感化门控 | completed_offline | M0.1.6-2 | 离线模块直测（dual-view 池对照脚本） |
-| EXP-14 | 熟悉感/回忆双轨召回 | planned | M0.1.6-3 | 待定 |
-| EXP-15 | 编码特异性语境对齐 | planned | M0.1.6-3 | 待定 |
-| EXP-16 | 来源监控与记忆免疫 | planned | M0.1.7-1 | 待定 |
-| EXP-17 | 侧抑制与提取竞争仲裁 | planned | M0.1.6-4 | 待定 |
-| EXP-18 | 间隔效应与优先经验回放调度 | planned | M0.1.7-2 | 待定 |
-| EXP-19 | 图式+差量记忆重构汇编 | planned | M0.1.7-3 | 待定 |
-| EXP-20 | 程序性微技能编译 | planned | 0.2 | 待定 |
-| EXP-21 | 前扣带错误监控审计 | planned | M0.1.6-4 | 待定 |
-| EXP-22 | 社会认知视角水位 | planned | 0.2 | 待定 |
-| EXP-23 | VibeCoding 卡带与 CodexBridgeAdapter | planned | 0.2 | 待定 |
-| EXP-24 | 学术研究卡带 | planned | 0.3 | 待定 |
-| EXP-25 | 稳态缩放与记忆负荷指数 | planned | 0.2 | 待定 |
-| EXP-26 | 节律睡眠编排与微巩固 | planned | 0.2 | 待定 |
-| EXP-27 | 结构映射类比迁移引擎 | planned | 0.3 | 待定 |
-| EXP-28 | 自传体叙事与时间自我 | planned | 0.3 | 待定 |
-| EXP-29 | 分形多时间尺度索引 | planned | 0.2 | 待定 |
-| EXP-30 | 元治理与架构自省 | planned | 0.2 | 待定 |
+| EXP-09 | 离线桥接图与在线结构补全（Bridge-IR / CrossEpisodeLinker / PatternCompleter，仅 Structural-Hard） | planned | M0.1.6-3 | 待定（须对 B3 + 安慰剂） |
+| EXP-10 | FOK 校准与紧预算工作记忆门控（ECE/Brier + 弃答收益） | planned | M0.1.6-4 | 待定（须对 B3 + 安慰剂） |
+| EXP-11 | 资格迹延迟归因与再巩固索引 | deferred | M0.1.8-conditional | 待真实失败案例触发 |
+| EXP-12 | 假设真值依赖网（ATMS 轻量版） | deferred | M0.1.8-conditional | 待真实失败案例触发 |
+| EXP-13 | 时空网格编码与习惯化/敏感化门控（SpacetimeGridEncoder / HabituationSensitizationFilter） | completed_offline | M0.1.6-2 | 离线模块直测（dual-view 池对照脚本） |
+| EXP-14 | 熟悉感/回忆双轨召回（FamiliaritySketchProbe） | deferred | post-Gate-0.1 | 不排期 |
+| EXP-15 | 编码特异性语境对齐（EncodingSpecificityMatcher，仅 Structural-Hard） | planned | M0.1.6-3 | 待定（须对 B3 + 打乱签名安慰剂） |
+| EXP-16 | 来源监控与记忆免疫（SourceMonitoringVerifier / MemoryImmuneSentinel） | deferred | post-Gate-0.1 | 不排期 |
+| EXP-17 | 侧抑制与提取竞争仲裁（LateralInhibitionArbiter，MMR） | planned | M0.1.6-4 | 待定（须对 B3 + 安慰剂） |
+| EXP-18 | 间隔效应与优先经验回放调度（SpacingPriorityScheduler） | deferred | post-Gate-0.1 | 不排期（0.1.x 固定 S6 批次） |
+| EXP-19 | 图式+差量记忆重构汇编（ReconstructiveMemoryAssembler） | deferred | 0.2 | 不排期 |
+| EXP-20 | 程序性微技能编译（ProceduralSkillCompiler / HabitPolicy） | planned | 0.2 | 门禁后启动 |
+| EXP-21 | 前扣带错误监控审计（ErrorMonitoringAuditor） | dropped | merged-into-core | 并入编译出口断言 |
+| EXP-22 | 社会认知视角水位（PerspectiveEpistemicLedger） | deferred | 0.2 | 不排期 |
+| EXP-23 | VibeCoding 卡带与 CodexBridgeAdapter（RFC-16 首发场景） | planned | 0.2 | 门禁后启动 |
+| EXP-24 | 学术研究卡带 | planned | 0.3 | 门禁后启动 |
+| EXP-25 | 稳态缩放与记忆负荷指数 | dropped | dropped | 已删除 |
+| EXP-26 | 昼夜/超日节律睡眠编排与微巩固 | dropped | dropped | 已删除 |
+| EXP-27 | 结构映射类比迁移引擎 | dropped | dropped | 已删除 |
+| EXP-28 | 自传体叙事与时间自我 | dropped | dropped | 已删除 |
+| EXP-29 | 分形多时间尺度索引 | dropped | dropped | 已删除 |
+| EXP-30 | 元治理与架构自省 | dropped | dropped | 已删除 |
 
-架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围、模块矩阵与修订后的里程碑路线见 `docs/12-architecture-direction-v2.md`。架构方向 v3（LSM 四层温冷物化、双轨召回、七原语、四维调质总线、七子系统联邦）、场景卡带生态与 v4 扩展（稳态与节律、类比迁移与自传体自我、元治理与架构自省）见 `docs/13-architecture-v3-ecosystem-v4-expansion.md`；v3 采纳后 `EXP-07` 的“双视图”按 `docs/14-rfc-14-lsm-four-layer.md`（RFC-14）修订为 LSM 四层物化，`docs/15-rfc-15-layered-merkle.md`（RFC-15）新增分层 Merkle 派生指纹；`EXP-07` 已在 M0.1.6-1 以离线方式完成（`completed_offline`，不构成机制效力或 Gate 0.1 通过证明）；`EXP-08`/`EXP-13` 在 M0.1.6-2 以离线 opt-in 写入侧模块完成（`completed_offline`，见 `docs/16-write-side-encoding.md`），EXP-09～EXP-12 与 EXP-14～EXP-30 均为规划登记，未实现。
+每个 EXP 在注册表中必须包含 `strongBaselineTarget`、`placeboControl`、`killCriteria` 验收字段（`scripts/check-governance.mjs` 机检）；`dropped`/`deferred` 条目保留历史，不进入默认臂集合、不排期。
+
+2026-12-31 红队评审（`references/2026-12-31-gemini-redteam-review.md`，采纳摘要见 `PLAN.md` 2.4/4/10 节与 `docs/17`～`docs/19`）后：`EXP-25`～`EXP-30` 全部 `dropped`；`EXP-21` 与 `EpistemicGapDetector` 合并为核心能力；`EXP-11`/`12` 延后至 M0.1.8 条件补强；`EXP-14`/`16`/`18` 延后至 post-Gate 0.1；`EXP-19`/`22` 延后到 0.2；`EXP-09`/`15` 限定 Structural-Hard 并须打胜 B3 与安慰剂；`EXP-10`/`17` 收敛为 FOK 校准与 MMR 瞬时侧抑制。0.1.x 原语锁定为 `GateDecision`/`GraphPatch`/`HardFilter`/`CandidateSet`/`DiagnosticNote`/`SourceTag`（5+1）；`HabitPolicy` 延后 0.2，`CounterfactualBranch`/`ControlIntent` 取消。
+
+架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围见 `docs/12-architecture-direction-v2.md`。架构方向 v3 与 v4 扩展的原始设计见 `docs/13-architecture-v3-ecosystem-v4-expansion.md`（历史依据，2026-12-31 评审后模块与路线以 `PLAN.md` 第 2.4/4/6 节为准）。`EXP-07` 已在 M0.1.6-1 以离线方式完成（`completed_offline`，不构成机制效力或 Gate 0.1 通过证明）；`EXP-08`/`EXP-13` 在 M0.1.6-2 以离线 opt-in 写入侧模块完成（`completed_offline`，见 `docs/16-write-side-encoding.md`）；其余所有 `planned`/`deferred` 条目均未实现，真实模型评测尚未开始。

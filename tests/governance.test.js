@@ -183,8 +183,13 @@ test('experiment registry records hypothesis, metrics and stop condition for eve
     assert.match(exp.id, /^EXP-\d{2}$/);
     assert.ok(exp.name && exp.status && exp.milestone);
     assert.ok(exp.hypothesis && exp.primaryMetric && exp.guardMetric && exp.stopCondition);
+    assert.ok(exp.strongBaselineTarget && exp.placeboControl && exp.killCriteria);
     assert.ok(Array.isArray(exp.armIds));
   }
+  assert.equal(EXPERIMENT_REGISTRY['EXP-25'].status, 'dropped');
+  assert.equal(EXPERIMENT_REGISTRY['EXP-30'].status, 'dropped');
+  assert.equal(getExperiment('EXP-09').status, 'planned');
+  assert.equal(getExperiment('EXP-21').status, 'dropped');
   assert.ok(getExperiment('EXP-03').armIds.includes('Exp-OpenEffect'));
   assert.throws(() => getExperiment('EXP-99'), /unknown experiment id/);
 });

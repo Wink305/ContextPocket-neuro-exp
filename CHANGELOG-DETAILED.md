@@ -4,6 +4,35 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [2026-12-31 红队评审采纳] - 2026-12-31
+
+- 阶段状态：外部红队评审（反塑料校准与收敛）的规划/治理层采纳（本地提交、未打 Git 标签、未推送远端）。本轮为纯规划/治理层，不新增或修改运行时模块、评分器、剧本与默认臂，既有 `D`/`E` 与运行指纹不变。
+
+### 新增/修改文件
+
+- `references/2026-12-31-gemini-redteam-review.md`（新建）：外部红队评审原文存档（Blunt Verdict、护城河/失败风险评估、反塑料校准与验收、自校验、多 Agent 事件预留、Skydive/世界模型边界、仿生/其他记忆模型、PLAN 修改与两周行动）。
+- `docs/17-anti-plastic-calibration.md`（新建）：五层评测矩阵（L1 工程不变量 / L2 确定性合成 / L3 隐藏留出 / L4 真实模型离线 Gate 0.1 / L5 真实任务端到端 0.2 前置 Gate）、B1–B5 强基线（含最危险的 B3 `BM25+StateTable`）、四项反作弊铁律（安慰剂、LOO、统计与样本量、Top-10 失败案例）、自校验边界、实现者/验收者隔离与当前落地状态。
+- `docs/18-multi-agent-event-reservation.md`（新建）：`memory-event/v1` 可选预留字段（`actorId/actorRole`、`sessionId/parentSessionId`、`visibility`、`leaseId`、`causalParents`、`consentDomain`）与双时间字段（`validFrom/validTo/eventTime/ingestTime`）、四层可见性边界（私有 L0 / Lease 共享 L1 / 团队规范 L3）、集体幻觉防火墙（同一 `originEventId` 复述权重恒为 1）、Handoff 胶囊与 0.2 评测方向。
+- `docs/19-rfc-12-computer-use-boundary.md`（新建）：RFC-12 修正案；核实 Skydive 为 ChatGPT 桌面端封闭产品、无对外流式钩子 API，不实现 `SkydiveBridgeAdapter`；定义连续视频/音频流永不进 WAL、仅写离散语义边界事件、关键帧/UI 树进 TTL BlobStore 只存 `obs_ref`、新增低信任标注 `UNTRUSTED_SCREEN_OBS`（禁止屏幕文本晋升为指令或 `HabitPolicy`）、三道入口压缩闸与 5 个前瞻抽象。
+- `PLAN.md`：新增 2.4 评审采纳结论；1.2 新增“先证伪后扩展”硬约束；3.2/3.6–3.8 更新为 0.1.x 活跃子集、5+1 原语、两个工程开关 `retrievalBreadth`/`conflictStrictness`、固定 S6 批次；4 节重写为裁剪后模块矩阵与冻结清单；5 节补齐反塑料校准/强基线/自校验边界；6 节重排 M0.1.6-3（止血与验收底座）、M0.1.6-4（FOK 校准 + MMR + 事件字段预留）、M0.1.7（第一轮真实 LLM 评测，原 M0.1.8 前移）、M0.1.8（条件补强）；7 节补两条反塑料 Kill Criteria；8/9/10/11 节同步契约、风险、Q3/Q4/Q5/Q7/Q8 拍板、沿革与 E 回复采纳映射（未追加修订节）。
+- `src/governance/experiments.js`：`RAW_EXPERIMENT_REGISTRY` 经 `withAcceptanceFields` 导出 `EXPERIMENT_REGISTRY`，全部 EXP 补齐 `strongBaselineTarget`/`placeboControl`/`killCriteria`；EXP-09/15 限定 Structural-Hard（M0.1.6-3）；EXP-10/17 收敛 M0.1.6-4；EXP-11/12 延后至 M0.1.8-conditional；EXP-14/16/18 延后 post-Gate-0.1；EXP-19/22 延后 0.2；EXP-21 与 EXP-25～30 改 `dropped`。
+- `scripts/check-governance.mjs`：新增验收字段缺失即失败校验与 EXP 状态计数输出。
+- `tests/governance.test.js`：补充验收字段断言与 EXP-21/25/30 `dropped`、EXP-09 `planned` 断言。
+- `docs/10-chronicle-matrix-governance.md`：附录 B 全表同步评审后状态、里程碑与验收字段规则。
+- `docs/13-architecture-v3-ecosystem-v4-expansion.md`：顶部新增 2026-12-31 生效覆盖说明，标注其为历史设计依据。
+- `README.md`：更新阶段说明、PLAN/文档索引、评审采纳进度条目、尚未实现列表与 governance 命令说明。
+
+### 验证（静态/治理层）
+
+- `npm test`：卫生门禁 105 文件通过；`governance:check` 7 profiles / 30 EXP（completed 2、completed_offline 7、planned 7、deferred 7、dropped 7）/ 八池不相交 / manifest `L1.0 | D:6d63c1a7 | K1.0 | E(B2.1/S1.4) | R:b0f3808d`；30 个测试文件 155 用例全过。
+- 未新增运行时实现，未执行真实模型评测。
+
+### 诚实限制
+
+- 本轮只完成评审采纳、规划裁剪与治理字段校验；B3 强基线、安慰剂对照框架、隐藏集锁、变异测试、M0.1.6-3/4 运行时、多 Agent 同步与真实模型评测均未实现。
+- `EXP-21`、`EXP-25`～`EXP-30` 的 `dropped` 状态仅表示注册表历史与不再排期，不代表已实现或已删除历史记录；`deferred` 条目同理。
+- mock/离线结果仍只证明工程事实，不构成机制效力或 Gate 0.1 通过证明。
+
 ## [M0.1.6-2] - 2026-12-30
 
 - 阶段状态：写入侧 opt-in 离线基线（本地提交、未打 Git 标签、未推送远端）。默认主干、评分器、剧本与既有 `D`/`E` 计算不变；新能力未接入默认在线召回/写入路径。
