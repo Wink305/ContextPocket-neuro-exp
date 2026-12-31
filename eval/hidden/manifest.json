@@ -1,0 +1,30 @@
+{
+  "schema": "hidden-eval-manifest/v1",
+  "note": "Tamper-evident local hidden-set manifest. Locked by eval/LOCKFILE.sha256; not an access-control boundary against a user who owns the repository.",
+  "sets": {
+    "structural-hard": {
+      "family": "S3-structural-hard",
+      "pool": "semantic-bridge",
+      "seed_base": 33000,
+      "count": 8,
+      "generator": "scenarios/s3-structural-hard/generator.js",
+      "public_pool": false,
+      "purpose": "Structural-Hard subset: controlled structural anchors task:/stage:/tool:/action: shared by latent clue and later failure. Public Semantic-Hard scenarios are not modified."
+    },
+    "online-write-side": {
+      "family": "dual-view",
+      "pool": "dual-view",
+      "seed_bases": {
+        "s1": 14000,
+        "s2": 24000,
+        "s3": 34000,
+        "x1": 44000,
+        "x2": 44100
+      },
+      "count_per_family": 2,
+      "budget_tokens": 2048,
+      "public_pool": false,
+      "purpose": "Independent-pool tight-budget (50% of 4096) contrast for opt-in online write-side wiring; mock/offline engineering evidence only."
+    }
+  }
+}

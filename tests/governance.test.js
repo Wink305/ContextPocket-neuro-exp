@@ -29,6 +29,7 @@ import {
   validateArmProfile,
   loadArmProfiles,
   profileToRuntimeOptions,
+  profileToRuntimeFlags,
   profileToArmSpec
 } from '../src/governance/profiles.js';
 import {
@@ -188,7 +189,8 @@ test('experiment registry records hypothesis, metrics and stop condition for eve
   }
   assert.equal(EXPERIMENT_REGISTRY['EXP-25'].status, 'dropped');
   assert.equal(EXPERIMENT_REGISTRY['EXP-30'].status, 'dropped');
-  assert.equal(getExperiment('EXP-09').status, 'planned');
+  assert.equal(getExperiment('EXP-09').status, 'completed_offline');
+  assert.equal(getExperiment('EXP-15').status, 'completed_offline');
   assert.equal(getExperiment('EXP-21').status, 'dropped');
   assert.ok(getExperiment('EXP-03').armIds.includes('Exp-OpenEffect'));
   assert.throws(() => getExperiment('EXP-99'), /unknown experiment id/);
@@ -196,7 +198,7 @@ test('experiment registry records hypothesis, metrics and stop condition for eve
 
 test('declarative arm profiles load, keep trunk experimental switches off, and map to runtime options', () => {
   const { byArmId, files } = loadArmProfiles();
-  assert.equal(files.length, 7);
+  assert.equal(files.length, 12);
   for (const armId of [...BASE_ARM_IDS.filter((id) => id.startsWith('Neuro-')), ...S3_ABLATION_ARM_IDS, ...FOK_ABLATION_ARM_IDS, ...EXPERIMENTAL_STRUCTURE_ARM_IDS]) {
     assert.ok(byArmId[armId], `missing profile for ${armId}`);
   }
@@ -218,6 +220,19 @@ test('declarative arm profiles load, keep trunk experimental switches off, and m
   assert.equal(profileToRuntimeOptions(byArmId['Exp-CueAnchor']).cueAnchorEnabled, true);
   assert.equal(byArmId['Exp-CueAnchor'].modules[0].name, 'ContextCueAnchor');
   assert.equal(profileToRuntimeOptions(byArmId['Exp-Reconsolidate']).reconsolidateEnabled, true);
+  assert.equal(trunkOpts.structuralBridgeEnabled, false);
+  assert.equal(trunkOpts.encodingSpecificityEnabled, false);
+  assert.equal(trunkOpts.onlineWriteSideEnabled, false);
+  assert.equal('structuralBridgeEnabled' in profileToRuntimeFlags(trunk), false);
+  assert.equal(profileToRuntimeOptions(byArmId['Exp-StructuralBridge']).structuralBridgeEnabled, true);
+  assert.equal(profileToRuntimeOptions(byArmId['Exp-EncodingSpecificity']).encodingSpecificityEnabled, true);
+  assert.equal(profileToRuntimeOptions(byArmId['Exp-OnlineWriteSide']).onlineWriteSideEnabled, true);
+  assert.equal(byArmId['Exp-StructuralBridge'].modules[0].name, 'PatternCompleter');
+  assert.equal(byArmId['Exp-StructuralBridge-Placebo'].modules[0].params.scrambleSignature, true);
+  assert.equal(byArmId['Exp-EncodingSpecificity'].modules[0].name, 'EncodingSpecificityMatcher');
+  assert.equal(byArmId['Exp-EncodingSpecificity-Placebo'].modules[0].params.scrambleSignature, true);
+  assert.throws(() => validateArmProfile({ ...trunk, runtime: { ...trunk.runtime, structuralBridgeEnabled: true } }), /trunk profile must keep structuralBridgeEnabled=false/);
+  assert.throws(() => validateArmProfile({ ...trunk, runtime: { ...trunk.runtime, onlineWriteSideEnabled: true } }), /trunk profile must keep onlineWriteSideEnabled=false/);
 
   assert.throws(() => validateArmProfile({ ...trunk, runtime: { ...trunk.runtime, fokEnabled: true } }), /trunk profile must keep fokEnabled=false/);
   assert.throws(() => validateArmProfile({ ...trunk, expId: 'EXP-02' }), /trunk profile must not reference an EXP id/);

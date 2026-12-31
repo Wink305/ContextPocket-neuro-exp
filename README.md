@@ -2,7 +2,7 @@
 
 面向大模型智能体的外置与混合记忆架构实验仓库（认知架构层仿生，不是神经元层仿真）。项目探索如何将短期（工作）记忆、情景记忆、语义与程序性记忆的外部化管理引入模型交互过程，减少对模型自带上下文窗口长度的依赖，并支持跨会话的自动记忆沉淀与遗忘。
 
-当前处于分步实现阶段（M0.1.1～M0.1.4 已实现；M0.1.4、测量口径升级 M0.1.5-1、去上帝视角路由补齐 M0.1.5-2、FOK 自适应预算预研 M0.1.5-3、事件结构/Open-Effect 离线预研 M0.1.5-4、版本治理/模块架构整改 M0.1.5-5、向量提供器契约/架构方向 v2 收口 M0.1.5-6、架构方向 v3/场景卡带生态/v4 扩展采纳 M0.1.6-0、LSM 四层物化/S6 最小睡眠闭环/RFC-15 分层 Merkle/SourceTag 原语 M0.1.6-1、写入侧情景边界/预测误差门控/模式分离/时空网格/习惯化基线 M0.1.6-2 与 2026-12-31 外部红队评审采纳均为本地提交，未打 Git 标签、未推送远端），迭代里程碑按 `0.1`、`0.2`、`0.3` 递增推进。本仓库为纯实验线，不发布正式 Release，不发布到 npm 或其他包注册表。
+当前处于分步实现阶段（M0.1.1～M0.1.4 已实现；M0.1.4、测量口径升级 M0.1.5-1、去上帝视角路由补齐 M0.1.5-2、FOK 自适应预算预研 M0.1.5-3、事件结构/Open-Effect 离线预研 M0.1.5-4、版本治理/模块架构整改 M0.1.5-5、向量提供器契约/架构方向 v2 收口 M0.1.5-6、架构方向 v3/场景卡带生态/v4 扩展采纳 M0.1.6-0、LSM 四层物化/S6 最小睡眠闭环/RFC-15 分层 Merkle/SourceTag 原语 M0.1.6-1、写入侧情景边界/预测误差门控/模式分离/时空网格/习惯化基线 M0.1.6-2、2026-12-31 外部红队评审采纳与止血验收底座 M0.1.6-3（B3 强基线/安慰剂/隐藏集锁/变异测试/S3 Structural-Hard/在线写侧 opt-in）均为本地提交，未打 Git 标签、未推送远端），迭代里程碑按 `0.1`、`0.2`、`0.3` 递增推进。本仓库为纯实验线，不发布正式 Release，不发布到 npm 或其他包注册表。
 
 完整的架构契约、数据模型、算法设计、模块划分、压测靶场与分阶段里程碑见总体规划 [`PLAN.md`](PLAN.md)（2026-12-31 红队评审裁剪版：以不可变账本/确定性重放/硬卸载/级联失效/SourceTag/作用域隔离为护城河，先建反塑料验收底座再跑真实评测；v3/v4 历史依据保留于 `docs/13`，旧版规划已存档为 `references/2026-12-30-plan-legacy.md`，代码注释中的 `PLAN x.y` 章节号指向该存档）。
 
@@ -25,7 +25,8 @@
 
 - **默认在线主干已有**：工作记忆式硬预算编译与感官缓冲、`GoalTracker`/`EffortRouter` 认知控制、不可变只追加情景账本、线索依赖召回与 `RetroPromoter` 弱线索倒溯、只读元记忆（FOK/槽位覆盖/不确定性披露）、`SUPERSEDES` 与 `derived_from` 级联更新。
 - **已完成离线 opt-in 基线**：事件边界切分、预测误差编码增益、模式分离、时空网格、习惯化/敏感化；LSM 四层物化、S6 最小睡眠闭环（NREM 折叠 / REM 桥接 / 正向资格迹 / 快照原子切换）；`SourceTag` 来源血缘；`ContextCueAnchor` 与 `Exp-Reconsolidate` 建议层原型。
-- **仍在 planned / deferred**：编码特异性、模式补全（仅 Structural-Hard）、MMR 瞬时侧抑制、FOK 校准、熟悉感双轨、完整间隔调度、重构性回忆、再巩固索引、ATMS、程序性微技能、多视角/多 Agent 运行时。
+- **M0.1.6-3 新增 opt-in 实验臂**：`Exp-StructuralBridge`（`EXP-09`，`PatternCompleter` 两跳 L2 桥接，仅 Structural-Hard）、`Exp-EncodingSpecificity`（`EXP-15`，`EncodingSpecificityMatcher`，仅 Structural-Hard）、各自打乱结构签名的安慰剂臂，以及 `Exp-OnlineWriteSide`（`EXP-13`，`SourceTag` + 习惯化折叠展开 + 查询时 MMR 去重）；默认主干三旗标全 `false`，不改变默认 7 臂。
+- **仍在 planned / deferred**：FOK 校准与完整 MMR 侧抑制（M0.1.6-4）、熟悉感双轨、完整间隔调度、重构性回忆、再巩固索引、ATMS、程序性微技能、多视角/多 Agent 运行时。
 - **已 dropped / 冻结**：稳态与节律、类比迁移、自传体自我、分形时间索引、元治理等；不得以“仿生”名义复活（完整状态表与证据边界见 [`docs/21-biomimetic-mechanism-map.md`](docs/21-biomimetic-mechanism-map.md)）。
 - **不是仿生**：账本哈希链、重放、分层 Merkle、`L/D/K/E` 治理、profile、隐私与信任控制、CLI/宿主适配器属于工程底座；它们保证仿生回路可审计、可重放、可硬卸载。
 
@@ -82,7 +83,7 @@
 
 M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网络）：
 
-- **运行臂（基础 7 臂，S3 扩至 9 臂）**：`Baseline-1a`（原生 32K 窗口时间序截断）、`Baseline-1b`（同工作台预算 B 截断）、`Baseline-2a`（无过滤全局向量/RAG）、`Baseline-2b`（同 `project_id` 过滤 RAG，复用 `src/retrieve/recall.js` 的 `makeScopePredicate`）、`Baseline-StateTable`（作用域内滚动状态表 + 少量最近原文）、`Baseline-StateTable-Global`（全局单表覆盖，用于对照跨项目串味）、`Neuro-Exp`（完整记忆回路）；S3 额外运行 `Exp-NoRetro`（关闭倒溯激活）与 `Exp-Gate`（入口 SurpriseGate 丢弃弱线索）两个消融反证臂。M0.1.5-3 另增 `Neuro-FOK`（`fokEnabled=true` 的 FOK 自适应预算实验臂），不在默认臂集合内，仅在 `--include-fok-arm` 或 `npm run fok:ablation` 时启用。M0.1.5-4 另增三个 opt-in 离线实验臂 `Exp-OpenEffect`（事件边界 + Open-Effect 表结构倒溯，无时间邻近假设）、`Exp-CueAnchor`（IDF 加权情境线索重排 `ZERO_LLM` 模块）、`Exp-Reconsolidate`（可重放反馈 + 评测隔离的 `mark_needs_reval` 建议层），不在默认臂集合内，仅在 `npm run struct:ablation` 或 `includeExperimentalStructureArms: true` 时启用。`Baseline-UltraLong-Native` 与 `W1/W2` 冷/暖缓存仅预留接口与全 `null` 桩，0.1 不实跑。
+- **运行臂（基础 7 臂，S3 扩至 9 臂）**：`Baseline-1a`（原生 32K 窗口时间序截断）、`Baseline-1b`（同工作台预算 B 截断）、`Baseline-2a`（无过滤全局向量/RAG）、`Baseline-2b`（同 `project_id` 过滤 RAG，复用 `src/retrieve/recall.js` 的 `makeScopePredicate`）、`Baseline-StateTable`（作用域内滚动状态表 + 少量最近原文）、`Baseline-StateTable-Global`（全局单表覆盖，用于对照跨项目串味）、`Neuro-Exp`（完整记忆回路）；S3 额外运行 `Exp-NoRetro`（关闭倒溯激活）与 `Exp-Gate`（入口 SurpriseGate 丢弃弱线索）两个消融反证臂。M0.1.6-3 另增强基线 `Baseline-B3`（`BM25 + StateTable` ≤150 行、`project|branch|perspective` 精确分桶）与 5 个 opt-in 实验臂 `Exp-StructuralBridge`、`Exp-StructuralBridge-Placebo`、`Exp-EncodingSpecificity`、`Exp-EncodingSpecificity-Placebo`、`Exp-OnlineWriteSide`（`STRONG_BASELINE_ARM_IDS` / `M0163_ARM_IDS`，不进 `BASE_ARM_IDS`；仅 `npm run acceptance:check` 与相关单测使用）。M0.1.5-3 另增 `Neuro-FOK`（`fokEnabled=true` 的 FOK 自适应预算实验臂），不在默认臂集合内，仅在 `--include-fok-arm` 或 `npm run fok:ablation` 时启用。M0.1.5-4 另增三个 opt-in 离线实验臂 `Exp-OpenEffect`（事件边界 + Open-Effect 表结构倒溯，无时间邻近假设）、`Exp-CueAnchor`（IDF 加权情境线索重排 `ZERO_LLM` 模块）、`Exp-Reconsolidate`（可重放反馈 + 评测隔离的 `mark_needs_reval` 建议层），不在默认臂集合内，仅在 `npm run struct:ablation` 或 `includeExperimentalStructureArms: true` 时启用。`Baseline-UltraLong-Native` 与 `W1/W2` 冷/暖缓存仅预留接口与全 `null` 桩，0.1 不实跑。
 - **剧本套件（68 实例）**：`S1` 地基抽离与级联修订 ×20、`S2` AB-AC 跨项目切换与串味 ×20、`S3` 弱线索延迟引爆 ×20（12 个 `standard` + 8 个零键重合 `hard`）、`X1` 指代密集 + 回退链 A→B→A ×4、`X2` 工具日志提示注入 + 密钥隐私 ×4；单实例填充语料 `>= 10 * B` 且 `> 32K` 原生窗口，使 1a 真实发生截断。
 
 ## 仓库结构
@@ -107,13 +108,14 @@ M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网�
 │   ├── router/        # goal-tracker、effort-router
 │   ├── retrieve/      # recall.js、retro-promoter.js
 │   ├── workspace/     # metamemory、compiler、fok（只读 FOK 信号与离线策略）
-│   ├── experimental/  # M0.1.5-4 离线实验原型（event-structure、context-cue-anchor、reconsolidate；默认不进主干）
+│   ├── experimental/  # 离线/opt-in 实验原型（event-structure、context-cue-anchor、reconsolidate、write-side、lsm/sleep、structural-bridge、online-write-side；默认不进主干）
 │   └── adapters/      # consumer-adapter.js（MemoryConsumerAdapter / TextLlmAdapter）
 ├── harness/           # 评测引擎（虚拟时钟 runner、mock/OpenAI 兼容 client、基线、打分器、健康度、报告、配对统计 paired-stats.js）
-│   ├── baselines/     # long-context(1a/1b+UltraLong 桩)、rag(2a/2b)、state-table(scoped/global)
+│   ├── baselines/     # long-context(1a/1b+UltraLong 桩)、rag(2a/2b)、state-table(scoped/global)、bm25-state-table(B3)
 │   └── graders/       # probe-grader.js、health-metrics.js、memory-metrics.js（有效记忆密度/衰减投影/巩固摊销/FOK 汇总）
-├── scenarios/         # 确定性剧本生成器（s1/s2/s3/cross + lib/common.js + index.js）
-├── scripts/           # check-hygiene.mjs（卫生门禁）、check-governance.mjs（治理自检）、run-mock-selfcheck.mjs（本地 mock 管线自检）、run-real-eval.mjs（真实评测驱动，默认拒网）、run-router-diagnostic.mjs（路由诊断）、run-fok-ablation.mjs（FOK 自适应预算离线消融）、run-structure-ablation.mjs（事件结构/Open-Effect/ContextCueAnchor/Exp-Reconsolidate 独立种子池离线消融）、run-dual-view-ablation.mjs（M0.1.6 dual-view 独立池 LSM/写侧诊断）
+├── scenarios/         # 确定性剧本生成器（s1/s2/s3/cross + s3-structural-hard 隐藏生成器 + lib/common.js + index.js）
+├── eval/              # hidden/manifest.json、LOCKFILE.sha256（38 文件锁）与 reports/m0-1-6-3-acceptance.json/.md
+├── scripts/           # check-hygiene.mjs（卫生门禁）、check-governance.mjs（治理自检）、run-mock-selfcheck.mjs（本地 mock 管线自检）、run-real-eval.mjs（真实评测驱动，默认拒网）、run-router-diagnostic.mjs（路由诊断）、run-fok-ablation.mjs、run-structure-ablation.mjs、run-dual-view-ablation.mjs、check-eval-lock.js、run-mutation-tests.js、run-acceptance-m0-1-6-3.js
 ├── bench/results/local/ # 自检产物落盘目录（已被 .gitignore 忽略）
 └── tests/             # node:test 单元测试与确定性重放/硬卸载/评测自检测试
 ```
@@ -142,7 +144,8 @@ M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网�
 - `docs/18-multi-agent-event-reservation.md`：多 Agent/子 Agent/多会话团队记忆的 `memory-event/v1` 预留字段、四层可见性边界、集体幻觉防火墙与 Handoff 胶囊。
 - `docs/19-rfc-12-computer-use-boundary.md`：RFC-12 Computer-Use/Skydive 边界修正案（离散语义边界事件、TTL BlobStore、`UNTRUSTED_SCREEN_OBS`、5 个前瞻抽象，不实现 `SkydiveBridgeAdapter`）。
 - `docs/20-component-naming-versioning.md`：组件命名与独立升级治理定稿（复用 RFC-15 `namespace/name@semver`，0.1.x 组件注册表、`alpha→beta→rc→stable` 生命周期、版本升级/合并/默认启用三动作解耦、`E` 与锁定清单约束；旧 `mod.*` 仅作历史别名）。
-- `docs/21-biomimetic-mechanism-map.md`：仿人脑机制地图与可证伪边界（认知层仿生定位、默认在线/离线 opt-in/planned/deferred/dropped 状态表、非仿生工程底座与仿生模块准入规则）。
+- `docs/21-biomimetic-mechanism-map.md`：仿人脑机制地图与可证伪边界（认知层仿生定位、默认在线/离线 opt-in/planned/deferred/dropped 状态表、非仿生工程底座与仿生模块准入规则；已按 M0.1.6-3 同步状态）。
+- `docs/22-m0163-acceptance.md`：M0.1.6-3 止血与验收底座（B3 强基线、隐藏 Structural-Hard、隐藏集锁、5 类×2 变异测试、在线写侧 opt-in 的架构图、实测数字、E 不升版决策与诚实边界）。
 
 ## 运行时与开发环境
 
@@ -172,15 +175,20 @@ M0.1.4 已落地的评测引擎与剧本（均在仓库内，纯本地、零网�
 - **LSM 四层物化 / S6 最小睡眠闭环 / RFC-15 分层 Merkle / SourceTag 原语（M0.1.6-1，本地提交、未打标签）**：在独立本地提交中落地 RFC-14 与 RFC-15 离线基线（`EXP-07` 更新为 `completed_offline`）。新增 `src/experimental/source-tag.js`（`SourceTag` 偏序 `USER_VERIFIED/DIRECT_LEDGER > NREM_ABSTRACT > REM_BRIDGE > ANALOGY`，`downgradeSourceTag`/`capSourceTag`/`combineSourceTags`/`deriveSourceTag`/`assertNoSourceUpgrade` 只允许保持或降级）；`src/governance/layered-merkle.js`（`parseModuleRef`/`formatModuleRef`/`classifyModuleVersionBump`/`affectedLayersForBump`、`computeLayerFingerprint`、`computeLayeredMerkleRoot`、`buildLayeredDerivation`，扁平 `D` 不变）；`src/store/lsm-layers.js`（`materializeL1` 不可变情景块 + 时空网格、`buildNremFolds` 计数与首末引用折叠、`buildRemBridges` 仅跨块共享 sparseKeys、`buildEligibilityAttributions` 仅正向成功归因、`buildL2`/`buildL3` 受 `compactionOpsBudget` 约束、`buildL0MemTable` 瞬时 MemTable）；`src/experimental/sleep-batch.js`（`scheduleSpacingPriority` 逻辑时钟 + 确定性 seed、`runMinimalSleepCycle`、`LsmSnapshotManager` 内容寻址快照头 `(L, D, K, sleep_epoch)` + 原子切换 + 失效检测、`rebuildLsmSnapshot` 硬卸载重放）。新增 `docs/14-rfc-14-lsm-four-layer.md`、`docs/15-rfc-15-layered-merkle.md`、`scripts/run-dual-view-ablation.mjs`（`npm run dualview:ablation`）与 `tests/lsm-sleep.test.js`（10 用例：SourceTag、RFC-15、L1 重放、S6 确定性/预算、L0、快照头与原子切换、失效检测、硬卸载等同从未安装、L2/L3 重放一致、默认主干不变）。全部新能力为独立 opt-in 离线模块，不接入默认运行时召回、不改变默认臂/评分器/剧本。
 - **写入侧编码基线（M0.1.6-2，本地提交、未打标签）**：新增 `src/experimental/write-side.js`（`EventBoundarySegmenter` 按 scope/tool_kind/jaccard/supersession 切分情景块；`PredictionErrorGate` 只用预测误差调制 `encoding_gain`，固定 `writeAllowed=true`/`ledgerWriteBlocked=false`，永不阻断落盘；`PatternSeparator` 生成 `ctx_<12hex>` 上下文签名与 `patternSignature`，`injectPatternContext` 幂等注入稀疏键而不改正文；`SpacetimeGridEncoder` 生成多尺度逻辑时间格、`seqCell`、`coordinate` 与 `gridHash`；`HabituationSensitizationFilter` 对重复组折叠保留 `count/firstRef/lastRef/eventIds`、`sourceTag` 封顶 `NREM_ABSTRACT`，红线/失败/覆盖信号敏感化不折叠；`runWriteSidePipeline` 输出只读标注、块汇总与零阻断/零漏记指标）。`materializeL1({ writeSide })`、`runMinimalSleepCycle({ writeSide })`、`LsmSnapshotManager({ writeSide })`、`rebuildLsmSnapshot({ writeSide })` 为 opt-in 接线，未传时默认 L1/快照与 M0.1.6-1 完全一致。新增 `docs/16-write-side-encoding.md` 与 `tests/write-side.test.js`（9 用例）；`EXP-08`/`EXP-13` 更新为 `completed_offline`；`dualview:ablation` 扩展为 LSM 快照 + 写侧成对诊断。全部为独立 opt-in 离线模块，未接入默认在线召回/写入路径，默认主干/评分器/剧本不变。
 - **2026-12-31 外部红队评审采纳（规划/治理层，本地提交、未打标签）**：存档评审原文 `references/2026-12-31-gemini-redteam-review.md`；新增 `docs/17`（反塑料五层校准、B1–B5 强基线、安慰剂/LOO/统计/自校验边界）、`docs/18`（多 Agent 事件预留）、`docs/19`（RFC-12 Computer-Use 边界修正）。`PLAN.md` 同步裁剪：冻结新增仿生模块与 0.2/0.3 生态，`EXP-25`～`30` 改 `dropped`、`EXP-21` 并入核心断言、`EXP-11/12/14/16/18/19/22` 延后、`EXP-09/15` 限定 Structural-Hard；拍板 Q3 不扩原语（锁 5+1）、Q4 RFC-16 极简 0.2、Q5 `compactionOpsBudget` 进/记忆负荷指数删、Q7 Bridge Graph 落 L2、Q8 微型模型按 RFC-13 登记且 0.1.x 暂停新参数化模型；路线重排为 M0.1.6-3 止血与验收底座、M0.1.6-4 极简收敛（FOK 校准 + MMR + 事件字段预留）、M0.1.7 第一轮真实 LLM 评测（原 M0.1.8 前移）、M0.1.8 条件补强。`src/governance/experiments.js` 为每项 EXP 增加 `strongBaselineTarget`/`placeboControl`/`killCriteria` 验收字段；`scripts/check-governance.mjs` 增加验收字段校验与状态计数输出（manifest 不变）；`docs/10` 附录 B、`docs/13` 顶部覆盖说明同步。本轮为规划/治理层，不新增或修改任何运行时模块、评分器、剧本与默认臂。
+- **止血与验收底座（M0.1.6-3，本地提交、未打标签）**：新增 `harness/baselines/bm25-state-table.js`（`createBaselineB3`，108 行 ≤150，按 `project|branch|perspective` 精确分桶，StateTable 只对非 external/untrusted 观测做 assignment last-write-wins，BM25 topK 8 归一化 + 最近 6 轮感官缓冲，预算内贪心装入）；`src/experimental/structural-bridge.js`（受控结构槽位 `task:/stage:/tool:/action:`、`PatternCompleter` 两跳 L2 桥接、`EncodingSpecificityMatcher` 逻辑小时桶语境、`scrambleSignature` 打乱签名安慰剂）；`scenarios/s3-structural-hard/generator.js`（隐藏生成器，`seedBase=33000`、8 个实例，22 步 / 7 probes/实例，不注册到 `scenarios/index.js`）；`eval/hidden/manifest.json` + `eval/LOCKFILE.sha256` + `scripts/check-eval-lock.js`（锁定 38 个文件，校验缺失/哈希不匹配/意外新增，本地防篡改非访问控制）；`scripts/run-mutation-tests.js`（5 类×2=10 个源码变异，在临时仓库副本用 `node --test` 捕获，实测 10/10）；`src/experimental/online-write-side.js` + `src/runtime.js` + `src/retrieve/recall.js` + `src/workspace/compiler.js`（`onlineWriteSideEnabled` opt-in：`SourceTag`、写侧增益注记、习惯化 fold 元数据、查询时 MMR 去重、编译期 fold 展开/省略与字段渲染；只读投影，输入不变，`compileFrame` 补齐 MMR 参数透传）；`src/governance/profiles.js` 增加三个封盘旗标与 5 个 profile（总 12 个）；`harness/scenario-runner.js` 接入 `Baseline-B3` 与 `M0163_ARM_IDS` 5 臂；`src/index.js` 导出新 API；`EXP-09`/`EXP-15` 状态更新为 `completed_offline`（仅 Structural-Hard opt-in 离线工程基线）。新增 `tests/m0163-experimental.test.js`、`tests/m0163-lock-and-mutation.test.js` 与 `docs/22-m0163-acceptance.md`，`package.json` 增加 `eval:lock`/`eval:lock:write`/`mutation:check`/`acceptance:check`。`node scripts/run-acceptance-m0-1-6-3.js` 全量 12/12 检查通过（含锁、B3、变异、隐藏/公开边界、紧预算、硬卸载、默认自检与 fetch 0）；全部为 mock/offline 工程事实，默认主干/评分器/公开剧本/默认 7 臂零变化，不构成机制效力或 Gate 0.1 通过证明。
 - 上述实现已通过本地内置 `node:test` 单元测试、编码卫生门禁与本地 mock 管线自检。
-- 尚未实现（留待 0.2/0.3 或真实测试阶段）：0.1.x 活跃待办为 M0.1.6-3（反塑料验收底座 + B3 强基线 + 安慰剂/隐藏集锁/变异测试 + S3 Structural-Hard + write-side/SourceTag 在线 opt-in）、M0.1.6-4（FOK 校准 + MMR + `memory-event/v1` 多 Agent/双时间预留字段）、M0.1.7 第一轮真实 LLM 评测与 M0.1.8 条件补强；`EXP-11`/`12`/`14`/`16`/`18`/`19`/`22` 已延后，`EXP-20`/`23`/`24` 留待 0.2/0.3，`EXP-21`/`25`～`30` 已 dropped；`ContextCueAnchor` 默认启用与 S2 派生标签层接入（当前仅有 opt-in 最小版原型）、LSM 四层与写入侧模块接入默认召回/在线写入（仅离线物化、快照与只读标注基线）、0.2 睡眠巩固/规则审批与 `Approved` 流转、场景卡带与宿主适配器（RFC-16 极简 0.2 起）、`Baseline-UltraLong-Native` 与 `W1/W2` 实跑、真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`）。
+- 尚未实现（留待 0.2/0.3 或真实测试阶段）：0.1.x 活跃待办为 M0.1.6-4（FOK 校准 + 完整 MMR 侧抑制 + `memory-event/v1` 多 Agent/双时间预留字段）、M0.1.7 第一轮真实 LLM 评测与 M0.1.8 条件补强；`EXP-11`/`12`/`14`/`16`/`18`/`19`/`22` 已延后，`EXP-20`/`23`/`24` 留待 0.2/0.3，`EXP-21`/`25`～`30` 已 dropped；`EXP-09`/`15` 的 `completed_offline` 仅指 Structural-Hard opt-in 离线工程基线，`Exp-OnlineWriteSide` 仅含最小查询时 MMR 去重与写侧投影；`ContextCueAnchor` 默认启用与 S2 派生标签层接入（当前仅有 opt-in 最小版原型）、LSM 四层与写入侧模块接入默认召回/在线写入（仅离线物化、快照与只读标注基线）、0.2 睡眠巩固/规则审批与 `Approved` 流转、场景卡带与宿主适配器（RFC-16 极简 0.2 起）、`Baseline-UltraLong-Native` 与 `W1/W2` 实跑、真实模型 API 评测（按 `D-09` 推迟，由测试阶段拍板 `baseURL`/`model`/`apiKeyEnv`）。
 
 本地运行方式：无需安装任何 npm 依赖、无需 API Key。在仓库根目录执行：
 
 ```bash
-npm test                  # 卫生门禁 + 治理自检 + 全量单元测试（30 个测试文件，155 个用例）
+npm test                  # 卫生门禁 + 治理自检 + 全量单元测试（32 个测试文件，167 个用例）
 npm run governance:check  # L/D/K/E profile、种子池隔离与运行指纹自检
 npm run selfcheck:mock    # 本地 mock 管线自检（68 实例全臂 + B=2048 双预算抽验；可加 --include-fok-arm）
+npm run eval:lock         # 校验 eval/LOCKFILE.sha256（38 文件）
+npm run eval:lock:write   # 重签隐藏集锁（调整锁覆盖文件后）
+npm run mutation:check    # 5 类×2 核心不变量变异测试（10/10 捕获）
+npm run acceptance:check  # M0.1.6-3 全量验收（生成 eval/reports/m0-1-6-3-acceptance.json/.md）
 npm run fok:ablation      # FOK 自适应预算离线消融（Neuro-Exp vs Neuro-FOK，固定 B，mock 诊断）
 npm run struct:ablation   # M0.1.5-4 结构/线索/再巩固离线消融（独立种子池 4 臂，mock 诊断）
 npm run dualview:ablation # M0.1.6 dual-view 独立种子池对照 + LSM/S6 快照与写侧成对诊断（mock）
@@ -189,9 +197,12 @@ npm run cli -- help       # 本地 CLI 帮助（子命令均需 --root <dir>，�
 npm run eval:real -- --dry-run --pilot --arms Neuro-Exp,Baseline-2b   # 真实评测计划预演（不读 Key、不联网、不落盘）
 ```
 
-- `npm test` 依次执行 `node scripts/check-hygiene.mjs`（检查 `src/`、`harness/`、`scenarios/`、`scripts/`、`tests/` 共 100 个代码文件及 `package.json`/`.editorconfig`/`README.md`/`CHANGELOG.md`/`CHANGELOG-DETAILED.md` 共 105 个文件的 BOM/CR/单尾 LF、相对 import `.js` 后缀与存在性，并在 `src/`、`scenarios/` 扫描 10 条禁用 API 正则、在 `harness/` 扫描除 `performance.now(` 外的 9 条）、`node scripts/check-governance.mjs`（校验 7 个 profile、八套种子池不相交与运行指纹构造）与 `node --test`。测试临时目录均创建于系统临时目录并自动清理。
+- `npm test` 依次执行 `node scripts/check-hygiene.mjs`（检查 `src/`、`harness/`、`scenarios/`、`scripts/`、`tests/` 代码文件及 `package.json`/`.editorconfig`/`README.md`/`CHANGELOG.md`/`CHANGELOG-DETAILED.md` 的 BOM/CR/单尾 LF、相对 import `.js` 后缀与存在性，并在 `src/`、`scenarios/` 扫描 10 条禁用 API 正则、在 `harness/` 扫描除 `performance.now(` 外的 9 条；本轮共检查 114 个文件）、`node scripts/check-governance.mjs`（校验 12 个 profile、30 个 EXP、八套种子池不相交与运行指纹构造）与 `node --test`（32 个测试文件、167 用例）。测试临时目录均创建于系统临时目录并自动清理。
+- `npm run eval:lock` / `npm run eval:lock:write` 校验或重签 `eval/LOCKFILE.sha256`（38 文件：`eval/hidden/**`、`harness/**/*.js`、`scenarios/**/*.js`、`profiles/*.json`、`src/governance/seeds.js`、`src/governance/experiments.js` 与三个新脚本）；缺失、哈希不匹配或意外新增均失败。该锁是本地 tamper-evident，不是访问控制。
+- `npm run mutation:check` 运行 `scripts/run-mutation-tests.js`，在临时仓库副本中逐个注入 5 类×2=10 个源码语义变异并运行目标单测，非零退出记为捕获（10/10）。
+- `npm run acceptance:check` 运行 `scripts/run-acceptance-m0-1-6-3.js`，固定虚拟时间 `2026-01-01T00:00:00.000Z`、安装临时 fetch 守卫，产出 `eval/reports/m0-1-6-3-acceptance.json` / `.md`（无墙钟字段）：锁校验、B3 行数与确定性、变异 10/10、隐藏 Structural-Hard 8×6 臂、公开 Semantic-Hard 8×5 臂边界、dual-view B=2048 紧预算 `Baseline-B3` vs `Exp-OnlineWriteSide`、硬卸载回归、默认 `selfcheck:mock` 回归与 fetch 0；调试可用 `--skip-lock` / `--skip-selfcheck`（报告中显示 `SKIPPED`，不作最终结论）。
 - `npm run dualview:ablation` 运行 `scripts/run-dual-view-ablation.mjs`，在独立 `dual-view` 种子池（`14000/24000/34000/44000/44100` 起）上以 mock 运行 `Neuro-Exp`，并从同池剧本步骤重建确定性账本执行 LSM 四层物化/S6 快照诊断与 M0.1.6-2 写侧只读诊断（事件保留、门控不阻断、折叠首末引用、成对上下文签名碰撞、写侧快照重放/有效/账本只读、`fetch` 零拦截）；可选 `--instances`（默认 2，S3 同时取标准与 hard 各 `instances` 个）、`--budget`、`--out`（默认 `bench/results/local/dual-view/`，已忽略），输出 `summary.json`/`summary.md`，仅作 mock 离线工程诊断，不证明召回收益或在线串味变化。
-- `npm run governance:check` 运行 `scripts/check-governance.mjs`，加载并校验 `profiles/*.json`（7 个 profile，主干与 6 个实验臂）、`EXP-01`～`EXP-30` 注册表（含 `strongBaselineTarget`/`placeboControl`/`killCriteria` 验收字段与状态计数）、八套种子池互不相交，并构造/校验一份 `runManifest`（输出 `L/D/K/E` 与 `R` 指纹），零网络、零 API Key。
+- `npm run governance:check` 运行 `scripts/check-governance.mjs`，加载并校验 `profiles/*.json`（12 个 profile，主干与 11 个实验臂）、`EXP-01`～`EXP-30` 注册表（含 `strongBaselineTarget`/`placeboControl`/`killCriteria` 验收字段与状态计数：completed 2、completed_offline 9、planned 5、deferred 7、dropped 7）、八套种子池互不相交，并构造/校验一份 `runManifest`（输出 `L1.0 | D:76bb6325 | K1.0 | E(B2.1/S1.4) | R:785c8d99`），零网络、零 API Key。
 - `npm run selfcheck:mock` 默认输出到 `bench/results/local/mock-selfcheck/`（`report.json`、`report.md`、`report.csv`、`selfcheck-summary.json`），该目录已被 `.gitignore` 忽略，不进入提交。默认 `--router-mode scenario`（`S2` 用 `auto`、其余族用剧本默认 `oracle`，报告 `routerCondition = mixed`）；可选 `--router-mode auto` 或 `--router-mode oracle` 全量覆盖；`--router-rule-set v1|v2` 选择 `auto` 规则集（默认 `v2`，`v1` 仅作消融/回退）；`--include-fok-arm` 额外加入 `Neuro-FOK` 实验臂（默认臂集合、516 次臂运行与 29/29 不变量不变；开启后为 584 次臂运行、主跑 15 条不变量，`Neuro-Exp` 仍默认 `fokEnabled=false`）。脚本运行期间会临时替换 `globalThis.fetch` 为计数并抛错的守卫，结束时校验拦截次数必须为 `0`。
 - `npm run fok:ablation` 运行 `scripts/run-fok-ablation.mjs`，在固定 `B` 下对比 `Neuro-Exp`（`fokEnabled=false`）与 `Neuro-FOK`（`fokEnabled=true`）的通过率、prompt/帧 token、有效记忆密度、FOK 档位与 `drill_down` 建议、证据槽上限裁剪、衰减投影与巩固摊销，默认 `--router-mode auto`（`v2`），可选 `--router-mode scenario`、`--router-rule-set`、`--budget`、`--families`、`--instances`、`--concurrency`、`--arm-concurrency`、`--out`（默认 `bench/results/local/fok-ablation/`，已忽略），全量约 1 分钟，零网络、零 API Key，仅作 mock 离线消融。
 - `npm run struct:ablation` 运行 `scripts/run-structure-ablation.mjs`，在独立种子池 `{s1:12000, s2:22000, s3:32000, x1:42000, x2:42100}`（与 `gate01` 及路由诊断 `independent` 池均不相交）上对照 `Neuro-Exp`、`Exp-OpenEffect`、`Exp-CueAnchor`、`Exp-Reconsolidate` 四臂，默认 `--router-mode auto`（`v2`），可选 `--router-mode scenario`、`--router-rule-set`、`--budget`、`--families`、`--instances`、`--concurrency`、`--arm-concurrency`、`--out`（默认 `bench/results/local/structure-ablation/`，已忽略）；输出 `report.json/md/csv` 与 `summary.json/md`，含 19 项工程不变量（含 `open_effect_never_assumes_time_proximity`、`cue_anchor_penalty_bounded_and_telemetry_recomputable`、`reconsolidate_evaluation_isolation_preserved`、`reconsolidate_grades_identical_to_default`），全量约 2 分钟，零网络、零 API Key，仅作 mock 离线消融。
@@ -254,6 +265,19 @@ npm run eval:real -- --dry-run --pilot --arms Neuro-Exp,Baseline-2b   # 真实�
 - **自测**：`npm test` 卫生门禁检查 95 个文件通过，27 个测试文件共 127 个用例全部通过（新增 `tests/governance.test.js` 9 个用例：D 指纹顺序无关与参数敏感、manifest 校验与对 arms/eval/seedPool 的敏感性、semver 能力协商、旧编号映射与拒绝旧编号、EXP 注册表完整性、profile 主干开关约束与运行时映射、种子池不相交、报告嵌入与 Markdown 渲染 `runManifest`、默认臂解析不变）。
 - **诚实限制**：本轮只做治理层、命名迁移与声明式 profile，不改变任何算法、评分器、剧本或默认主干行为；`D` 指纹只覆盖已声明 profile 的派生配置与开关，基线臂（`Baseline-1a/1b/2a/2b/StateTable*`）仍由 harness 直接构造、未纳入 profile，故 `runManifest.arms` 只列 Neuro 臂（基线臂记录在 `extra.allArms`）；`L/D/K/E` 当前为 `L1.0 / D / K1.0 / E(B2.1/S1.4)` 初始版本，尚无真实跨版本迁移样本；`references/` 历史存档保留旧编号，与活跃文档并存；全部结果来自虚拟时钟 + 确定性 mock，不构成机制效力或 Gate 0.1 通过证明。
 
+### M0.1.6-3 止血与验收底座实测摘要（`mock_diagnostic_only`，详见 `docs/22`）
+
+命令 `node scripts/run-acceptance-m0-1-6-3.js --concurrency 6`，固定虚拟时间 `2026-01-01T00:00:00.000Z`，临时 fetch 守卫，产出 `eval/reports/m0-1-6-3-acceptance.json/.md`。全部 12 项检查通过（全部为 mock/offline 工程事实，不构成机制效力或 Gate 0.1 通过证明）：
+
+- **锁与 B3**：`eval/LOCKFILE.sha256` 38 文件 verified（missing=0、mismatched=0、unexpected=0）；B3 108 行 ≤150，重复运行确定性签名一致（`cc2ecf87077b06001f764cbbc571d2f4d5250058e5ea9757eee643d9a69af55c`）。
+- **变异测试**：5 类×2=10 个源码变异 10/10 捕获（`scope_isolation` 2/2、`source_tag_monotonicity` 2/2、`gate_never_blocks_write` 2/2、`supersede_dirty_cascade` 2/2、`hard_uninstall_replay_determinism` 2/2）。
+- **隐藏 Structural-Hard（semantic-bridge 派生池，seedBase=33000，n=8，56 probes/臂）**：`Baseline-B3` 48/56（pre 8/16、post 40/40）、`Neuro-Exp` 16/56（pre 16/16、post 0/40）、`Exp-StructuralBridge` 56/56、`Exp-StructuralBridge-Placebo` 16/56、`Exp-EncodingSpecificity` 56/56、`Exp-EncodingSpecificity-Placebo` 16/56；结构/编码臂 vs B3 与 vs 打乱签名安慰剂均 8 wins/0 losses/0 ties，实例级双侧精确符号检验 `p=0.007813`（n=8 描述性，不能替代真实评测）。
+- **公开 S3 Semantic-Hard 边界（gate01 公开 hard 8 个，56 probes/臂）**：`Baseline-B3` 48/56；`Neuro-Exp`、`Exp-StructuralBridge`、`Exp-StructuralBridge-Placebo`、`Exp-EncodingSpecificity` 均 16/56，`post_failure` 均 0/40；边界保持，结构桥不伪造语义能力、不宣称优势。
+- **Online write-side 紧预算（dual-view 独立池，12 场景，B=2048）**：`Exp-OnlineWriteSide` 120/144、promptTokens 323,741（均值 26,978.42）；`Baseline-B3` 108/144、promptTokens 391,273（均值 32,606.08）；通过 `+12`，token 比值 `0.827404`（`-17.26%`），预算违规 0、replay 不一致 0；仅为工程对照，非单变量因果归因。
+- **硬卸载回归**：在线写侧查询投影前后账本字节哈希、派生哈希不变；在线账本/派生/重建/`excludeDerivedBy:['online-write-side']` 重建哈希与“从未安装”全等（7 项全 true）。
+- **默认自检回归**：`selfcheck:mock` 68 实例 / 516 臂 / 7588 探针 / 29 不变量、`Neuro-Exp` 1004/1044、`fetch` 拦截 0；默认臂行为零变化。
+- **治理**：12 profiles、30 EXP（completed 2、completed_offline 9、planned 5、deferred 7、dropped 7）、manifest `L1.0 | D:76bb6325 | K1.0 | E(B2.1/S1.4) | R:785c8d99`；`npm test` 32 个测试文件 167 用例全过。
+
 ### 诚实限制与防塑料声明（必读）
 
 1. **规则倒溯无语义泛化**：`S3 hard` 零稀疏键重合子集上规则倒溯召回为 `0/8`（`promotedCount = 0`、`post_failure` 探针 `0/40`），`Neuro-Exp` 的 40 条失败探针全部来自该子集。0.1 不引入 RFC-13 小模型或向量语义匹配，`standard` 子集 `12/12` 只说明显式稀疏键重合下的确定性倒溯链路可跑通，不代表能处理无键重合的语义联想。
@@ -270,5 +294,6 @@ npm run eval:real -- --dry-run --pilot --arms Neuro-Exp,Baseline-2b   # 真实�
 12. **M0.1.5-5 治理整改不改变机制效力，`L/D/K/E` 仍是初始版本**：本轮只新增治理层、命名迁移、profile 清单与报告运行指纹，不改变任何算法、评分器、剧本或默认主干行为；`D` 指纹覆盖 profile 声明的模块/参数/派生配置/运行时开关，基线臂仍由 harness 直接构造、记录在 `runManifest.extra.allArms` 而非 `arms`；`L1.0`/`K1.0`/`E(B2.1/S1.4)` 尚未经历真实跨版本迁移，upcaster、`K` major 迁移与 `E` 升版锚点重跑仅作为规则写入 `docs/10`，没有实测样本；旧编号只在 `src/governance/ids.js`、`docs/10` 映射表与 `references/` 历史存档中保留；治理自检与 profile 驱动的 mock 通过数不变只证明工程接线与可追溯性，不构成机制效力或 Gate 0.1 通过依据。
 13. **M0.1.5-6 的向量提供器只是离线词法哈希参考实现，不是语义向量**：`offline-lexical-hash@0.1.0` 是 64 维有符号 token 哈希 + L2 归一化，`semanticClaim: false`，只用于验证 `vector-provider/v1` 接口契约、重放确定性、`D` 指纹敏感性与 `D-09` 网络门控；它不构成语义召回收益证据，也不得进入 Gate 0.1 主判。架构方向 v2（`docs/12`）中快/慢双视图、ATMS、Bridge-IR、`PatternCompleter` 等全部仍为 `planned`，本轮只完成方向采纳、`EXP-06`～`EXP-12` 登记与 `semantic-bridge`/`dual-view` 种子池登记，未实现任何新模块；`docs/12` 的 D 指纹扩展、E 诊断指标均为待拍板提案，未改动现有 `D`/`E` 计算；mock 结果仍不构成机制效力或 Gate 0.1 通过证明。
 14. **M0.1.6-0 只是方向采纳与治理登记，不是新架构实现**：`docs/13` 的 LSM 四层物化、双轨召回、七/九原语、四维调质总线、子系统联邦、场景卡带与 v4 扩展全部为规划；`EXP-13`～`EXP-30` 全部 `planned`、无实验臂；RFC-14（LSM 四层）、RFC-15（分层 Merkle `D_root`）、RFC-16（卡带与第五维 `C`）、K1.1（新增原语）均为未拍板提案，现有 `D`/`E`/`K` 计算不变；新增的 3 套种子池只是登记与不相交校验，尚未生成对应剧本；`vibe-coding-bench` / `academic-rigor-bench` 只是 E 升版候选，未建靶场；本轮未改任何算法、评分器、剧本与默认臂，未重跑 `selfcheck:mock`/`struct:ablation`。
+15. **M0.1.6-3 是验收底座与 opt-in 工程基线，不是机制有效证明**：隐藏集锁是本地 tamper-evident 锁而非访问控制，`eval/reports/m0-1-6-3-acceptance.json/.md` 可由有权者重跑/重签；隐藏 Structural-Hard 仅 8 个受控合成实例（n=8 符号检验最小双侧 `p=0.007813` 只说明方向一致），线索/失败/诱饵的受控槽位共享是生成器刻意构造的结构锚点，公开 Semantic-Hard 结构臂 `post_failure` 仍 0/40，不能外推为语义能力；`Exp-OnlineWriteSide` 与 `Baseline-B3` 的对照包含架构/候选生成/预算策略差异，不是单一写侧投影的纯因果归因，且默认 MMR 去重使编译期 fold 展开主要仅在 `mmrEnabled:false` 单测中可观察；变异测试为 5 类×2 个变异而非 10 个独立类别；`EVAL_BENCH_VERSION`/`EVAL_SCORER_VERSION` 未升版（`E(B2.1/S1.4)` 保持），若 M0.1.7 将隐藏集或 B3 纳入 Gate 0.1 主判则须先升 `E` 并重签锁；全部结果来自确定性 mock 与虚拟逻辑时钟，不构成机制效力或 Gate 0.1 通过依据。
 
 密钥等敏感配置通过本地环境变量或本地私有文件注入，不写入仓库；`PrivacyGate` 的本地明文映射若持久化只写入独立 vault 文件，不进入事件账本或派生状态快照。真实模型评测渠道、API 参数与运行计划仍按 `D-09` 推迟至测试阶段确定（届时可借助 Codex、反重力 Antigravity 等外部工具执行测试编排或作为测试载体，具体接入边界届时核实）；原型编码阶段仅以内置 `node:test` 单元测试与确定性 mock 管线自检作为工程自测，mock 结果不作为记忆机制优于检索基线的效力证明，本轮单元测试全绿与自检不变量全过也不构成此类效力证明。

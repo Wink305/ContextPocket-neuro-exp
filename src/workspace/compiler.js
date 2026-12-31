@@ -325,6 +325,14 @@ function normalizeCandidate(raw, index, options) {
   const dirtySourceIds = Array.isArray(raw.dirtySourceIds)
     ? sortStringsUtf8(raw.dirtySourceIds.filter((k) => typeof k === 'string'))
     : [];
+  const sourceTag = typeof raw.sourceTag === 'string' && raw.sourceTag.length > 0 ? raw.sourceTag : null;
+  const foldId = typeof raw.foldId === 'string' && raw.foldId.length > 0 ? raw.foldId : null;
+  const foldCount = Number.isSafeInteger(raw.foldCount) && raw.foldCount >= 2 ? raw.foldCount : null;
+  const foldEventIds = Array.isArray(raw.foldEventIds)
+    ? raw.foldEventIds.filter((x) => typeof x === 'string')
+    : [];
+  const hasMmr = Number.isFinite(raw.mmrRank) && Number.isFinite(raw.mmrScore);
+  const hasWriteSide = typeof raw.writeSidePatternSignature === 'string';
 
   return {
     eventId,
@@ -351,8 +359,37 @@ function normalizeCandidate(raw, index, options) {
     sparseKeys,
     seq: Number.isSafeInteger(raw.seq) ? raw.seq : Number.MAX_SAFE_INTEGER,
     compressed: false,
-    excerpt: null
+    excerpt: null,
+    ...(sourceTag ? { sourceTag } : {}),
+    ...(foldId && foldCount ? {
+      foldId,
+      foldCount,
+      foldFirstRef: raw.foldFirstRef || null,
+      foldLastRef: raw.foldLastRef || null,
+      foldEventIds,
+      foldProtected: raw.foldProtected === true,
+      foldSourceTag: typeof raw.foldSourceTag === 'string' ? raw.foldSourceTag : 'NREM_ABSTRACT'
+    } : {}),
+    ...(raw.queryPromoted === true ? {
+      queryPromoted: true,
+      promotionReason: typeof raw.promotionReason === 'string' ? raw.promotionReason : null,
+      promotionBridgeDepth: Number.isSafeInteger(raw.promotionBridgeDepth) ? raw.promotionBridgeDepth : 2,
+      promotionBridgeClass: typeof raw.promotionBridgeClass === 'string' ? raw.promotionBridgeClass : null,
+      promotionPatternSignature: typeof raw.promotionPatternSignature === 'string' ? raw.promotionPatternSignature : null
+    } : {}),
+    ...(hasMmr ? { mmrRank: raw.mmrRank, mmrScore: raw.mmrScore, mmrMaxSimilarity: Number.isFinite(raw.mmrMaxSimilarity) ? raw.mmrMaxSimilarity : 0 } : {}),
+    ...(hasWriteSide ? {
+      writeSidePatternSignature: raw.writeSidePatternSignature,
+      writeSideContextDiscriminator: typeof raw.writeSideContextDiscriminator === 'string' ? raw.writeSideContextDiscriminator : null,
+      writeSideEncodingGain: Number.isFinite(raw.writeSideEncodingGain) ? raw.writeSideEncodingGain : null
+    } : {})
   };
+}
+
+function refToString(ref) {
+  if (!ref || typeof ref !== 'object') return '';
+  if (typeof ref.eventId === 'string') return `${ref.eventId}:${ref.seq !== undefined ? ref.seq : ''}`;
+  return '';
 }
 
 function renderCandidateUnit(unit) {
@@ -376,6 +413,23 @@ function renderCandidateUnit(unit) {
     if (unit.anchor.locator !== null) attrs += ` locator="${escapeXml(unit.anchor.locator)}"`;
     if (unit.anchor.contentHash !== null) attrs += ` content_hash="${escapeXml(unit.anchor.contentHash)}"`;
   }
+  if (unit.sourceTag) attrs += ` source_tag="${escapeXml(unit.sourceTag)}"`;
+  if (unit.foldId) {
+    attrs += ` fold_id="${escapeXml(unit.foldId)}" fold_count="${unit.foldCount}"`;
+    const first = refToString(unit.foldFirstRef);
+    const last = refToString(unit.foldLastRef);
+    if (first) attrs += ` fold_first_ref="${escapeXml(first)}"`;
+    if (last) attrs += ` fold_last_ref="${escapeXml(last)}"`;
+    if (Array.isArray(unit.foldEventIds) && unit.foldEventIds.length > 0) {
+      attrs += ` fold_event_ids="${escapeXml(unit.foldEventIds.join(','))}"`;
+    }
+    if (unit.foldProtected) attrs += ' fold_protected="true"';
+  }
+  if (unit.queryPromoted) {
+    attrs += ` query_promoted="true" promotion_bridge_depth="${unit.promotionBridgeDepth}"`;
+    if (unit.promotionBridgeClass) attrs += ` promotion_bridge_class="${escapeXml(unit.promotionBridgeClass)}"`;
+  }
+  if (Number.isFinite(unit.mmrRank)) attrs += ` mmr_rank="${unit.mmrRank}"`;
   return `<item ${attrs}>${wrapContentByTrust(body, unit.trustTier)}</item>`;
 }
 
@@ -598,6 +652,39 @@ export function compile(input = {}, budgetProfile = undefined) {
       continue;
     }
     normalizedCandidates.push(c);
+  }
+
+  // M0.1.6-3 opt-in online write-side integration: expand habituation folds as
+  // one representative item carrying count/firstRef/lastRef/eventIds and a
+  // derived SourceTag capped at NREM_ABSTRACT. Never touches the ledger.
+  const usingOnlineWriteSide = rawCandidates.some((c) => c && typeof c === 'object' && (typeof c.foldId === 'string' || typeof c.sourceTag === 'string' || typeof c.writeSidePatternSignature === 'string'));
+  let onlineWriteSideFoldGroupCount = 0;
+  let onlineWriteSideFoldedMemberCount = 0;
+  if (usingOnlineWriteSide) {
+    const foldGroups = new Map();
+    for (const c of normalizedCandidates) {
+      if (c.foldId && c.foldCount >= 2 && !c.foldProtected) {
+        if (!foldGroups.has(c.foldId)) foldGroups.set(c.foldId, []);
+        foldGroups.get(c.foldId).push(c);
+      }
+    }
+    for (const foldId of [...foldGroups.keys()].sort(utf8Compare)) {
+      const members = foldGroups.get(foldId).sort(compareAllocationOrder);
+      const rep = members[0];
+      rep.sourceTag = rep.foldSourceTag || 'NREM_ABSTRACT';
+      rep.foldExpanded = true;
+      if (members.length > 1) {
+        onlineWriteSideFoldGroupCount += 1;
+        const omittedIds = new Set(members.slice(1).map((m) => m.eventId));
+        for (const m of members.slice(1)) {
+          onlineWriteSideFoldedMemberCount += 1;
+          staticOmitted.push({ eventId: m.eventId, reason: 'habituation_fold_member', slot: m.slot });
+        }
+        for (let i = normalizedCandidates.length - 1; i >= 0; i -= 1) {
+          if (omittedIds.has(normalizedCandidates[i].eventId)) normalizedCandidates.splice(i, 1);
+        }
+      }
+    }
   }
 
   const declaredSlots = input.declaredSlots === undefined ? DEFAULT_DECLARED_SLOTS : input.declaredSlots;
@@ -1203,6 +1290,12 @@ export function compile(input = {}, budgetProfile = undefined) {
     statusWarningsIncluded: includeStatusWarnings && statusWarningsXml.length > 0,
     unresolvedConflictCount: unresolvedConflicts,
     sourceDriftCount,
+    ...(usingOnlineWriteSide ? {
+      onlineWriteSide: {
+        foldGroupCount: onlineWriteSideFoldGroupCount,
+        foldedMemberCount: onlineWriteSideFoldedMemberCount
+      }
+    } : {}),
     ...(fokEnabled ? { fok: fokAudit } : {})
   };
 

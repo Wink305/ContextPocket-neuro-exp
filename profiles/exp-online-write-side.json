@@ -1,0 +1,28 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-online-write-side",
+  "armId": "Exp-OnlineWriteSide",
+  "kind": "experiment",
+  "expId": "EXP-13",
+  "description": "在线写入侧 / SourceTag opt-in 实验臂：复用 EXP-08/EXP-13 离线基线，在在线召回与工作台编译接入 SourceTag、预测误差/模式分离/时空/习惯化注记、习惯化折叠展开与 MMR 瞬时去重（零写回）。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true,
+    "structuralBridgeEnabled": false,
+    "encodingSpecificityEnabled": false,
+    "onlineWriteSideEnabled": true
+  },
+  "modules": [],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

@@ -18,7 +18,8 @@ const PROFILE_KEYS = new Set([
 ]);
 const RUNTIME_KEYS = new Set([
   'gateEnabled', 'fokEnabled', 'retroPromoterEnabled', 'openEffectPromoterEnabled',
-  'cueAnchorEnabled', 'reconsolidateEnabled', 'dirtyBitEnabled'
+  'cueAnchorEnabled', 'reconsolidateEnabled', 'dirtyBitEnabled',
+  'structuralBridgeEnabled', 'encodingSpecificityEnabled', 'onlineWriteSideEnabled'
 ]);
 const MODULE_KEYS = new Set(['name', 'version', 'params']);
 
@@ -65,7 +66,7 @@ export function validateArmProfile(profile) {
     if (typeof value !== 'boolean') throw new ContractValidationError(`profile.runtime.${key} must be a boolean`);
   }
   if (profile.kind === 'trunk') {
-    for (const key of ['gateEnabled', 'fokEnabled', 'openEffectPromoterEnabled', 'cueAnchorEnabled', 'reconsolidateEnabled']) {
+    for (const key of ['gateEnabled', 'fokEnabled', 'openEffectPromoterEnabled', 'cueAnchorEnabled', 'reconsolidateEnabled', 'structuralBridgeEnabled', 'encodingSpecificityEnabled', 'onlineWriteSideEnabled']) {
       if (profile.runtime[key] === true) throw new ContractValidationError(`trunk profile must keep ${key}=false`);
     }
   }
@@ -120,7 +121,10 @@ export function profileToRuntimeOptions(profile) {
     openEffectPromoterEnabled: r.openEffectPromoterEnabled === true,
     cueAnchorEnabled: r.cueAnchorEnabled === true,
     reconsolidateEnabled: r.reconsolidateEnabled === true,
-    dirtyBitEnabled: r.dirtyBitEnabled !== false
+    dirtyBitEnabled: r.dirtyBitEnabled !== false,
+    structuralBridgeEnabled: r.structuralBridgeEnabled === true,
+    encodingSpecificityEnabled: r.encodingSpecificityEnabled === true,
+    onlineWriteSideEnabled: r.onlineWriteSideEnabled === true
   });
 }
 
@@ -132,7 +136,10 @@ export function profileToRuntimeFlags(profile) {
     retroPromoterEnabled: r.retroPromoterEnabled !== false,
     openEffectPromoterEnabled: r.openEffectPromoterEnabled === true,
     cueAnchorEnabled: r.cueAnchorEnabled === true,
-    reconsolidateEnabled: r.reconsolidateEnabled === true
+    reconsolidateEnabled: r.reconsolidateEnabled === true,
+    ...(r.structuralBridgeEnabled === true ? { structuralBridgeEnabled: true } : {}),
+    ...(r.encodingSpecificityEnabled === true ? { encodingSpecificityEnabled: true } : {}),
+    ...(r.onlineWriteSideEnabled === true ? { onlineWriteSideEnabled: true } : {})
   });
 }
 

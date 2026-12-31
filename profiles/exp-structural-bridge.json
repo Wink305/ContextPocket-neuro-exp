@@ -1,0 +1,37 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-structural-bridge",
+  "armId": "Exp-StructuralBridge",
+  "kind": "experiment",
+  "expId": "EXP-09",
+  "description": "PatternCompleter 结构硬子集实验臂（opt-in）：仅用受控结构槽位（task/stage/tool/action）做两跳 L2 结构桥接，查询时提升同槽位 latent 候选，不写回、不宣称语义能力。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true,
+    "structuralBridgeEnabled": true,
+    "encodingSpecificityEnabled": false,
+    "onlineWriteSideEnabled": false
+  },
+  "modules": [
+    {
+      "name": "PatternCompleter",
+      "version": "0.1.0",
+      "params": {
+        "minSharedSlots": 2,
+        "scrambleSignature": false
+      }
+    }
+  ],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

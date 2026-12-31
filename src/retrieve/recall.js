@@ -209,7 +209,7 @@ export function arbitrateS3Proposals(proposals, { poolCandidates, derivedStore, 
       finalRejected.push({ index: r.index, type: r.type, targetId, moduleName: r.moduleName, reason: 'superseded_filter_rejected' });
       continue;
     }
-    if (!lifecycleAllowed(state)) {
+    if (!lifecycleAllowed(state, proposal, r.moduleName)) {
       finalRejected.push({ index: r.index, type: r.type, targetId, moduleName: r.moduleName, reason: 'lifecycle_filter_rejected' });
       continue;
     }
@@ -219,7 +219,7 @@ export function arbitrateS3Proposals(proposals, { poolCandidates, derivedStore, 
   return { netDeltaByEvent, injections, rejected: finalRejected };
 }
 
-function buildCandidateRecord({ event, state, bm25Entry, maxBm25, sparseHit, vectorScore, vectorWeight, sparseOnlyFloor, anchorDrift, injectedBy = null, priorScore01 = null }) {
+function buildCandidateRecord({ event, state, bm25Entry, maxBm25, sparseHit, vectorScore, vectorWeight, sparseOnlyFloor, anchorDrift, injectedBy = null, priorScore01 = null, queryPromoted = false, promotionProposal = null }) {
   const bm25Score = bm25Entry ? bm25Entry.score : 0;
   const bm25Norm = maxBm25 > 0 ? bm25Score / maxBm25 : 0;
   const sparseHitCount = sparseHit ? sparseHit.hitCount : 0;
@@ -232,7 +232,8 @@ function buildCandidateRecord({ event, state, bm25Entry, maxBm25, sparseHit, vec
   }
 
   const baseStatus = state.status;
-  const status = anchorDrift && baseStatus === 'active' ? 'source_drift' : baseStatus;
+  const promoted = queryPromoted === true && baseStatus === 'latent';
+  const status = promoted ? 'active' : (anchorDrift && baseStatus === 'active' ? 'source_drift' : baseStatus);
   const scopeBoost = 1.0; // exact equality already enforced by hard scope filter
   const activationWeight = 0.5 + 0.5 * clamp01(state.activation);
   const baseScore = priorScore01 !== null ? clamp01(priorScore01) : clamp01(lexicalSignal * scopeBoost * activationWeight);
@@ -284,6 +285,14 @@ function buildCandidateRecord({ event, state, bm25Entry, maxBm25, sparseHit, vec
     score: baseScore,
     rerankDelta: 0,
     injectedBy,
+    ...(promoted ? {
+      queryPromoted: true,
+      promotionReason: promotionProposal && typeof promotionProposal.reason === 'string' ? promotionProposal.reason : null,
+      promotionBridgeDepth: promotionProposal && Number.isSafeInteger(promotionProposal.bridgeDepth) ? promotionProposal.bridgeDepth : 2,
+      promotionBridgeClass: promotionProposal && typeof promotionProposal.bridgeClass === 'string' ? promotionProposal.bridgeClass : null,
+      promotionSlots: promotionProposal && Array.isArray(promotionProposal.structuralSlots) ? [...promotionProposal.structuralSlots] : [],
+      promotionPatternSignature: promotionProposal && typeof promotionProposal.patternSignature === 'string' ? promotionProposal.patternSignature : null
+    } : {}),
     matchedBy
   };
 }
@@ -472,9 +481,18 @@ function runRecall(options, runtimeContext = {}) {
   const vectorHits = runtimeContext.vectorHits || null;
   const forceIncludeSet = new Set(stringArray(options.forceIncludeIds, 'forceIncludeIds'));
 
-  const lifecycleAllowed = (state) => {
+  const allowLatentStructuralInjection = options.allowLatentStructuralInjection === true;
+  const latentBridgeModules = new Set(['PatternCompleter', 'EncodingSpecificityMatcher']);
+  const lifecycleAllowed = (state, proposal = null, moduleName = null) => {
     if (state.status === 'superseded') return includeSuperseded || historical;
-    if (state.status === 'latent') return includeLatent;
+    if (state.status === 'latent') {
+      if (includeLatent) return true;
+      if (allowLatentStructuralInjection && proposal && proposal.queryTimePromotion === true &&
+          proposal.bridgeDepth === 2 && typeof moduleName === 'string' && latentBridgeModules.has(moduleName)) {
+        return true;
+      }
+      return false;
+    }
     return true;
   };
 
@@ -630,7 +648,9 @@ function runRecall(options, runtimeContext = {}) {
         sparseOnlyFloor,
         anchorDrift: state.status === 'source_drift' || resolveAnchorDrift(event, options),
         injectedBy: moduleName,
-        priorScore01: proposal.priorScore01
+        priorScore01: proposal.priorScore01,
+        queryPromoted: proposal.queryTimePromotion === true,
+        promotionProposal: proposal
       });
       rec.injectionReason = proposal.reason;
       poolById.set(rec.eventId, rec);

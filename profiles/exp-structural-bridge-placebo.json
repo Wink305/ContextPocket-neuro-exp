@@ -1,0 +1,37 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-structural-bridge-placebo",
+  "armId": "Exp-StructuralBridge-Placebo",
+  "kind": "experiment",
+  "expId": "EXP-09",
+  "description": "PatternCompleter 打乱签名安慰剂对照：同一结构硬子集与预算，候选结构槽位签名被确定性打乱，预期不产生桥接提升。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true,
+    "structuralBridgeEnabled": true,
+    "encodingSpecificityEnabled": false,
+    "onlineWriteSideEnabled": false
+  },
+  "modules": [
+    {
+      "name": "PatternCompleter",
+      "version": "0.1.0",
+      "params": {
+        "minSharedSlots": 2,
+        "scrambleSignature": true
+      }
+    }
+  ],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

@@ -98,14 +98,14 @@ const RAW_EXPERIMENT_REGISTRY = {
   'EXP-09': Object.freeze({
     id: 'EXP-09',
     name: '离线桥接图与在线结构补全（Bridge-IR / CrossEpisodeLinker / PatternCompleter）',
-    status: 'planned',
+    status: 'completed_offline',
     milestone: 'M0.1.6-3',
     armIds: Object.freeze([]),
     hypothesis: '对结构可桥接型 S3 hard（无词法重合但共享文件/任务阶段/工具链/错误码/受控动作槽位），离线编译受控抽象槽位与两跳结构桥接边，在线确定性激活扩散可打开结构补全缺口；纯语义同义型不强行刷分。',
     primaryMetric: 'S3 Structural-Hard post_failure probe pass rate / zero-overlap gold clue recall',
     guardMetric: 'decoy activation count / bridge edge precision / seed pool isolation (dual-view)',
-    stopCondition: '若桥接收益不显著、打不过 B3 或安慰剂，或需破坏 vectorProvider=null 默认，则不进入 Gate 0.1 主判；Semantic-Hard 的 ZERO_LLM 能力边界必须如实标注，不得改剧本凑分。',
-    reviewNote: '2026-12-31 评审：S3 hard 拆为 Structural-Hard 与 Semantic-Hard；本 EXP 仅负责前者。'
+    stopCondition: '若桥接收益不显著、打不过 B3 或安慰剂，或需破坏 vectorProvider=null 默认，则不进入 Gate 0.1 主判；Semantic-Hard 的 ZERO_LLM 能力边界必须如实标注，不得改剧本凑分。离线工程口径（不证明机制效力或 Gate 0.1 通过）。',
+    reviewNote: '2026-12-31 评审：S3 hard 拆为 Structural-Hard 与 Semantic-Hard；本 EXP 仅负责前者。M0.1.6-3 已落地 opt-in PatternCompleter 与隐藏 Structural-Hard 对照；mock/离线工程量级验证，不构成机制效力或 Gate 0.1 通过证明。'
   }),
   'EXP-10': Object.freeze({
     id: 'EXP-10',
@@ -172,14 +172,14 @@ const RAW_EXPERIMENT_REGISTRY = {
   'EXP-15': Object.freeze({
     id: 'EXP-15',
     name: '编码特异性语境对齐（EncodingSpecificityMatcher，仅 Structural-Hard）',
-    status: 'planned',
+    status: 'completed_offline',
     milestone: 'M0.1.6-3',
     armIds: Object.freeze([]),
     hypothesis: '在 Structural-Hard 上，写入期受控词表语境签名与查询期语境槽位同构匹配，可捞回无词法重合但有结构锚点的弱线索记忆；对 Semantic-Hard 不作为 ZERO_LLM 承诺。',
     primaryMetric: 'S3 Structural-Hard zero-overlap gold clue recall rate',
     guardMetric: 'cross_context_leak_rate increase <= 0.5%; decoy activation count; must beat scrambled-signature placebo',
-    stopCondition: '独立种子池提升 < 15%、打不过 B3 或打不过打乱签名安慰剂即停止，不进入 Gate 0.1 主判。',
-    reviewNote: '2026-12-31 评审：限定结构锚点语境；需同步跑打乱签名安慰剂。'
+    stopCondition: '独立种子池提升 < 15%、打不过 B3 或打不过打乱签名安慰剂即停止，不进入 Gate 0.1 主判。离线工程口径（不证明机制效力或 Gate 0.1 通过）。',
+    reviewNote: '2026-12-31 评审：限定结构锚点语境；需同步跑打乱签名安慰剂。M0.1.6-3 已落地 opt-in EncodingSpecificityMatcher 与隐藏 Structural-Hard 对照；mock/离线工程量级验证，不构成机制效力或 Gate 0.1 通过证明。'
   }),
   'EXP-16': Object.freeze({
     id: 'EXP-16',

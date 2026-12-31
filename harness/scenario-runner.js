@@ -23,6 +23,7 @@ import { BudgetViolationError, ContractValidationError } from '../src/errors.js'
 import { createBaseline1a, createBaseline1b } from './baselines/long-context.js';
 import { createBaseline2a, createBaseline2b } from './baselines/rag.js';
 import { createBaselineStateTable, createBaselineStateTableGlobal } from './baselines/state-table.js';
+import { createBaselineB3 } from './baselines/bm25-state-table.js';
 import { createMockModelClient } from './model-client.js';
 import { gradeProbe } from './graders/probe-grader.js';
 import { computeActiveAssertionHealth, computeRedlineRetentionFromFrame } from './graders/health-metrics.js';
@@ -34,6 +35,7 @@ import {
 } from './graders/memory-metrics.js';
 import { parseContextModel } from './fact-format.js';
 import { createContextCueAnchor } from '../src/experimental/context-cue-anchor.js';
+import { createPatternCompleter, createEncodingSpecificityMatcher } from '../src/experimental/structural-bridge.js';
 import { createReconsolidateLayer, buildFeedbackSignalFromEvent } from '../src/experimental/reconsolidate.js';
 import { summarizeEventStructure } from '../src/experimental/event-structure.js';
 import { getArmProfile, profileToRuntimeOptions } from '../src/governance/profiles.js';
@@ -52,6 +54,15 @@ export const BASE_ARM_IDS = Object.freeze([
 ]);
 
 export const S3_ABLATION_ARM_IDS = Object.freeze(['Exp-NoRetro', 'Exp-Gate']);
+
+export const STRONG_BASELINE_ARM_IDS = Object.freeze(['Baseline-B3']);
+export const M0163_ARM_IDS = Object.freeze([
+  'Exp-StructuralBridge',
+  'Exp-StructuralBridge-Placebo',
+  'Exp-EncodingSpecificity',
+  'Exp-EncodingSpecificity-Placebo',
+  'Exp-OnlineWriteSide'
+]);
 
 // M0.1.5-3 FOK adaptive-budget ablation arm: opt-in only (never in the default
 // BASE_ARM_IDS list) so the default main trunk and self-check arm count stay
@@ -161,6 +172,8 @@ class NeuroArmDriver {
     rootDir, clock, budgetTokens, routerMode, autoRuleSet, exposeContextEnv, defaultProjectId,
     scenario, gateEnabled = false, fokEnabled = false, retroPromoterEnabled = true, dirtyBitEnabled = true,
     openEffectEnabled = false, cueAnchorEnabled = false, reconsolidateEnabled = false,
+    structuralBridgeEnabled = false, encodingSpecificityEnabled = false, onlineWriteSideEnabled = false,
+    structuralParams = {}, encodingParams = {},
     baseBudgetOverrides = {}, modules = [], consumerAdapter = null
   }) {
     this.armId = armId;
@@ -177,6 +190,40 @@ class NeuroArmDriver {
         })
       : null;
     this.reconsolidate = reconsolidateEnabled === true ? createReconsolidateLayer() : null;
+    this.structuralBridge = structuralBridgeEnabled === true
+      ? createPatternCompleter({
+          getScopedEntries: (scope) => {
+            const rt = this.runtime;
+            if (!rt) return [];
+            const out = [];
+            for (const event of rt.store.eventsById.values()) {
+              if (event.scope.project_id === scope.project_id && event.branch_id === scope.branch_id && event.perspective_id === scope.perspective_id) {
+                out.push({ event, state: rt.store.states.get(event.id) || null });
+              }
+            }
+            return out;
+          },
+          scrambleSignature: structuralParams.scrambleSignature === true,
+          minSharedSlots: Number.isSafeInteger(structuralParams.minSharedSlots) ? structuralParams.minSharedSlots : 2
+        })
+      : null;
+    this.encodingSpecificity = encodingSpecificityEnabled === true
+      ? createEncodingSpecificityMatcher({
+          getScopedEntries: (scope) => {
+            const rt = this.runtime;
+            if (!rt) return [];
+            const out = [];
+            for (const event of rt.store.eventsById.values()) {
+              if (event.scope.project_id === scope.project_id && event.branch_id === scope.branch_id && event.perspective_id === scope.perspective_id) {
+                out.push({ event, state: rt.store.states.get(event.id) || null });
+              }
+            }
+            return out;
+          },
+          scrambleSignature: encodingParams.scrambleSignature === true,
+          minSharedSlots: Number.isSafeInteger(encodingParams.minSharedSlots) ? encodingParams.minSharedSlots : 2
+        })
+      : null;
     this.openEffectPromotedEventIds = new Set();
     this.openEffectTelemetry = {
       triggerCount: 0,
@@ -193,6 +240,8 @@ class NeuroArmDriver {
     };
     const allModules = [...modules];
     if (this.cueAnchor) allModules.push(this.cueAnchor.module);
+    if (this.structuralBridge) allModules.push(this.structuralBridge.module);
+    if (this.encodingSpecificity) allModules.push(this.encodingSpecificity.module);
     this.runtime = createRuntime({
       rootDir,
       clock,
@@ -203,6 +252,9 @@ class NeuroArmDriver {
       retroPromoterEnabled,
       dirtyBitEnabled,
       openEffectPromoterEnabled: this.openEffectEnabled,
+      structuralBridgeEnabled: structuralBridgeEnabled === true,
+      encodingSpecificityEnabled: encodingSpecificityEnabled === true,
+      onlineWriteSideEnabled: onlineWriteSideEnabled === true,
       modules: allModules,
       defaultProjectId,
       ...(consumerAdapter ? { consumerAdapter } : {})
@@ -689,10 +741,15 @@ function createDriver(armId, ctx) {
   if (armId === 'Baseline-StateTable-Global') {
     return new BaselineArmDriver(armId, createBaselineStateTableGlobal({ budgetTokens }), { budgetTokens, nativeWindowTokens });
   }
-  if (armId === 'Neuro-Exp' || armId === 'Neuro-FOK' || armId === 'Exp-NoRetro' || armId === 'Exp-Gate' || EXPERIMENTAL_STRUCTURE_ARM_IDS.includes(armId)) {
+  if (armId === 'Baseline-B3') {
+    return new BaselineArmDriver(armId, createBaselineB3({ budgetTokens }), { budgetTokens, nativeWindowTokens });
+  }
+  if (armId === 'Neuro-Exp' || armId === 'Neuro-FOK' || armId === 'Exp-NoRetro' || armId === 'Exp-Gate' ||
+      EXPERIMENTAL_STRUCTURE_ARM_IDS.includes(armId) || M0163_ARM_IDS.includes(armId)) {
     const profile = getArmProfile(armId);
     if (!profile) throw new ContractValidationError(`missing arm profile for '${armId}'`);
     const runtimeOptions = profileToRuntimeOptions(profile);
+    const paramsByName = Object.fromEntries(profile.modules.map((m) => [m.name, m.params || {}]));
     const subDir = fs.mkdtempSync(path.join(workRoot, `${armId}-`));
     return new NeuroArmDriver(armId, {
       rootDir: subDir,
@@ -709,7 +766,12 @@ function createDriver(armId, ctx) {
       openEffectEnabled: runtimeOptions.openEffectPromoterEnabled,
       cueAnchorEnabled: runtimeOptions.cueAnchorEnabled,
       reconsolidateEnabled: runtimeOptions.reconsolidateEnabled,
-      dirtyBitEnabled: runtimeOptions.dirtyBitEnabled
+      dirtyBitEnabled: runtimeOptions.dirtyBitEnabled,
+      structuralBridgeEnabled: runtimeOptions.structuralBridgeEnabled,
+      encodingSpecificityEnabled: runtimeOptions.encodingSpecificityEnabled,
+      onlineWriteSideEnabled: runtimeOptions.onlineWriteSideEnabled,
+      structuralParams: paramsByName.PatternCompleter || {},
+      encodingParams: paramsByName.EncodingSpecificityMatcher || {}
     });
   }
   throw new ContractValidationError(`Unknown armId '${armId}'`);

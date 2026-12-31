@@ -4,6 +4,52 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.6-3] - 2026-12-31
+
+- 阶段状态：止血与验收底座落地（本地提交、未打 Git 标签、未推送远端）。全部为确定性 mock/offline 工程验证，默认主干行为零变化，新能力均为 opt-in 实验臂或本地校验脚本，不构成机制效力或 Gate 0.1 通过证明。
+
+### 验收底座与基线
+
+- `harness/baselines/bm25-state-table.js`（新建）：`createBaselineB3`，108 行（上限 150）；按 `project|branch|perspective` 三元组精确分桶；StateTable 只对非 `external`/非 `untrusted` 观测做 assignment last-write-wins；桶内 BM25 topK 8 归一化；最近 6 轮感官缓冲；预算内贪心装入；`onToolResult` 使用合法 `trustTier: USER_VERIFIED`。
+- `harness/scenario-runner.js`：新增 `STRONG_BASELINE_ARM_IDS=['Baseline-B3']`、`M0163_ARM_IDS=['Exp-StructuralBridge','Exp-StructuralBridge-Placebo','Exp-EncodingSpecificity','Exp-EncodingSpecificity-Placebo','Exp-OnlineWriteSide']`；`BASE_ARM_IDS` 7 臂原样保留；`createDriver` 与 `BaselineArmDriver.buildProbeContext` 传入 branch/perspective 并支持 B3 驱动；`NeuroArmDriver` 接入结构/编码模块实例与三 runtime flags。
+- `eval/hidden/manifest.json`（新建）：定义隐藏集 `structural-hard`（`seed_base=33000`、`count=8`、生成器 `scenarios/s3-structural-hard/generator.js`、池 `semantic-bridge`）与 `online-write-side`（dual-view 池、每族 2 个、预算 2048）。
+- `scripts/check-eval-lock.js`（新建）：生成与校验 `eval/LOCKFILE.sha256`（38 文件：`eval/hidden/**`、`harness/**/*.js`、`scenarios/**/*.js`、`profiles/*.json`、`src/governance/seeds.js`、`src/governance/experiments.js`、三个新脚本）；校验缺失、哈希不匹配与意外新增；`--write` 重签。锁是本地 tamper-evident，不是访问控制。
+- `scripts/run-mutation-tests.js`（新建）：5 类×2=10 个精确单点源码变异，复制仓库到临时目录（跳过 `.git`/`node_modules`/`bench/results/local`/`eval/reports`），逐个以 `node --test <testFile>` 非零退出判定捕获；目录单测校验每个目标字符串在源码中唯一出现。10/10 捕获。
+- `scripts/run-acceptance-m0-1-6-3.js`（新建）：固定虚拟时间 `2026-01-01T00:00:00.000Z`、安装临时 fetch 守卫、报告无墙钟字段；产出 `eval/reports/m0-1-6-3-acceptance.json` / `.md`；支持 `--out-json`/`--out-md`/`--skip-selfcheck`/`--skip-lock`/`--concurrency`（跳过项报告显示 `SKIPPED`，`allPassed` 仅对未跳过检查判定通过并保留跳过标记）；检查项包括锁校验、B3 行数≤150 与重复运行确定性、变异 10/10、隐藏 Structural-Hard 8 实例×6 臂、公开 S3 hard 8 实例×5 臂边界、dual-view 独立池 B=2048 `Baseline-B3` vs `Exp-OnlineWriteSide`、硬卸载回归、默认 `run-mock-selfcheck.mjs` 摘要解析（期望 68 实例 / 516 臂 / 7588 探针 / 29 不变量 / Neuro-Exp 1004/1044 / fetch 0）与零网络 fetch 断言。
+
+### S3 Structural-Hard 与结构桥接
+
+- `scenarios/s3-structural-hard/generator.js`（新建，隐藏、不加入 `scenarios/index.js`）：`generateS3StructuralHardScenario`、`generateS3StructuralHardBatch`、`S3_STRUCTURAL_HARD_SEED_BASE=33000`、`S3_STRUCTURAL_HARD_DEFAULT_COUNT=8`；单实例 22 步 / 7 eval probes（2 pre_failure + 5 post_failure）；金线索与失败共享 `task:relay_recheck_sr_<seed>`、`stage:post_check`、`tool:relayctl`，诱饵只共享 `tool:relayctl`；`ground_truth_meta.hard_kind='structural'`、`expected_rule_retro_promotes_clue:false`。
+- `src/experimental/structural-bridge.js`（新建）：`STRUCTURAL_BRIDGE_SCHEMA='structural-bridge/v1'`、`CONTROLLED_STRUCTURAL_PREFIXES=['task:','stage:','tool:','action:']`、`extractControlledStructuralSlots`（仅四类前缀且后缀非空）；`createPatternCompleter` / `createEncodingSpecificityMatcher` 共享 `buildModule`，产出 `propose_candidate_injection`（`bridgeDepth:2`、`queryTimePromotion:true`、`priorScore01=min(0.8,0.55+0.05*shared.length)`）；比较 `PatternSeparator` 的 `contextKey`（scope triple），`EncodingSpecificityMatcher` 额外要求 `Math.floor(ms/3600000)` 时间桶相等；`scrambleSignature:true` 将候选槽位变为 `scr_<sha256(placebo:variant:s:seq)>`；模块描述符名称为 `PatternCompleter` / `EncodingSpecificityMatcher`。
+- `src/retrieve/recall.js`：`lifecycleAllowed` 仅在 `allowLatentStructuralInjection===true`、proposal `queryTimePromotion===true`、`bridgeDepth===2` 且模块名在 `{PatternCompleter, EncodingSpecificityMatcher}` 时放宽；`buildCandidateRecord` 支持 `queryPromoted`、`baseStatus`、`promotionBridgeDepth/Class/Slots/PatternSignature`；默认候选字段不增。
+
+### 在线写侧与 SourceTag（opt-in）
+
+- `src/experimental/online-write-side.js`（新建）：`ONLINE_WRITE_SIDE_SCHEMA='online-write-side/v1'`、`applyOnlineWriteSideToRecall` 运行 `runWriteSidePipeline`，为候选附加 `sourceTag`（`ledgerEventSourceTag`）、写侧 pattern/context/encoding 增益注记、习惯化 fold 元数据（`foldId/foldCount/foldFirstRef/foldLastRef/foldEventIds/foldProtected/foldSourceTag`）；查询时 MMR（tokenize Jaccard，默认 `lambda=0.7`、`duplicateThreshold=0.9`）抑制重复并保护红线；返回冻结新对象，原 `recallResult` 不被修改。
+- `src/runtime.js`：新增封盘布尔构造旗标 `structuralBridgeEnabled`、`encodingSpecificityEnabled`、`onlineWriteSideEnabled`（默认 false、非布尔抛 `ContractValidationError`）；新增 `_scopedLedgerEvents`；`recall` 在 `onlineWriteSideEnabled` 时套查询投影；`compileFrame` 支持传入 `recallResult` 并防止重复 apply，同时透传 `mmrEnabled/mmrLambda/mmrDuplicateThreshold` 给 `recall`。
+- `src/workspace/compiler.js`：条件保留并渲染 `source_tag`、`fold_id/fold_count/fold_first_ref/fold_last_ref/fold_event_ids/fold_protected`、`query_promoted/promotion_bridge_depth/promotion_bridge_class`、`mmr_rank`；检测到 online write-side 字段后按 `foldId` 分组展开，代表候选保留并标 `foldExpanded=true`、`sourceTag=foldSourceTag || 'NREM_ABSTRACT'`，多余成员移入 `staticOmitted` 并记 reason `habituation_fold_member`；`audit` 条件添加 `onlineWriteSide: {foldGroupCount, foldedMemberCount}`。默认 MMR 开启时重复项已在 recall 去重，通常只剩 1 个 fold 成员；`mmrEnabled:false` 时单测验证 `foldGroupCount===1`、`foldedMemberCount===1`、XML 含 `fold_id/fold_count="2"/fold_first_ref/fold_last_ref/source_tag` 且省略项含 `habituation_fold_member`。
+
+### 治理、测试与文档
+
+- `src/governance/profiles.js`：`RUNTIME_KEYS` 加入三旗标；trunk 校验要求三者均 false；`profileToRuntimeOptions` 返回新增布尔默认 false；新增 `profileToRuntimeFlags`（仅对 true 旗标条件展开以保持旧 profile flags 指纹）；新增 5 个 profile（`exp-structural-bridge.json`、`exp-structural-bridge-placebo.json`、`exp-encoding-specificity.json`、`exp-encoding-specificity-placebo.json`、`exp-online-write-side.json`），总 profile 数 7 → 12。
+- `src/governance/experiments.js`：`EXP-09`、`EXP-15` 状态 `planned → completed_offline`（reviewNote 注明 M0.1.6-3 opt-in + mock/离线工程量级，不构成机制效力或 Gate 0.1 证明）；`src/index.js` 导出 structural-bridge 与 online-write-side 新 API；`scripts/check-governance.mjs` 里程碑更新为 `M0.1.6-3` / mock 版本 `0.1.6-3`；`package.json` 新增 `eval:lock`、`eval:lock:write`、`mutation:check`、`acceptance:check`。
+- 新增 `tests/m0163-experimental.test.js`（8 用例：B3 行数/scope/预算、受控 slots、PatternCompleter 两跳/失败前不提升/placebo/跨 scope、EncodingSpecificity 时间桶/placebo、runtime 结构桥提升不改 derived hash + replay 一致、online write-side SourceTag/fold/MMR/输入不变、`compileFrame({mmrEnabled:false})` fold 展开与 audit/omitted、默认 runtime 无新字段）；新增 `tests/m0163-lock-and-mutation.test.js`（4 用例：arms opt-in、隐藏生成器确定性/不在 public index、锁覆盖与校验、变异目录 10 条/5 类/唯一目标字符串/测试文件存在）；`tests/governance.test.js` 更新 profiles 数 7→12、EXP-09/15 状态、新增旗标/模块/trunk 拒绝断言并补齐 `profileToRuntimeFlags` import。
+- 新增 `docs/22-m0163-acceptance.md`（含 mermaid 架构图、实测、E 不升版决策与诚实边界）；同步 `PLAN.md`、`README.md`、`docs/10-chronicle-matrix-governance.md`、`docs/21-biomimetic-mechanism-map.md`、`CHANGELOG.md`、`CHANGELOG-DETAILED.md`。
+
+### 验证（mock/offline，仅工程事实）
+
+- `npm test`：卫生门禁 114 文件通过；`governance:check` 12 profiles、30 EXP（completed 2、completed_offline 9、planned 5、deferred 7、dropped 7）、8 池互不相交、manifest `L1.0 | D:76bb6325 | K1.0 | E(B2.1/S1.4) | R:785c8d99`；32 个测试文件 167 用例全过。
+- `node scripts/run-acceptance-m0-1-6-3.js --concurrency 6`：12/12 检查通过。锁 38 文件 verified；B3 108 行且两次签名 `cc2ecf87077b06001f764cbbc571d2f4d5250058e5ea9757eee643d9a69af55c` 一致；变异 10/10；隐藏 Structural-Hard（seedBase=33000，n=8，56 probes/臂）`Baseline-B3` 48/56（pre 8/16、post 40/40）、`Neuro-Exp` 16/56、`Exp-StructuralBridge` 56/56、`Exp-StructuralBridge-Placebo` 16/56、`Exp-EncodingSpecificity` 56/56、`Exp-EncodingSpecificity-Placebo` 16/56（结构/编码 vs B3 与 vs 安慰剂均 8 wins/0 losses/0 ties，`p=0.007813`）；公开 Semantic-Hard 8×5 臂中结构臂 `post_failure` 0/40；dual-view B=2048 `Exp-OnlineWriteSide` 120/144、promptTokens 323,741 vs `Baseline-B3` 108/144、391,273（比值 0.827404），预算违规与 replay 不一致均 0；硬卸载回归 7 项全 true；默认 `selfcheck:mock` 68 实例 / 516 臂 / 7588 探针 / 29 不变量、`Neuro-Exp` 1004/1044、`fetch` 0。
+
+### 诚实限制
+
+- 隐藏集锁为本地防篡改，不是访问控制；报告 `eval/reports/m0-1-6-3-acceptance.json/.md` 为生成产物，不入锁。
+- 隐藏集仅 8 个受控合成实例，n=8 的符号检验最小双侧 `p=0.007813` 只是描述性工程证据；Structural-Hard 的受控槽位共享是生成器刻意构造的结构锚点，公开 Semantic-Hard `post_failure` 0/40 验证边界，不能外推为语义能力。
+- `Exp-OnlineWriteSide` vs `Baseline-B3` 的对照包含架构/候选生成/预算策略差异，非单一写侧投影的纯因果归因；默认 MMR 去重使编译期 fold 展开主要仅在 `mmrEnabled:false` 单测中可观察；mock 默认 token 估算器非真实 tokenizer。
+- 变异测试为 5 类×2 个变异，不是 10 个独立类别；`docs/17` 所述 10 类已知 Bug 变异留待后续扩展。
+- `EVAL_BENCH_VERSION='B2.1'`、`EVAL_SCORER_VERSION='S1.4'`、`EVAL_VERSION_ID='E(B2.1/S1.4)'` 未升版：默认公开基准/评分器/既有剧本/默认臂未改动，新增验收集由 manifest 与锁单独标识；若 M0.1.7 将隐藏集或 B3 纳入 Gate 0.1 主判，须先升 `E` 并重签锁。
+- 全部结果来自确定性 mock 与虚拟逻辑时钟，无 API Key、无网络、无真实 LLM 调用，不构成机制效力或 Gate 0.1 通过证明。
+
 ## [2026-12-31 仿人脑机制口径写明] - 2026-12-31
 
 - 阶段状态：规划/文档层补充（本地提交、未打 Git 标签、未推送远端）。不新增或修改运行时模块、profile、EXP 行政状态、评分器、剧本与默认臂，既有 `D`/`E` 与运行指纹不变。

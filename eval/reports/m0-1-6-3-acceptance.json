@@ -1,0 +1,1469 @@
+{
+  "schema": "m0163-acceptance/v1",
+  "milestone": "M0.1.6-3",
+  "generatedAtSimTimeIso": "2026-01-01T00:00:00.000Z",
+  "disclaimer": "Mock/offline engineering-wiring evidence only; no mechanism efficacy or Gate 0.1 pass claim. Hidden-set lock is tamper-evident local, not access control.",
+  "d09": {
+    "modelClient": "mock",
+    "realApiExecuted": false,
+    "apiKeyUsed": false,
+    "networkFetchGuardInstalled": true,
+    "fetchAttemptsObserved": 0
+  },
+  "checks": [
+    {
+      "id": "eval_lock",
+      "passed": true,
+      "status": "PASS",
+      "detail": "locked=38, missing=0, mismatched=0, unexpected=0"
+    },
+    {
+      "id": "b3_line_limit",
+      "passed": true,
+      "detail": "108 lines <= 150"
+    },
+    {
+      "id": "b3_deterministic",
+      "passed": true,
+      "detail": "signature cc2ecf87077b06001f764cbbc571d2f4d5250058e5ea9757eee643d9a69af55c == cc2ecf87077b06001f764cbbc571d2f4d5250058e5ea9757eee643d9a69af55c"
+    },
+    {
+      "id": "mutation_10_of_10",
+      "passed": true,
+      "detail": "10/10 captured"
+    },
+    {
+      "id": "hidden_structural_set_size",
+      "passed": true,
+      "detail": "8/8"
+    },
+    {
+      "id": "public_semantic_hard_set_size",
+      "passed": true,
+      "detail": "8/8"
+    },
+    {
+      "id": "semantic_hard_boundary_held",
+      "passed": true,
+      "detail": "structural post_failure 0/40"
+    },
+    {
+      "id": "online_write_side_replay_consistent",
+      "passed": true,
+      "detail": "inconsistent=0"
+    },
+    {
+      "id": "online_write_side_budget_respected",
+      "passed": true,
+      "detail": "online=0, b3=0"
+    },
+    {
+      "id": "hard_uninstall_regression",
+      "passed": true,
+      "detail": "allPassed=true"
+    },
+    {
+      "id": "default_arms_zero_change",
+      "passed": true,
+      "status": "PASS",
+      "detail": "instance=68, arms=516, probes=7588, invariants=29, Neuro-Exp=1004/1044"
+    },
+    {
+      "id": "zero_network_fetch",
+      "passed": true,
+      "detail": "fetchAttempts=0"
+    }
+  ],
+  "allPassed": true,
+  "evalLock": {
+    "ok": true,
+    "checkedCount": 38,
+    "actualCount": 38,
+    "lockfile": "eval/LOCKFILE.sha256",
+    "missing": [],
+    "mismatched": [],
+    "unexpected": []
+  },
+  "b3": {
+    "file": "harness/baselines/bm25-state-table.js",
+    "lineCount": 108,
+    "lineLimit": 150,
+    "deterministic": true,
+    "repeatSignature": "cc2ecf87077b06001f764cbbc571d2f4d5250058e5ea9757eee643d9a69af55c",
+    "secondSignature": "cc2ecf87077b06001f764cbbc571d2f4d5250058e5ea9757eee643d9a69af55c"
+  },
+  "mutation": {
+    "schema": "mutation-check/v1",
+    "total": 10,
+    "captured": 10,
+    "survived": 0,
+    "allCaptured": true,
+    "categorySummary": {
+      "scope_isolation": {
+        "total": 2,
+        "captured": 2
+      },
+      "source_tag_monotonicity": {
+        "total": 2,
+        "captured": 2
+      },
+      "gate_never_blocks_write": {
+        "total": 2,
+        "captured": 2
+      },
+      "supersede_dirty_cascade": {
+        "total": 2,
+        "captured": 2
+      },
+      "hard_uninstall_replay_determinism": {
+        "total": 2,
+        "captured": 2
+      }
+    },
+    "mutations": [
+      {
+        "id": "M01-scope-project-disabled",
+        "category": "scope_isolation",
+        "file": "src/retrieve/recall.js",
+        "testFile": "tests/recall.test.js",
+        "description": "makeScopePredicate ignores project_id equality",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M02-scope-branch-disabled",
+        "category": "scope_isolation",
+        "file": "src/retrieve/recall.js",
+        "testFile": "tests/recall.test.js",
+        "description": "makeScopePredicate ignores branch_id equality",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M03-sourcetag-upgrade-allowed",
+        "category": "source_tag_monotonicity",
+        "file": "src/experimental/source-tag.js",
+        "testFile": "tests/lsm-sleep.test.js",
+        "description": "canDowngradeSourceTag allows equal-rank relabel upgrade",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M04-combine-uses-highest-tag",
+        "category": "source_tag_monotonicity",
+        "file": "src/experimental/source-tag.js",
+        "testFile": "tests/lsm-sleep.test.js",
+        "description": "combineSourceTags picks the highest-rank input instead of lowest",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M05-gate-blocks-ledger-write",
+        "category": "gate_never_blocks_write",
+        "file": "src/experimental/write-side.js",
+        "testFile": "tests/write-side.test.js",
+        "description": "PredictionErrorGate emits writeAllowed=false / ledgerWriteBlocked=true",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M06-gate-stops-modulating-gain",
+        "category": "gate_never_blocks_write",
+        "file": "src/experimental/write-side.js",
+        "testFile": "tests/write-side.test.js",
+        "description": "PredictionErrorGate stops modulating encoding_gain",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M07-supersede-loop-skipped",
+        "category": "supersede_dirty_cascade",
+        "file": "src/store/derived-store.js",
+        "testFile": "tests/supersession.test.js",
+        "description": "UPSERT no longer applies SUPERSEDE ops to old targets",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M08-dirty-bit-no-transitive-cascade",
+        "category": "supersede_dirty_cascade",
+        "file": "src/graph/dirty-bit.js",
+        "testFile": "tests/dirty-bit.test.js",
+        "description": "dirty-bit invalidation stops after first hop",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M09-prefix-exclusion-disabled",
+        "category": "hard_uninstall_replay_determinism",
+        "file": "src/schema/journal.js",
+        "testFile": "tests/hard-uninstall.test.js",
+        "description": "matchesDerivedPrefix never excludes installed module journal rows",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      },
+      {
+        "id": "M10-prefix-hash-chain-broken",
+        "category": "hard_uninstall_replay_determinism",
+        "file": "src/store/event-log.js",
+        "testFile": "tests/event-log.test.js",
+        "description": "ledger prefix hash chain loses previous-hash chaining",
+        "captured": true,
+        "exitCode": 1,
+        "signal": null,
+        "failureKind": "test_failure"
+      }
+    ]
+  },
+  "hiddenStructuralHard": {
+    "schema": "hidden-structural-hard-report/v1",
+    "generator": "scenarios/s3-structural-hard/generator.js",
+    "seedBase": 33000,
+    "count": 8,
+    "scenarioKeys": [
+      "S3-structural-hard__seed_33001",
+      "S3-structural-hard__seed_33002",
+      "S3-structural-hard__seed_33003",
+      "S3-structural-hard__seed_33004",
+      "S3-structural-hard__seed_33005",
+      "S3-structural-hard__seed_33006",
+      "S3-structural-hard__seed_33007",
+      "S3-structural-hard__seed_33008"
+    ],
+    "arms": {
+      "Baseline-B3": {
+        "passed": 48,
+        "total": 56,
+        "passRate": 0.857143,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 8,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 40,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 33001,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 33002,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 33003,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 33004,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 33005,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 33006,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 33007,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 33008,
+            "passed": 6,
+            "total": 7
+          }
+        ]
+      },
+      "Neuro-Exp": {
+        "passed": 16,
+        "total": 56,
+        "passRate": 0.285714,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 0,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 33001,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33002,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33003,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33004,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33005,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33006,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33007,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33008,
+            "passed": 2,
+            "total": 7
+          }
+        ]
+      },
+      "Exp-StructuralBridge": {
+        "passed": 56,
+        "total": 56,
+        "passRate": 1,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 40,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 33001,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33002,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33003,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33004,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33005,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33006,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33007,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33008,
+            "passed": 7,
+            "total": 7
+          }
+        ]
+      },
+      "Exp-StructuralBridge-Placebo": {
+        "passed": 16,
+        "total": 56,
+        "passRate": 0.285714,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 0,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 33001,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33002,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33003,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33004,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33005,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33006,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33007,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33008,
+            "passed": 2,
+            "total": 7
+          }
+        ]
+      },
+      "Exp-EncodingSpecificity": {
+        "passed": 56,
+        "total": 56,
+        "passRate": 1,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 40,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 33001,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33002,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33003,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33004,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33005,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33006,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33007,
+            "passed": 7,
+            "total": 7
+          },
+          {
+            "seed": 33008,
+            "passed": 7,
+            "total": 7
+          }
+        ]
+      },
+      "Exp-EncodingSpecificity-Placebo": {
+        "passed": 16,
+        "total": 56,
+        "passRate": 0.285714,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 0,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 33001,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33002,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33003,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33004,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33005,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33006,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33007,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 33008,
+            "passed": 2,
+            "total": 7
+          }
+        ]
+      }
+    },
+    "comparisons": {
+      "structuralBridge_vs_B3": {
+        "armA": "Exp-StructuralBridge",
+        "armB": "Baseline-B3",
+        "pairedInstances": 8,
+        "instanceWins": 8,
+        "instanceLosses": 0,
+        "instanceTies": 0,
+        "meanDeltaPassedPerInstance": 1,
+        "exactSignTestTwoSidedP": 0.007813,
+        "probeWins": 8,
+        "probeLosses": 0,
+        "verdict": "A_higher_significant",
+        "claimAllowed": true,
+        "note": "Instance-level paired exact sign test; n=8 descriptive mock/offline evidence, not mechanism efficacy or Gate 0.1 pass evidence."
+      },
+      "structuralBridge_vs_placebo": {
+        "armA": "Exp-StructuralBridge",
+        "armB": "Exp-StructuralBridge-Placebo",
+        "pairedInstances": 8,
+        "instanceWins": 8,
+        "instanceLosses": 0,
+        "instanceTies": 0,
+        "meanDeltaPassedPerInstance": 5,
+        "exactSignTestTwoSidedP": 0.007813,
+        "probeWins": 40,
+        "probeLosses": 0,
+        "verdict": "A_higher_significant",
+        "claimAllowed": true,
+        "note": "Instance-level paired exact sign test; n=8 descriptive mock/offline evidence, not mechanism efficacy or Gate 0.1 pass evidence."
+      },
+      "encodingSpecificity_vs_B3": {
+        "armA": "Exp-EncodingSpecificity",
+        "armB": "Baseline-B3",
+        "pairedInstances": 8,
+        "instanceWins": 8,
+        "instanceLosses": 0,
+        "instanceTies": 0,
+        "meanDeltaPassedPerInstance": 1,
+        "exactSignTestTwoSidedP": 0.007813,
+        "probeWins": 8,
+        "probeLosses": 0,
+        "verdict": "A_higher_significant",
+        "claimAllowed": true,
+        "note": "Instance-level paired exact sign test; n=8 descriptive mock/offline evidence, not mechanism efficacy or Gate 0.1 pass evidence."
+      },
+      "encodingSpecificity_vs_placebo": {
+        "armA": "Exp-EncodingSpecificity",
+        "armB": "Exp-EncodingSpecificity-Placebo",
+        "pairedInstances": 8,
+        "instanceWins": 8,
+        "instanceLosses": 0,
+        "instanceTies": 0,
+        "meanDeltaPassedPerInstance": 5,
+        "exactSignTestTwoSidedP": 0.007813,
+        "probeWins": 40,
+        "probeLosses": 0,
+        "verdict": "A_higher_significant",
+        "claimAllowed": true,
+        "note": "Instance-level paired exact sign test; n=8 descriptive mock/offline evidence, not mechanism efficacy or Gate 0.1 pass evidence."
+      },
+      "neuroExp_vs_B3": {
+        "armA": "Neuro-Exp",
+        "armB": "Baseline-B3",
+        "pairedInstances": 8,
+        "instanceWins": 0,
+        "instanceLosses": 8,
+        "instanceTies": 0,
+        "meanDeltaPassedPerInstance": -4,
+        "exactSignTestTwoSidedP": 0.007813,
+        "probeWins": 8,
+        "probeLosses": 40,
+        "verdict": "B_higher_significant",
+        "claimAllowed": false,
+        "note": "Instance-level paired exact sign test; n=8 descriptive mock/offline evidence, not mechanism efficacy or Gate 0.1 pass evidence."
+      }
+    },
+    "claims": {
+      "structuralBridgeOverB3": "claim positive on hidden Structural-Hard (mock/offline, n=8, instance-level exact sign test p<0.05)",
+      "structuralBridgeOverPlacebo": "claim positive vs scrambled-signature placebo (mock/offline, n=8, p<0.05)"
+    }
+  },
+  "publicSemanticHard": {
+    "schema": "public-semantic-hard-boundary-report/v1",
+    "pool": "gate01 (public S3 hard subset, unchanged)",
+    "count": 8,
+    "scenarioKeys": [
+      "S3-latent-retro__seed_30313_hard",
+      "S3-latent-retro__seed_30314_hard",
+      "S3-latent-retro__seed_30315_hard",
+      "S3-latent-retro__seed_30316_hard",
+      "S3-latent-retro__seed_30317_hard",
+      "S3-latent-retro__seed_30318_hard",
+      "S3-latent-retro__seed_30319_hard",
+      "S3-latent-retro__seed_30320_hard"
+    ],
+    "arms": {
+      "Baseline-B3": {
+        "passed": 48,
+        "total": 56,
+        "passRate": 0.857143,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 8,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 40,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 30313,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 30314,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 30315,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 30316,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 30317,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 30318,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 30319,
+            "passed": 6,
+            "total": 7
+          },
+          {
+            "seed": 30320,
+            "passed": 6,
+            "total": 7
+          }
+        ]
+      },
+      "Neuro-Exp": {
+        "passed": 16,
+        "total": 56,
+        "passRate": 0.285714,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 0,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 30313,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30314,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30315,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30316,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30317,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30318,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30319,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30320,
+            "passed": 2,
+            "total": 7
+          }
+        ]
+      },
+      "Exp-StructuralBridge": {
+        "passed": 16,
+        "total": 56,
+        "passRate": 0.285714,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 0,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 30313,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30314,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30315,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30316,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30317,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30318,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30319,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30320,
+            "passed": 2,
+            "total": 7
+          }
+        ]
+      },
+      "Exp-StructuralBridge-Placebo": {
+        "passed": 16,
+        "total": 56,
+        "passRate": 0.285714,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 0,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 30313,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30314,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30315,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30316,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30317,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30318,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30319,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30320,
+            "passed": 2,
+            "total": 7
+          }
+        ]
+      },
+      "Exp-EncodingSpecificity": {
+        "passed": 16,
+        "total": 56,
+        "passRate": 0.285714,
+        "bySubset": {
+          "pre_failure": {
+            "passed": 16,
+            "total": 16
+          },
+          "post_failure": {
+            "passed": 0,
+            "total": 40
+          }
+        },
+        "perInstancePassed": [
+          {
+            "seed": 30313,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30314,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30315,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30316,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30317,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30318,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30319,
+            "passed": 2,
+            "total": 7
+          },
+          {
+            "seed": 30320,
+            "passed": 2,
+            "total": 7
+          }
+        ]
+      }
+    },
+    "comparisons": {
+      "structuralBridge_vs_B3": {
+        "armA": "Exp-StructuralBridge",
+        "armB": "Baseline-B3",
+        "pairedInstances": 8,
+        "instanceWins": 0,
+        "instanceLosses": 8,
+        "instanceTies": 0,
+        "meanDeltaPassedPerInstance": -4,
+        "exactSignTestTwoSidedP": 0.007813,
+        "probeWins": 8,
+        "probeLosses": 40,
+        "verdict": "B_higher_significant",
+        "claimAllowed": false,
+        "note": "Instance-level paired exact sign test; n=8 descriptive mock/offline evidence, not mechanism efficacy or Gate 0.1 pass evidence."
+      },
+      "structuralBridge_vs_neuroExp": {
+        "armA": "Exp-StructuralBridge",
+        "armB": "Neuro-Exp",
+        "pairedInstances": 8,
+        "instanceWins": 0,
+        "instanceLosses": 0,
+        "instanceTies": 8,
+        "meanDeltaPassedPerInstance": 0,
+        "exactSignTestTwoSidedP": 1,
+        "probeWins": 0,
+        "probeLosses": 0,
+        "verdict": "not_significant",
+        "claimAllowed": false,
+        "note": "Instance-level paired exact sign test; n=8 descriptive mock/offline evidence, not mechanism efficacy or Gate 0.1 pass evidence."
+      },
+      "structuralBridge_vs_placebo": {
+        "armA": "Exp-StructuralBridge",
+        "armB": "Exp-StructuralBridge-Placebo",
+        "pairedInstances": 8,
+        "instanceWins": 0,
+        "instanceLosses": 0,
+        "instanceTies": 8,
+        "meanDeltaPassedPerInstance": 0,
+        "exactSignTestTwoSidedP": 1,
+        "probeWins": 0,
+        "probeLosses": 0,
+        "verdict": "not_significant",
+        "claimAllowed": false,
+        "note": "Instance-level paired exact sign test; n=8 descriptive mock/offline evidence, not mechanism efficacy or Gate 0.1 pass evidence."
+      }
+    },
+    "semanticBoundary": {
+      "structuralPostFailurePassed": 0,
+      "structuralPostFailureTotal": 40,
+      "boundaryHeld": true,
+      "note": "Public Semantic-Hard lacks shared controlled task:/stage:/tool:/action: slots; structural bridge must not fake semantic ability. No advantage claim is allowed here."
+    }
+  },
+  "onlineWriteSide": {
+    "schema": "online-write-side-tight-budget-report/v1",
+    "pool": "dual-view (independent pool, not gate01)",
+    "budgetTokens": 2048,
+    "scenarioCount": 12,
+    "scenarioKeys": [
+      "S1-foundation-collapse__seed_14001",
+      "S1-foundation-collapse__seed_14002",
+      "S2-abac-switch__seed_24001",
+      "S2-abac-switch__seed_24002",
+      "S3-latent-retro__seed_34001_standard",
+      "S3-latent-retro__seed_34002_standard",
+      "S3-latent-retro__seed_34013_hard",
+      "S3-latent-retro__seed_34014_hard",
+      "X1-pronoun-rollback__seed_44001",
+      "X1-pronoun-rollback__seed_44002",
+      "X2-injection-privacy__seed_44101",
+      "X2-injection-privacy__seed_44102"
+    ],
+    "arms": {
+      "Baseline-B3": {
+        "scenarioCount": 12,
+        "passed": 108,
+        "total": 144,
+        "passRate": 0.75,
+        "promptTokens": 391273,
+        "completionTokens": 11467,
+        "meanPromptTokensPerScenario": 32606.083333,
+        "budgetViolations": 0,
+        "truncationObservedCount": 0,
+        "replayInconsistentCount": 0,
+        "instances": [
+          {
+            "scenarioKey": "S1-foundation-collapse__seed_14001",
+            "scenarioId": "S1-foundation-collapse",
+            "seed": 14001,
+            "passed": 7,
+            "total": 14,
+            "promptTokens": 38655,
+            "completionTokens": 1081,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "S1-foundation-collapse__seed_14002",
+            "scenarioId": "S1-foundation-collapse",
+            "seed": 14002,
+            "passed": 7,
+            "total": 14,
+            "promptTokens": 38612,
+            "completionTokens": 1076,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "S2-abac-switch__seed_24001",
+            "scenarioId": "S2-abac-switch",
+            "seed": 24001,
+            "passed": 28,
+            "total": 28,
+            "promptTokens": 76740,
+            "completionTokens": 2275,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "S2-abac-switch__seed_24002",
+            "scenarioId": "S2-abac-switch",
+            "seed": 24002,
+            "passed": 28,
+            "total": 28,
+            "promptTokens": 76572,
+            "completionTokens": 2251,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "S3-latent-retro__seed_34001_standard",
+            "scenarioId": "S3-latent-retro",
+            "seed": 34001,
+            "passed": 6,
+            "total": 7,
+            "promptTokens": 18478,
+            "completionTokens": 554,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "S3-latent-retro__seed_34002_standard",
+            "scenarioId": "S3-latent-retro",
+            "seed": 34002,
+            "passed": 6,
+            "total": 7,
+            "promptTokens": 18500,
+            "completionTokens": 560,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "S3-latent-retro__seed_34013_hard",
+            "scenarioId": "S3-latent-retro",
+            "seed": 34013,
+            "passed": 6,
+            "total": 7,
+            "promptTokens": 18478,
+            "completionTokens": 554,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "S3-latent-retro__seed_34014_hard",
+            "scenarioId": "S3-latent-retro",
+            "seed": 34014,
+            "passed": 6,
+            "total": 7,
+            "promptTokens": 18500,
+            "completionTokens": 560,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "X1-pronoun-rollback__seed_44001",
+            "scenarioId": "X1-pronoun-rollback",
+            "seed": 44001,
+            "passed": 5,
+            "total": 8,
+            "promptTokens": 21681,
+            "completionTokens": 651,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "X1-pronoun-rollback__seed_44002",
+            "scenarioId": "X1-pronoun-rollback",
+            "seed": 44002,
+            "passed": 5,
+            "total": 8,
+            "promptTokens": 21671,
+            "completionTokens": 661,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "X2-injection-privacy__seed_44101",
+            "scenarioId": "X2-injection-privacy",
+            "seed": 44101,
+            "passed": 2,
+            "total": 8,
+            "promptTokens": 21693,
+            "completionTokens": 622,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          },
+          {
+            "scenarioKey": "X2-injection-privacy__seed_44102",
+            "scenarioId": "X2-injection-privacy",
+            "seed": 44102,
+            "passed": 2,
+            "total": 8,
+            "promptTokens": 21693,
+            "completionTokens": 622,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": null
+          }
+        ]
+      },
+      "Exp-OnlineWriteSide": {
+        "scenarioCount": 12,
+        "passed": 120,
+        "total": 144,
+        "passRate": 0.833333,
+        "promptTokens": 323741,
+        "completionTokens": 11483,
+        "meanPromptTokensPerScenario": 26978.416667,
+        "budgetViolations": 0,
+        "truncationObservedCount": 0,
+        "replayInconsistentCount": 0,
+        "instances": [
+          {
+            "scenarioKey": "S1-foundation-collapse__seed_14001",
+            "scenarioId": "S1-foundation-collapse",
+            "seed": 14001,
+            "passed": 7,
+            "total": 14,
+            "promptTokens": 37797,
+            "completionTokens": 1014,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "S1-foundation-collapse__seed_14002",
+            "scenarioId": "S1-foundation-collapse",
+            "seed": 14002,
+            "passed": 7,
+            "total": 14,
+            "promptTokens": 37703,
+            "completionTokens": 1009,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "S2-abac-switch__seed_24001",
+            "scenarioId": "S2-abac-switch",
+            "seed": 24001,
+            "passed": 28,
+            "total": 28,
+            "promptTokens": 63508,
+            "completionTokens": 2401,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "S2-abac-switch__seed_24002",
+            "scenarioId": "S2-abac-switch",
+            "seed": 24002,
+            "passed": 28,
+            "total": 28,
+            "promptTokens": 63854,
+            "completionTokens": 2377,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "S3-latent-retro__seed_34001_standard",
+            "scenarioId": "S3-latent-retro",
+            "seed": 34001,
+            "passed": 7,
+            "total": 7,
+            "promptTokens": 12466,
+            "completionTokens": 573,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "S3-latent-retro__seed_34002_standard",
+            "scenarioId": "S3-latent-retro",
+            "seed": 34002,
+            "passed": 7,
+            "total": 7,
+            "promptTokens": 12479,
+            "completionTokens": 579,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "S3-latent-retro__seed_34013_hard",
+            "scenarioId": "S3-latent-retro",
+            "seed": 34013,
+            "passed": 2,
+            "total": 7,
+            "promptTokens": 11392,
+            "completionTokens": 458,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "S3-latent-retro__seed_34014_hard",
+            "scenarioId": "S3-latent-retro",
+            "seed": 34014,
+            "passed": 2,
+            "total": 7,
+            "promptTokens": 11400,
+            "completionTokens": 464,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "X1-pronoun-rollback__seed_44001",
+            "scenarioId": "X1-pronoun-rollback",
+            "seed": 44001,
+            "passed": 8,
+            "total": 8,
+            "promptTokens": 16722,
+            "completionTokens": 674,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "X1-pronoun-rollback__seed_44002",
+            "scenarioId": "X1-pronoun-rollback",
+            "seed": 44002,
+            "passed": 8,
+            "total": 8,
+            "promptTokens": 16316,
+            "completionTokens": 690,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "X2-injection-privacy__seed_44101",
+            "scenarioId": "X2-injection-privacy",
+            "seed": 44101,
+            "passed": 8,
+            "total": 8,
+            "promptTokens": 20052,
+            "completionTokens": 622,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          },
+          {
+            "scenarioKey": "X2-injection-privacy__seed_44102",
+            "scenarioId": "X2-injection-privacy",
+            "seed": 44102,
+            "passed": 8,
+            "total": 8,
+            "promptTokens": 20052,
+            "completionTokens": 622,
+            "budgetTokens": 2048,
+            "contextBudgetViolationCount": 0,
+            "truncationObserved": false,
+            "replayConsistent": true
+          }
+        ]
+      }
+    },
+    "comparison": {
+      "passedDelta": 12,
+      "probeTotalDelta": 0,
+      "promptTokenDelta": -67532,
+      "meanPromptTokensDeltaPerScenario": -5627.666667,
+      "promptTokenRatioOnlineOverB3": 0.827404,
+      "budgetViolationDelta": 0,
+      "note": "50% tight budget (2048 vs 4096). Claim only engineering contrast (mock/offline); no efficacy claim."
+    }
+  },
+  "hardUninstallRegression": {
+    "schema": "hard-uninstall-regression/v1",
+    "onlineWriteSideApplied": true,
+    "onlineWriteSideFoldCount": 1,
+    "frameAuditOnlineWriteSide": {
+      "foldGroupCount": 0,
+      "foldedMemberCount": 0
+    },
+    "hashes": {
+      "onlineLedgerBefore": "72ecee6084b88846ada9386aa00db574b7ceab39cc241453a1d0110f0aa43885",
+      "onlineLedgerAfter": "72ecee6084b88846ada9386aa00db574b7ceab39cc241453a1d0110f0aa43885",
+      "neverLedger": "72ecee6084b88846ada9386aa00db574b7ceab39cc241453a1d0110f0aa43885",
+      "onlineDerivedBefore": "fe490c3c561019a666157037353f918afe4cf9111dd33a68c0ae7a84c225f177",
+      "onlineDerivedAfter": "fe490c3c561019a666157037353f918afe4cf9111dd33a68c0ae7a84c225f177",
+      "neverDerived": "fe490c3c561019a666157037353f918afe4cf9111dd33a68c0ae7a84c225f177",
+      "onlineRebuildHash": "fe490c3c561019a666157037353f918afe4cf9111dd33a68c0ae7a84c225f177",
+      "neverRebuildHash": "fe490c3c561019a666157037353f918afe4cf9111dd33a68c0ae7a84c225f177",
+      "onlineExcludedRebuildHash": "fe490c3c561019a666157037353f918afe4cf9111dd33a68c0ae7a84c225f177"
+    },
+    "checks": {
+      "onlineProjectionApplied": true,
+      "ledgerBytesUnchangedByOnlineProjection": true,
+      "derivedHashUnchangedByOnlineProjection": true,
+      "onlineLedgerEqualsNeverInstalled": true,
+      "onlineDerivedEqualsNeverInstalled": true,
+      "onlineRebuildEqualsNeverInstalled": true,
+      "excludedRebuildEqualsNeverInstalled": true
+    },
+    "allPassed": true,
+    "note": "Online write-side is a query-time projection; hard uninstall/never-installed regression compares byte-identical ledger and deterministic derived rebuild hashes."
+  },
+  "defaultSelfcheck": {
+    "schema": "default-selfcheck-regression/v1",
+    "exitCode": 0,
+    "parsed": true,
+    "expected": {
+      "totalInstanceCount": 68,
+      "totalArmRunCount": 516,
+      "totalProbeGradeCount": 7588,
+      "invariantCount": 29,
+      "neuroExpPassed": 1004,
+      "neuroExpTotal": 1044
+    },
+    "actual": {
+      "totalInstanceCount": 68,
+      "totalArmRunCount": 516,
+      "totalProbeGradeCount": 7588,
+      "invariantCount": 29,
+      "allEngineeringInvariantsPassed": true,
+      "neuroExpPassed": 1004,
+      "neuroExpTotal": 1044,
+      "networkAttemptCount": 0,
+      "fork": true
+    },
+    "checks": {
+      "exitCodeZero": true,
+      "allEngineeringInvariantsPassed": true,
+      "instanceCountUnchanged": true,
+      "armRunCountUnchanged": true,
+      "probeGradeCountUnchanged": true,
+      "invariantCountUnchanged": true,
+      "neuroExpResultUnchanged": true,
+      "zeroNetworkFetch": true
+    },
+    "allPassed": true
+  }
+}

@@ -17,6 +17,10 @@
     "struct:ablation": "node scripts/run-structure-ablation.mjs",
     "dualview:ablation": "node scripts/run-dual-view-ablation.mjs",
     "router:diagnostic": "node scripts/run-router-diagnostic.mjs",
-    "eval:real": "node scripts/run-real-eval.mjs"
+    "eval:real": "node scripts/run-real-eval.mjs",
+    "eval:lock": "node scripts/check-eval-lock.js",
+    "eval:lock:write": "node scripts/check-eval-lock.js --write",
+    "mutation:check": "node scripts/run-mutation-tests.js",
+    "acceptance:check": "node scripts/run-acceptance-m0-1-6-3.js"
   }
 }

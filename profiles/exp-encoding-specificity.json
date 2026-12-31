@@ -1,0 +1,37 @@
+{
+  "schema": "arm-profile/v1",
+  "id": "exp-encoding-specificity",
+  "armId": "Exp-EncodingSpecificity",
+  "kind": "experiment",
+  "expId": "EXP-15",
+  "description": "EncodingSpecificityMatcher 结构硬子集实验臂（opt-in）：按查询语境与失败上下文的结构槽位/时间格做编码特异性匹配，查询时提升 latent 候选，不写回、不宣称语义能力。",
+  "requiresKernel": ">=1.0.0 <2.0.0",
+  "runtime": {
+    "gateEnabled": false,
+    "fokEnabled": false,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "cueAnchorEnabled": false,
+    "reconsolidateEnabled": false,
+    "dirtyBitEnabled": true,
+    "structuralBridgeEnabled": false,
+    "encodingSpecificityEnabled": true,
+    "onlineWriteSideEnabled": false
+  },
+  "modules": [
+    {
+      "name": "EncodingSpecificityMatcher",
+      "version": "0.1.0",
+      "params": {
+        "minSharedSlots": 2,
+        "scrambleSignature": false
+      }
+    }
+  ],
+  "derivedConfig": {
+    "dirtyBitEnabled": true,
+    "retroPromoterEnabled": true,
+    "openEffectPromoterEnabled": false,
+    "reinforceOnSuccess": true
+  }
+}

@@ -171,13 +171,13 @@
 | EXP-06 | 向量提供器契约与离线参考实现 | completed_offline | M0.1.5-6 | — |
 | EXP-07 | LSM 四层温冷物化、S6 最小睡眠闭环与 SourceTag 血缘 | completed_offline | M0.1.6-1 | 离线模块直测（dual-view 池对照脚本） |
 | EXP-08 | 预测误差门控、情景边界切分与模式分离 | completed_offline | M0.1.6-2 | 离线模块直测（dual-view 池对照脚本） |
-| EXP-09 | 离线桥接图与在线结构补全（Bridge-IR / CrossEpisodeLinker / PatternCompleter，仅 Structural-Hard） | planned | M0.1.6-3 | 待定（须对 B3 + 安慰剂） |
+| EXP-09 | 离线桥接图与在线结构补全（PatternCompleter，仅 Structural-Hard opt-in） | completed_offline | M0.1.6-3 | `Exp-StructuralBridge`、`Exp-StructuralBridge-Placebo` |
 | EXP-10 | FOK 校准与紧预算工作记忆门控（ECE/Brier + 弃答收益） | planned | M0.1.6-4 | 待定（须对 B3 + 安慰剂） |
 | EXP-11 | 资格迹延迟归因与再巩固索引 | deferred | M0.1.8-conditional | 待真实失败案例触发 |
 | EXP-12 | 假设真值依赖网（ATMS 轻量版） | deferred | M0.1.8-conditional | 待真实失败案例触发 |
-| EXP-13 | 时空网格编码与习惯化/敏感化门控（SpacetimeGridEncoder / HabituationSensitizationFilter） | completed_offline | M0.1.6-2 | 离线模块直测（dual-view 池对照脚本） |
+| EXP-13 | 时空网格编码与习惯化/敏感化门控（SpacetimeGridEncoder / HabituationSensitizationFilter；M0.1.6-3 起含在线写侧查询投影 opt-in） | completed_offline | M0.1.6-2 / M0.1.6-3 | 离线模块直测 + `Exp-OnlineWriteSide` |
 | EXP-14 | 熟悉感/回忆双轨召回（FamiliaritySketchProbe） | deferred | post-Gate-0.1 | 不排期 |
-| EXP-15 | 编码特异性语境对齐（EncodingSpecificityMatcher，仅 Structural-Hard） | planned | M0.1.6-3 | 待定（须对 B3 + 打乱签名安慰剂） |
+| EXP-15 | 编码特异性语境对齐（EncodingSpecificityMatcher，仅 Structural-Hard opt-in） | completed_offline | M0.1.6-3 | `Exp-EncodingSpecificity`、`Exp-EncodingSpecificity-Placebo` |
 | EXP-16 | 来源监控与记忆免疫（SourceMonitoringVerifier / MemoryImmuneSentinel） | deferred | post-Gate-0.1 | 不排期 |
 | EXP-17 | 侧抑制与提取竞争仲裁（LateralInhibitionArbiter，MMR） | planned | M0.1.6-4 | 待定（须对 B3 + 安慰剂） |
 | EXP-18 | 间隔效应与优先经验回放调度（SpacingPriorityScheduler） | deferred | post-Gate-0.1 | 不排期（0.1.x 固定 S6 批次） |
@@ -198,4 +198,4 @@
 
 2026-12-31 红队评审（`references/2026-12-31-gemini-redteam-review.md`，采纳摘要见 `PLAN.md` 2.4/4/10 节与 `docs/17`～`docs/19`）后：`EXP-25`～`EXP-30` 全部 `dropped`；`EXP-21` 与 `EpistemicGapDetector` 合并为核心能力；`EXP-11`/`12` 延后至 M0.1.8 条件补强；`EXP-14`/`16`/`18` 延后至 post-Gate 0.1；`EXP-19`/`22` 延后到 0.2；`EXP-09`/`15` 限定 Structural-Hard 并须打胜 B3 与安慰剂；`EXP-10`/`17` 收敛为 FOK 校准与 MMR 瞬时侧抑制。0.1.x 原语锁定为 `GateDecision`/`GraphPatch`/`HardFilter`/`CandidateSet`/`DiagnosticNote`/`SourceTag`（5+1）；`HabitPolicy` 延后 0.2，`CounterfactualBranch`/`ControlIntent` 取消。
 
-架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围见 `docs/12-architecture-direction-v2.md`。架构方向 v3 与 v4 扩展的原始设计见 `docs/13-architecture-v3-ecosystem-v4-expansion.md`（历史依据，2026-12-31 评审后模块与路线以 `PLAN.md` 第 2.4/4/6 节为准）。`EXP-07` 已在 M0.1.6-1 以离线方式完成（`completed_offline`，不构成机制效力或 Gate 0.1 通过证明）；`EXP-08`/`EXP-13` 在 M0.1.6-2 以离线 opt-in 写入侧模块完成（`completed_offline`，见 `docs/16-write-side-encoding.md`）；其余所有 `planned`/`deferred` 条目均未实现，真实模型评测尚未开始。
+架构方向 v2（快慢双视图、双时钟、全局调制与声明式认知回路）的采纳范围见 `docs/12-architecture-direction-v2.md`。架构方向 v3 与 v4 扩展的原始设计见 `docs/13-architecture-v3-ecosystem-v4-expansion.md`（历史依据，2026-12-31 评审后模块与路线以 `PLAN.md` 第 2.4/4/6 节为准）。`EXP-07` 已在 M0.1.6-1 以离线方式完成（`completed_offline`）；`EXP-08`/`EXP-13` 在 M0.1.6-2 以离线 opt-in 写入侧模块完成（`completed_offline`，见 `docs/16-write-side-encoding.md`）；M0.1.6-3 将 `EXP-09`/`EXP-15` 更新为 `completed_offline`（仅 Structural-Hard opt-in 结构桥接/编码特异性离线工程基线，含打乱签名安慰剂），并为 `Exp-OnlineWriteSide` 落地 EXP-13 的查询时投影 opt-in（见 `docs/22-m0163-acceptance.md`）；`completed_offline` 均不构成机制效力或 Gate 0.1 通过证明，其余 `planned`/`deferred` 条目未实现，真实模型评测尚未开始。当前状态计数：30 EXP（completed 2、completed_offline 9、deferred 7、dropped 7、planned 5），12 个 profile。

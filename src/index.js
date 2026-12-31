@@ -317,6 +317,21 @@ export {
   runWriteSidePipeline
 } from './experimental/write-side.js';
 
+// M0.1.6-3: structural bridge prototypes (EXP-09 / EXP-15, opt-in S3) and
+// online write-side query projection (EXP-13 wiring, opt-in).
+export {
+  STRUCTURAL_BRIDGE_SCHEMA,
+  CONTROLLED_STRUCTURAL_PREFIXES,
+  extractControlledStructuralSlots,
+  createPatternCompleter,
+  createEncodingSpecificityMatcher
+} from './experimental/structural-bridge.js';
+
+export {
+  ONLINE_WRITE_SIDE_SCHEMA,
+  applyOnlineWriteSideToRecall
+} from './experimental/online-write-side.js';
+
 export {
   VECTOR_PROVIDER_SCHEMA,
   REFERENCE_PROVIDER_NAME,

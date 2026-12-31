@@ -21,6 +21,7 @@ import { recall as recallCore, createRecall, extractSparseKeysFromText } from '.
 import { compile as compileCore } from './workspace/compiler.js';
 import { ProposalArbiter } from './proposal-arbiter.js';
 import { TextLlmAdapter } from './adapters/consumer-adapter.js';
+import { applyOnlineWriteSideToRecall } from './experimental/online-write-side.js';
 
 export const DEFAULT_FALLBACK_START_ISO = '2026-01-01T00:00:00.000Z';
 
@@ -141,6 +142,9 @@ export class MemoryRuntime {
     openEffectPromoterEnabled = false,
     openEffectOptions = {},
     dirtyBitEnabled = true,
+    structuralBridgeEnabled = false,
+    encodingSpecificityEnabled = false,
+    onlineWriteSideEnabled = false,
     reinforceOnSuccess = true,
     vectorProvider = null,
     consumerAdapter = null,
@@ -164,6 +168,16 @@ export class MemoryRuntime {
       throw new ContractValidationError('fokEnabled must be a boolean');
     }
     this.fokEnabled = fokEnabled;
+    for (const [label, value] of [
+      ['structuralBridgeEnabled', structuralBridgeEnabled],
+      ['encodingSpecificityEnabled', encodingSpecificityEnabled],
+      ['onlineWriteSideEnabled', onlineWriteSideEnabled]
+    ]) {
+      if (typeof value !== 'boolean') throw new ContractValidationError(`${label} must be a boolean`);
+    }
+    this.structuralBridgeEnabled = structuralBridgeEnabled;
+    this.encodingSpecificityEnabled = encodingSpecificityEnabled;
+    this.onlineWriteSideEnabled = onlineWriteSideEnabled;
     if (typeof openEffectPromoterEnabled !== 'boolean') {
       throw new ContractValidationError('openEffectPromoterEnabled must be a boolean');
     }
@@ -645,6 +659,14 @@ export class MemoryRuntime {
     });
   }
 
+  _scopedLedgerEvents(projectId, branchId, perspectiveId) {
+    return [...this.store.eventsById.values()].filter((e) =>
+      e.scope.project_id === projectId &&
+      e.branch_id === branchId &&
+      e.perspective_id === perspectiveId
+    ).sort((a, b) => (a.seq - b.seq) || utf8Compare(a.id, b.id));
+  }
+
   recall(options = {}) {
     this._assertOpen();
     if (!isPlainObject(options)) throw new ContractValidationError('recall options must be a plain object');
@@ -655,14 +677,28 @@ export class MemoryRuntime {
     const s3Rerankers = options.s3Rerankers !== undefined
       ? options.s3Rerankers
       : (options.useModules === false ? [] : this.arbiter.buildS3Rerankers());
-    const merged = { ...options, projectId, branchId, perspectiveId, s3Rerankers };
+    const merged = {
+      ...options,
+      projectId,
+      branchId,
+      perspectiveId,
+      s3Rerankers,
+      ...((this.structuralBridgeEnabled || this.encodingSpecificityEnabled) ? { allowLatentStructuralInjection: true } : {})
+    };
     delete merged.scope;
-    return recallCore({
+    const base = recallCore({
       ...merged,
       derivedStore: this.store,
       goalTracker: this.goalTracker,
       clock: this.clock,
       simTime: options.simTime
+    });
+    if (!this.onlineWriteSideEnabled) return base;
+    return applyOnlineWriteSideToRecall(base, {
+      events: this._scopedLedgerEvents(projectId, branchId, perspectiveId),
+      mmrEnabled: options.mmrEnabled !== false,
+      ...(options.mmrLambda !== undefined ? { mmrLambda: options.mmrLambda } : {}),
+      ...(options.mmrDuplicateThreshold !== undefined ? { mmrDuplicateThreshold: options.mmrDuplicateThreshold } : {})
     });
   }
 
@@ -708,7 +744,7 @@ export class MemoryRuntime {
     }
     const route = this.effortRouter.route(routeInput);
 
-    const recallResult = options.recallResult || this.recall({
+    let recallResult = options.recallResult || this.recall({
       query: options.query !== undefined ? options.query : (goalRecord && goalRecord.text ? goalRecord.text : ''),
       projectId,
       branchId,
@@ -723,8 +759,16 @@ export class MemoryRuntime {
       currentAnchorHashes: options.currentAnchorHashes,
       anchorHashResolver: options.anchorHashResolver,
       sourceDriftIds: options.sourceDriftIds,
-      forceIncludeIds: options.forceIncludeIds
+      forceIncludeIds: options.forceIncludeIds,
+      mmrEnabled: options.mmrEnabled,
+      mmrLambda: options.mmrLambda,
+      mmrDuplicateThreshold: options.mmrDuplicateThreshold
     });
+    if (this.onlineWriteSideEnabled && !(recallResult.stats && recallResult.stats.onlineWriteSide && recallResult.stats.onlineWriteSide.applied === true)) {
+      recallResult = applyOnlineWriteSideToRecall(recallResult, {
+        events: this._scopedLedgerEvents(projectId, branchId, perspectiveId)
+      });
+    }
 
     let sensoryTurns = options.sensoryTurns;
     if (sensoryTurns === undefined) {
