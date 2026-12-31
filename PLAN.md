@@ -32,6 +32,15 @@
 - **评测诚实**：不得篡改 mock/评分器/剧本；默认主干零变化，新能力全部 opt-in 并绑定独立 EXP 与种子池；不得为刷分写剧本特化捷径。
 - **先证伪后扩展（2026-12-31 红队评审）**：冻结新增仿生模块与 0.2/0.3 生态设计，直到 Gate 0.1 真实评测给出净收益证据；任何新能力必须绑定 EXP、强基线（至少 B3 `BM25 + StateTable`）、同预算安慰剂对照与可执行 Kill Criteria；打不过简单基线或安慰剂的模块不得进入主线；0.1.x 暂停引入新的参数化微型模型，已取消模块不得复活（见第 4/6/10 节）。
 
+### 1.3 仿人脑定位（先看这一节）
+
+本项目是**认知架构层 / 功能层的仿生**，不是神经元层、递质层或脑区解剖级别的仿真；详细机制地图见 `docs/21-biomimetic-mechanism-map.md`。
+
+- **仿什么**：记忆的形成、巩固、提取、监控与更新回路——工作记忆、情景记忆、语义图式、程序性记忆、元记忆、来源监控、睡眠巩固与线索依赖提取。
+- **不仿什么**：不模拟脉冲神经元、突触可塑性、神经递质浓度或脑区 1:1 连接；4 维调质总线已降级为 `retrievalBreadth`/`conflictStrictness` 两个工程开关，稳态/节律/自传体/类比/元治理已冻结或删除。
+- **不是所有组件都仿生**：账本哈希链、重放、分层 Merkle、`L/D/K/E` 治理、profile、隐私与信任控制是工程底座，不包装成“仿脑结构”。
+- **仿生必须可证伪**：每个机制必须落到确定性数据结构、opt-in 开关、`EXP`、独立种子池、强基线（至少 B3）、同预算安慰剂与 Kill Criteria；没有净收益的机制不得以“仿生”名义留在主线。
+
 ## 2. 现状与已交付事实（截至 2026-12-31 评审采纳）
 
 ### 2.1 已实现（0.1 骨架，本地提交）
@@ -72,6 +81,19 @@
 - **验收前置**：M0.1.6-3 先建五层反塑料验收、B3 `BM25 + StateTable` 强基线、安慰剂对照、隐藏集锁与变异测试，再把已实现 `write-side`/`SourceTag` 接入在线 opt-in；S3 hard 明确拆为 `Structural-Hard`（ZERO_LLM 结构锚点）与 `Semantic-Hard`（如实声明 ZERO_LLM 边界）。
 - **真实评测前移**：原 M0.1.8 提前为 M0.1.7，先用当前精简内核跑 B1–B5 + 安慰剂 + 同 Token/成本 + Top-10 失败盲审；原 M0.1.8 改为按真实 Top-2 失败类型定向补强。
 - **配套文档**：`docs/17-anti-plastic-calibration.md`、`docs/18-multi-agent-event-reservation.md`、`docs/19-rfc-12-computer-use-boundary.md`；评审原文存档 `references/2026-12-31-gemini-redteam-review.md`。
+
+### 2.5 仿人脑机制现状（摘要；完整映射见 `docs/21`）
+
+**认知层仿生，不是神经元层仿真。** 仿人脑主线是“形成—巩固—提取—监控—更新”的记忆回路，不是数据库/检索管线的别名。
+
+| 认知功能（功能类比） | 已落地（默认在线 / 离线 opt-in） | 尚未实现 / 冻结 |
+|---|---|---|
+| 工作记忆与认知控制 | 默认在线：`compileFrame`、`BudgetProfile`、`PinnedVariables`、感觉缓冲、`GoalTracker`、`EffortRouter` `auto` v2；离线 opt-in：L0 `MemTable` | 学习型前额叶控制未实现；`EffortRouter` 是确定性关键词/短句启发式；FOK 相关工作记忆门控 `WorkingMemoryGate`（`EXP-10`）为 planned M0.1.6-4 |
+| 情景记忆与编码 | 默认在线：`memory-event/v1` 追加账本、`DerivedStore` 重放、`SUPERSEDES` 更新；离线 opt-in：`EventBoundarySegmenter`、`PredictionErrorGate`（只调 `encoding_gain`）、`PatternSeparator`、`SpacetimeGridEncoder`、`HabituationSensitizationFilter`（`EXP-08`/`13` `completed_offline`） | 写侧五模块未接入默认在线写入；没有神经元级或自由文本情景抽取 |
+| 睡眠巩固与系统巩固 | 离线 opt-in：LSM 四层物化、S6 最小睡眠闭环（NREM 折叠→REM 桥接→正向资格迹归因→快照原子切换）、`SourceTag` 血缘（`EXP-07` `completed_offline`） | 完整间隔调度 `EXP-18`、资格迹/再巩固索引 `EXP-11`、重构性回忆 `EXP-19` 为 `deferred`；完整睡眠/节律 `EXP-25`/`26` 已 `dropped`；S6 未接入默认在线 |
+| 提取、元记忆与来源监控 | 默认在线：S3 召回漏斗、`RetroPromoter` 弱线索倒溯、只读 FOK/`<metamemory>`/`<uncertainty_disclosure>`；离线 opt-in：`ContextCueAnchor`、`Exp-Reconsolidate` 建议层 | 编码特异性 `EXP-15` 与模式补全 `EXP-09` planned M0.1.6-3（仅 Structural-Hard）；MMR 侧抑制 `EXP-17` 与 FOK 校准 `EXP-10` planned M0.1.6-4；熟悉感双轨 `EXP-14`、完整来源监控 `EXP-16` deferred；程序性记忆 `EXP-20` 0.2；多 Agent/社会认知运行时冻结至 0.2 |
+
+**不是仿生**：账本哈希链、`DerivedStore` 重放、分层 Merkle、`L/D/K/E` 治理、`profiles`、`PrivacyGate`、`TrustTier`、CLI 与宿主适配器都是工程底座；它们保证仿生回路可审计、可重放、可硬卸载，但不算“仿脑结构”。所有 mock/离线结果只证明工程接线与不变量，不证明仿生机制有效。
 
 ## 3. 目标架构（v3 主线 + v4 扩展）
 
@@ -578,11 +600,12 @@ mindmap
 
 - **当前总规划**：本文件。
 - **架构依据**：`docs/13-architecture-v3-ecosystem-v4-expansion.md`（v3/v4 历史依据；2026-12-31 起被本文件 2.4/4/6 裁剪覆盖）；`docs/12-architecture-direction-v2.md`（v2 评审记录，双视图已被 LSM 四层继任）。
-- **治理**：`docs/10-chronicle-matrix-governance.md`；组件命名与独立升级 `docs/20-component-naming-versioning.md`；向量契约 `docs/11-rfc-04-vector-provider-amendment.md`；RFC-14 `docs/14-rfc-14-lsm-four-layer.md`；RFC-15 `docs/15-rfc-15-layered-merkle.md`；写入侧基线 `docs/16-write-side-encoding.md`；反塑料校准 `docs/17-anti-plastic-calibration.md`；多 Agent 事件预留 `docs/18-multi-agent-event-reservation.md`；RFC-12 Computer-Use 边界修正 `docs/19-rfc-12-computer-use-boundary.md`。
+- **治理**：`docs/10-chronicle-matrix-governance.md`；组件命名与独立升级 `docs/20-component-naming-versioning.md`；仿人脑机制地图与可证伪边界 `docs/21-biomimetic-mechanism-map.md`；向量契约 `docs/11-rfc-04-vector-provider-amendment.md`；RFC-14 `docs/14-rfc-14-lsm-four-layer.md`；RFC-15 `docs/15-rfc-15-layered-merkle.md`；写入侧基线 `docs/16-write-side-encoding.md`；反塑料校准 `docs/17-anti-plastic-calibration.md`；多 Agent 事件预留 `docs/18-multi-agent-event-reservation.md`；RFC-12 Computer-Use 边界修正 `docs/19-rfc-12-computer-use-boundary.md`。
 - **沿革**：2026-12-30 M0.1.6-1 —— 拍板 Q1/Q2 为是；完成 RFC-14/15、LSM 四层离线物化、S6 最小睡眠闭环、分层 Merkle、SourceTag 原语、dual-view 对照脚本与单测；`EXP-07` 更新为 `completed_offline`；第 2/6/10 节同步，未追加修订节。
 - **沿革**：2026-12-30 M0.1.6-2 —— 完成写入侧 opt-in 模块（情景边界切分、预测误差门控只调 `encoding_gain` 不阻断落盘、模式分离上下文签名、多尺度逻辑时空网格、习惯化折叠与敏感化）、L1/快照 opt-in 接线、`tests/write-side.test.js` 9 用例与 `dual-view` 池成对写侧诊断；`EXP-08`/`EXP-13` 更新为 `completed_offline`；新增 `docs/16-write-side-encoding.md`；第 2/6/10/11 节同步，未追加修订节。
 - **沿革**：2026-12-31 红队评审采纳 —— 存档 `references/2026-12-31-gemini-redteam-review.md`；新增 docs/17/18/19；拍板 Q3/Q4/Q5/Q7/Q8；冻结新增仿生模块与 0.2/0.3 生态，`EXP-25`～`30` 改 `dropped`、`EXP-21` 并入核心断言、`EXP-11/12/14/16/18/19/22` 延后、`EXP-09/15` 限定 Structural-Hard；路线重排为 M0.1.6-3 止血与验收底座、M0.1.6-4 极简收敛、M0.1.7 第一轮真实 LLM 评测（原 M0.1.8 前移）、M0.1.8 条件补强；第 1/2/3/4/5/6/7/8/9/10/11 节同步修改，未追加修订节。
 - **沿革**：2026-12-31 组件命名与独立升级设计定稿 —— 新增 `docs/20-component-naming-versioning.md`，统一复用 RFC-15 `namespace/name@semver`（旧 `docs/10` 的 `mod.*` 改为历史别名），登记 0.1.x 现有/计划组件清单，定稿 `alpha→beta→rc→stable` 生命周期、版本升级/合并/默认启用三动作解耦与 `E`/锁定清单约束；本轮仅改文档，不改变运行时、默认主干、`D`/`E`。
+- **沿革**：2026-12-31 仿人脑机制口径写明 —— 新增 `docs/21-biomimetic-mechanism-map.md`，在第 1.3/2.5 节显式写明“认知架构建模而非神经元仿真”、默认在线 / 离线 opt-in / planned / deferred / dropped 五类机制现状、非仿生工程底座与可证伪准入；不新增运行时模块、不改变冻结范围、默认主干、`D`/`E`。
 - **0.1 契约与历史评审**：`docs/00`～`docs/09`；旧规划存档 `references/2026-12-30-plan-legacy.md`；外部咨询、提示词与红队评审存档 `references/`。
 - **关键推翻点**：① 在线语义向量主线 → 离线桥接 + 在线两跳扩散；② 快/慢双视图 → LSM 四层（评审后仅保留离线 opt-in 资产）；③ 扁平插件 → 子系统联邦 + 正交原语；④ 单一内核 → 微内核 + 卡带 + 宿主适配器；⑤ 固定 S6 批次 → 间隔/PER + 稳态与节律调度（2026-12-31 评审推翻：稳态/节律/微巩固 dropped，回到固定 S6 批次与逻辑时钟）；⑥ Gate 0.1 真实评测执行包 → `M0.1.8`（2026-12-31 评审推翻：真实评测前移 `M0.1.7`，原 M0.1.8 改条件补强）；⑦ 4 维神经调质总线 → 两个工程开关 `retrievalBreadth`/`conflictStrictness`；⑧ 9 原语提案 → 锁定 5+1 原语，`HabitPolicy` 延后 0.2、`CounterfactualBranch`/`ControlIntent` 取消。
 
