@@ -1,6 +1,6 @@
 # ContextPocket-neuro-exp 总体规划（PLAN）
 
-> 版本：2026-12-30 重构版（架构 v3 + 场景卡带生态 + v4 扩展主线）；2026-12-31 M0.1.6-3 状态与实测同步（第 2/4/6/11 节）。
+> 版本：2026-12-30 重构版（架构 v3 + 场景卡带生态 + v4 扩展主线）；2026-12-31 M0.1.6-3 状态与实测同步（第 2/4/6/11 节）；2027-01-01 RFC-17 全模态记忆提案整合（第 1/2/3/4/5/6/7/8/9/10/11 节，仅规划层，不改变 0.1.x 冻结与运行时）。
 >
 > **本文件是唯一的当前总规划**。此前按里程碑不断追加修订节的旧版 `PLAN.md` 已整体存档为
 > `references/2026-12-30-plan-legacy.md`，不再继续修改。
@@ -31,6 +31,7 @@
 - **血缘只降不升**：`SourceTag` 偏序 `USER_VERIFIED/DIRECT_LEDGER > NREM_ABSTRACT > REM_BRIDGE > ANALOGY`；睡眠推导与类比永远不得提权为直接事实，图式默认不得当作账本实证。
 - **评测诚实**：不得篡改 mock/评分器/剧本；默认主干零变化，新能力全部 opt-in 并绑定独立 EXP 与种子池；不得为刷分写剧本特化捷径。
 - **先证伪后扩展（2026-12-31 红队评审）**：冻结新增仿生模块与 0.2/0.3 生态设计，直到 Gate 0.1 真实评测给出净收益证据；任何新能力必须绑定 EXP、强基线（至少 B3 `BM25 + StateTable`）、同预算安慰剂对照与可执行 Kill Criteria；打不过简单基线或安慰剂的模块不得进入主线；0.1.x 暂停引入新的参数化微型模型，已取消模块不得复活（见第 4/6/10 节）。
+- **全模态记忆边界（RFC-17 提案，2027-01-01 整合；冻结至 Gate 0.1）**：原始 PDF/Word/表格/图片/音视频只进内容寻址 `BlobStore`，永不进入 `memory-event/v1` 账本；账本只存轻量指针、结构锚点与不可变感知断言；热路径不调用 OCR/VLM/ASR/LLM，不训练通用多模态 embedding；感知断言永远降级，不得提权为 `USER_VERIFIED`；水合出口必须经过隐私与注入闸门；连续视频/音频/屏幕流遵守 `docs/19` 永不进 WAL；0.1.x 不写任何多模态运行时代码（详见 `docs/23` 与第 3.9 节）。
 
 ### 1.3 仿人脑定位（先看这一节）
 
@@ -40,8 +41,9 @@
 - **不仿什么**：不模拟脉冲神经元、突触可塑性、神经递质浓度或脑区 1:1 连接；4 维调质总线已降级为 `retrievalBreadth`/`conflictStrictness` 两个工程开关，稳态/节律/自传体/类比/元治理已冻结或删除。
 - **不是所有组件都仿生**：账本哈希链、重放、分层 Merkle、`L/D/K/E` 治理、profile、隐私与信任控制是工程底座，不包装成“仿脑结构”。
 - **仿生必须可证伪**：每个机制必须落到确定性数据结构、opt-in 开关、`EXP`、独立种子池、强基线（至少 B3）、同预算安慰剂与 Kill Criteria；没有净收益的机制不得以“仿生”名义留在主线。
+- **全模态方向（RFC-17 提案）的仿生边界**：只借用海马索引 + Hub-and-Spoke 语义枢纽、模糊痕迹 Gist/Verbatim 双痕迹、跨模态编码特异性等**功能层机制**；不声称拥有人工视觉皮层或联觉、不做梦境回放，视觉 tile 分配等工程策略不包装成“脑区仿真”。
 
-## 2. 现状与已交付事实（截至 2026-12-31 评审采纳）
+## 2. 现状与已交付事实（截至 2027-01-01 RFC-17 提案整合）
 
 ### 2.1 已实现（0.1 骨架，本地提交）
 
@@ -98,13 +100,27 @@
 
 **不是仿生**：账本哈希链、`DerivedStore` 重放、分层 Merkle、`L/D/K/E` 治理、`profiles`、`PrivacyGate`、`TrustTier`、CLI 与宿主适配器都是工程底座；它们保证仿生回路可审计、可重放、可硬卸载，但不算“仿脑结构”。所有 mock/离线结果只证明工程接线与不变量，不证明仿生机制有效。
 
+### 2.6 全模态记忆方向（RFC-17 提案，2027-01-01 整合）
+
+**现状**：当前 0.1.x 只有“文本语义事件 + 外部锚点（`anchor`） + 独立 `BlobStore` 接口”的文本优先记忆，没有内置 PDF/Word 解析、OCR、视觉 embedding 或跨模态检索；`BlobStore` 尚未接入附件摄取与召回主链路。全模态是本轮新增的**长期架构提案**，不是已实现能力。
+
+**RFC-17 收敛结论（完整设计见 `docs/23-rfc-17-omnimodal-memory.md`）**：
+
+- **定位**：不走向量库式 Multimodal RAG；做“全模态认知虚拟内存”——原始二进制进 `L-1 CAS BlobStore`（当前 `sha256:<hex>` 格式），`memory-event/v1` 账本只存轻量指针、结构锚点与感知断言；内核热路径保持 ZERO_LLM、零网络、确定性重放。
+- **双轨摄入**：A 轨由宿主/卡带对 DOCX/PPTX/XLSX/HTML/Markdown/带文本层 PDF 做确定性结构拆解（章节/页码/表格/`locator`/结构 SimHash）；B 轨由宿主侧 OCR/VLM/ASR 做非确定性感知，结果作为不可变感知断言事件落账本并绑定 `extractorModelId`/`promptHash`/`perceptionVersion`，重放零网络；模型升级用 `SUPERSEDES` 追加新断言。
+- **四级焦距与二维预算（提案）**：R0 存根（~20 tokens）/ R1 要义（~100–300 tokens）/ R2 精准切片（~500–1500 tokens 或 1–2 visual tiles，指定页/表格/bbox）/ R3 全量原生载体；S4 同时硬控 `(textTokenBudget, visualTileBudget)`，并提出 `HydrationPlan` 水合计划（是否成为新原语待 0.2 K1.1 重新拍板）。
+- **跨模态关联与局部失效**：文本结论用 `derived_from` 指向 `assetRef + locator`；同一 `logicalUri` 新版本到来时，仅对结构哈希/局部网格哈希变化区域做 `SUPERSEDES` 级联失效，未变化内容保持原状态；变更在召回时只读标记 `source_drift`。
+- **人脑参考（功能层）**：海马索引 + Hub-and-Spoke 语义枢纽、模糊痕迹 Gist vs Verbatim 双痕迹、跨模态编码特异性（`docType/sectionPath/visualKind` 进入现有语境对齐）；拒绝人工视觉皮层、联觉、梦境回放等塑料仿生。
+- **信任与安全**：感知断言血缘低于直接文本账本（提案偏序 `USER_VERIFIED/DIRECT_LEDGER > PERCEIVED_MEDIA > NREM_ABSTRACT > REM_BRIDGE`），不得改写红线或晋升为 `HabitPolicy`；`MediaSanitizerGate` 扫描 PDF/DOCX 隐藏文本与异常字号，水合出口按 `consentDomain`/`piiRedactionState` 硬阻断敏感原图；新信任级别名称（`PERCEIVED_MEDIA`/`UNTRUSTED_MEDIA_OBS`）尚属 `L1.1` 提案，落地前先映射到 `EXTERNAL_UNTRUSTED`。
+- **状态与冻结**：RFC-17 不注册 EXP（仍 30 项）、不改 schema、不改评分器/隐藏集锁/`D`/`E`；0.1.x 不写多模态运行时代码；0.2 在 Gate 0.1 通过后才极简评估 VibeCoding 文档/视觉卡带；0.3 接 `MemoryMMU zoom()` 与学术多模态卡带；其余胶囊/流式/预取/盲区雷达留待 0.4+ 重评。
+
 ## 3. 目标架构（v3 主线 + v4 扩展）
 
 ### 3.1 三层生态形态
 
 - **微内核（Core Kernel）**：只认通用事件、通用原语与 LSM 四层结构；不知道 `git diff`、也不知道 `DOI`。
 - **场景记忆卡带（Memory Cartridge，`cartridge-manifest/v1`，RFC-16 提案，0.2 起）**：声明式包 = 专属领域模块 + 领域受控词表（CON-17）+ 领域 Profile + 领域评测种子池；拔卡带后固定账本重放哈希与"从未安装"一致。
-- **宿主协议适配层（Host Adapter）**：只做双向翻译——外部信号（Codex、Git、Zotero 等）→ `memory-event/v1`；内核 L0 工作台 → 宿主格式（动态 `AGENTS.md`/任务简报、MCP Resource、Prompt 片段）。
+- **宿主协议适配层（Host Adapter）**：只做双向翻译——外部信号（Codex、Git、Zotero 等）→ `memory-event/v1`；内核 L0 工作台 → 宿主格式（动态 `AGENTS.md`/任务简报、MCP Resource、Prompt 片段）。RFC-17 提案将多模态场景的宿主适配扩展为“双面感知网关”（确定性解包面 + 异步感知蒸馏面 + 按需水合引擎），仍属 0.2 后冻结提案，微内核不直接解析二进制。
 
 ```mermaid
 flowchart TB
@@ -206,6 +222,8 @@ flowchart TB
 收益：按层增量重放（升级 L3 图式抽提不必重算 L1 切分）、睡眠调度有明确算力边界、分层 Merkle 指纹支持精准消融。
 
 **2026-12-31 评审约束**：已实现的 LSM 四层离线物化/S6 保留为 opt-in 实验资产，但 0.1.x 不再扩展重型 LSM Compaction；默认只需“原始账本事件视图 + 离线派生索引视图”两层；L0–L3 快照仅作离线诊断，接入默认召回前必须在 M0.1.6-3 通过硬卸载、重放与验收门禁。
+
+**RFC-17 全模态扩展提案（2027-01-01，未实现）**：在 LSM 四层下方设想 `L-1 CAS BlobStore` 物理冷层，原始 PDF/Word/图片/音视频永不进 WAL；L1–L3 与 L0 保持原语义，增加“四级焦距 R0–R3”与二维 `(textTokenBudget, visualTileBudget)` 预算；详见 3.9 与 `docs/23`。该扩展不改变当前 L0–L3 实现与默认路径。
 
 **定位类比（记忆即虚拟内存）**：LLM 原生上下文窗口相当于 L1 Cache，L0 工作台是当前驻留页，`DerivedStore`/L1–L3 是 SSD 物化层，不可变账本是冷磁带；工作台编译就是确定性换页（Paging），预取器负责提前换入，侧抑制负责在有限页框内做替换。外置记忆不是"搜索引擎"，而是认知虚拟内存系统。
 
@@ -347,7 +365,49 @@ flowchart TB
   PJ -.->|"确定性参数快照"| Fed
 ```
 
-## 4. 模块矩阵（2026-12-31 红队评审裁剪后）
+### 3.9 全模态记忆扩展（RFC-17 提案，冻结至 Gate 0.1）
+
+**定位**：全模态认知虚拟内存 / 按需水合，不是 Multimodal RAG。以下结构为 0.2 后候选设计，0.1.x 不写运行时代码、不注册 EXP、不改变契约与 `D`/`E`。
+
+```mermaid
+flowchart TB
+  subgraph HOST["宿主双面感知网关（0.2 提案，不进微内核）"]
+    RAW["多模态输入：PDF / DOCX / XLSX / 图片 / 音频 / 屏幕关键帧"]
+    UNPACK["确定性解包面（纯离线，结构骨架树 + locator）"]
+    PERCEIVE["异步感知蒸馏面（外部 VLM / OCR / ASR）"]
+    HYDRATOR["按需水合引擎（页码 / 表格 / bbox 裁剪）"]
+    RAW --> UNPACK
+    RAW --> PERCEIVE
+  end
+  subgraph COLD["物理持久化底座（L-1）"]
+    BLOB["L-1 CAS BlobStore（sha256 原始内容冷池）"]
+    WAL["memory-event/v1 账本（只存指针、锚点与感知断言）"]
+    RAW -. 内容寻址落盘 .-> BLOB
+    UNPACK --> WAL
+    PERCEIVE --> WAL
+  end
+  subgraph CORE["纯确定性微内核（ZERO_LLM 热路径，现有 5+1 原语）"]
+    S1["S1：结构锚点 / 指纹门控"]
+    S2["S2：局部 SUPERSEDES + derived_from 级联"]
+    S3["S3：文本召回 + 跨模态桥接图"]
+    S4["S4：二维预算焦距分配 + 安全/隐私闸门"]
+    WAL --> S1 --> S2 --> S3 --> S4
+  end
+  S4 -. "HydrationPlan（提案，待 Q11 拍板）" .-> HYDRATOR
+  BLOB -. 只读局部切片 .-> HYDRATOR
+  HYDRATOR --> LLM["宿主 LLM / VLM"]
+  LLM -. "受控缺页中断 zoom()（0.3 提案）" .-> S3
+```
+
+- **物理层**：原始二进制只进 `BlobStore`（现行 `sha256:<hex>` 格式）；账本只存轻量指针事件与不可变感知断言（提案 `PERCEPTION_ASSERTED`，不改现行 `EVENT_KINDS`）；重放零网络、零模型调用。
+- **双轨摄入**：A 轨确定性结构拆解（DOCX/PPTX/XLSX/HTML/Markdown/带文本层 PDF → 章节/页码/表格/`locator`/结构 SimHash）；B 轨非确定性感知（OCR/VLM/ASR，绑定 `extractorModelId`/`promptHash`/`perceptionVersion`，升级用 `SUPERSEDES` 追加新断言，旧断言保留审计链）。
+- **四级焦距 R0–R3**：R0 存根（~20 tokens，常驻候选池）；R1 要义（~100–300 tokens，目录图/表头/图表三元组/UI 状态）；R2 精准切片（~500–1500 tokens 或 1–2 visual tiles，指定页/表格/bbox）；R3 全量原生载体（仅极端全局审阅）。数值为提案量级，不是已实现常量。
+- **二维预算与 `HydrationPlan`**：S4 同时硬控 `(textTokenBudget, visualTileBudget)`；`HydrationPlan` 声明本轮 `assetRef + locator` 水合计划，宿主按计划读取局部切片，受 `maxMemoryCalls` 防死循环；该原语是否进入 0.2 K1.1 需重新拍板（Q11），0.1.x 不扩原语。
+- **跨模态关联与局部失效**：文本结论用 `derived_from` 指向 `assetRef + locator`；同 `logicalUri` 新版本只对变化章节/表格单元格/图像网格做 `SUPERSEDES` 级联，未变化内容保持原状态；召回期仅只读标记 `source_drift`。
+- **安全与隐私**：感知断言血缘永远低于直接文本账本，不得改写红线或自动晋升 `HabitPolicy`；`MediaSanitizerGate` 扫描 PDF/DOCX 隐藏文本与异常字号；`HydrationPlan` 出口按 `consentDomain`/`piiRedactionState` 硬阻断未授权原图；连续流遵守 `docs/19` 永不进 WAL。
+- **候选模块（不注册 EXP）**：`ModalFingerprintGate`、`AnchorCoordinateEncoder`、`StructuralDiffPropagator`、`CrossModalBridgeWalker` + `EdgeSalienceScorer`（微型模型，0.3 后候选）、`FovealHydrationAllocator` + `ResolutionGainPredictor`（微型模型，0.3 后候选）、`MediaSanitizerGate`、`CrossModalConsolidator`；详见 `docs/23` 与第 4 节补充表。
+
+## 4. 模块矩阵（2026-12-31 红队评审裁剪后 + 2027-01-01 RFC-17 补充提案）
 
 ```mermaid
 mindmap
@@ -412,6 +472,21 @@ mindmap
 | 微型模型 | RFC-13 既有登记项 | 0.1.x 暂停引入新的参数化微型模型；确需引入必须按 RFC-13 登记、披露参数量、绑定 EXP，并与同模块启发式版正面对比 |
 
 明确**拒绝**：把 RFC-13 微型模型训练成通用 embedding、在线期 LLM 语义猜测、随机神经网络衰减、任何阻断落盘的写入门控、任何持久负向惩罚、无强基线与安慰剂对照的模块扩编。
+
+**RFC-17 全模态候选（提案，不注册 EXP、不进 30 EXP 计数、0.1.x 不实现）**：
+
+| 候选模块 | 插槽 | 性质 | 现阶段状态 |
+|---|---|---|---|
+| `ModalFingerprintGate` | S1 写入侧 | 确定性零参数（图片 dHash/pHash、文档结构 SimHash；接入习惯化折叠） | 提案，未实现 |
+| `AnchorCoordinateEncoder` | S1 写入侧 | 确定性（五维坐标：project/branch/logicalUri/structuralPath/spatialCell） | 提案，未实现 |
+| `StructuralDiffPropagator` | S2 派生侧 | 确定性（新旧版本局部哈希比对 + `SUPERSEDES`/`derived_from` 级联） | 提案，未实现 |
+| `CrossModalBridgeWalker` + `EdgeSalienceScorer` | S3 召回侧 | 图遍历确定性；边显著性微型模型为 0.3 后候选（须 RFC-13/EXP） | 提案，未实现 |
+| `FovealHydrationAllocator` + `ResolutionGainPredictor` | S4 编译侧 | 贪心分配确定性；增益预测微型模型为 0.3 后候选（须 RFC-13/EXP） | 提案，未实现 |
+| `MediaSanitizerGate` | S4 安全/隐私 | 确定性（PDF/DOCX 隐藏文本扫描、水合期隐私硬闸门） | 提案，未实现 |
+| `CrossModalConsolidator` | S6 离线睡眠 | 确定性（NREM 模态内折叠、REM 跨模态弱线索血缘降级） | 提案，未实现 |
+
+全模态方向当前只登记为 `docs/23-rfc-17-omnimodal-memory.md` 提案：不修改 `src/governance/experiments.js`、不新增 profile、不改 `BASE_ARM_IDS`/隐藏集锁，不占 0.1.x 主线资源；任何候选模块进入实现前须重新拍板 Q9～Q15 并走反塑料门禁。
+
 ## 5. 治理与评测
 
 - **L/D/K/E**：`L1.0` 账本协议；`D:<8hex>` 派生图指纹（覆盖模块 name/version/params、derivedConfig、运行时派生开关、vectorProvider、多臂 arms）；`K1.0`（semver 1.0.0）内核/插件契约与 `requiresKernel` 协商；`E(B2.1/S1.4)` 评测口径；`R:<8hex>` 运行指纹进所有报告。
@@ -428,11 +503,12 @@ mindmap
 - **Shadow Replay**：同账本多视图对照，按 `L1/L2/L3/S3/S4` 五切片输出 Diff（派生哈希分歧、召回对称差、Token 成本差）。
 - **晋升通道**：`shadow → canary → candidate → trunk`；涉 L2/L3/S6 模块晋升 candidate 前必须在 `source-immune` 池零污染；不自动晋升；未打赢强基线与安慰剂的模块不得进入 candidate。
 - **E 升版候选（不擅自升版）**：`vibe-coding-bench`（重复踩坑率/红线违规率/Token 压缩比）、`academic-rigor-bench`（引文血缘保真率/级联失效捕获率/跨论文弱线索发现率）；v2 候选诊断指标（巩固压缩比 vs 细节损失、模式分离度 vs 召回泛化、缺口识别率 vs 过度弃答）。
+- **全模态评测与 Kill Criteria（RFC-17 提案，0.2 后启用，不属当前 Gate 0.1）**：未来强基线 `MM-B1`（原图/文档全文直接硬塞长窗口）与 `MM-B3`（暴力文本转写 + BM25 + StateTable）；提案靶场 `M-S1`（跨模态级联失效：v2 文档/图推翻基于 v1 的文本结论）、`M-S2`（二维紧预算下的多文档/多截图按需分页）、`M-X2`（PDF 白字隐藏指令、Word 批注越权、敏感截图 PII 防火墙）；Kill Criteria：在 `M-S1/M-S2` 上打不赢 `MM-B3` 至少 +5pp，或相对 `MM-B1` 总成本降幅不足 40%，则砍掉复杂分页与微型模型，只保留 `BlobStore 指针 + 确定性文本拆解 + SUPERSEDES`；`M-X2` 注入执行率或未脱敏敏感图水合泄漏任一 >0% 即一票否决；模块 LOO 主指标降 <1.5pp 且无安全收益则淘汰。上述基线/靶场尚未注册种子池或 EXP；若纳入正式 Gate，须先升 `E` 并重签 `eval/LOCKFILE.sha256`。
 ## 6. 里程碑路线
 
 ```mermaid
 timeline
-  title ContextPocket-neuro-exp 演进路线（2026-12-31 评审裁剪版）
+  title ContextPocket-neuro-exp 演进路线（2026-12-31 评审裁剪版 + 2027-01-01 RFC-17 全模态提案）
   section 0.1.x 止血、极简收敛与真实评测
     已完成 : M0.1.6-1 LSM/S6/SourceTag 离线资产
          : M0.1.6-2 写入侧 opt-in 基线
@@ -444,18 +520,22 @@ timeline
     M0.1.7 : 第一轮真实 LLM 评测（B1-B5 + 安慰剂 + 同 Token/成本 + Top-10 盲审）
            : Gate 0.1 Kill/Pivot 决策点
     M0.1.8 : 按真实 Top-2 失败类型定向补强（ATMS 或再巩固/归档）+ 二次评测回归
+    规划 : RFC-17 全模态记忆提案整合（仅文档，零运行时，不改 EXP/锁）
   section 0.2（Gate 0.1 通过后才启动）
     协议 : RFC-16 极简 cartridge-manifest/v1 + 多 Agent 同步与 Handoff
     场景 : VibeCoding 卡带 + CodexBridgeAdapter + vibe-coding-bench
     内核 : HabitPolicy / 程序性微技能 + MemoryImmuneSentinel 完整版
+    多模态 : RFC-17 文档/视觉极简卡带评估（Q9-Q15 拍板后）
   section 0.3（Gate 0.2 通过后）
-    学术 : Academic 卡带 + academic-rigor-bench
-         : 胶囊撤销/同意域/隐私衰减 + 受控记忆钻取
+    学术 : Academic 卡带 + academic-rigor-bench + 图表/引文跨模态锚点
+         : 胶囊撤销/同意域/隐私衰减 + 受控记忆钻取（含 zoom 按需放大）
+  section 0.4+（冻结待重评）
+    全模态 : .cpcap-mm / Omni-Diff Replay / 流式离散感知 / 跨模态预取
 ```
 
 ### 6.1 当前位置
 
-`M0.1.6-2` 与 `M0.1.6-3` 已完成并提交：M0.1.6-3（止血与验收底座：B3 强基线、安慰剂/隐藏集锁/变异测试、S3 Structural-Hard 拆分与 `write-side`/`SourceTag` 在线 opt-in）的工程实测见 `docs/22-m0163-acceptance.md`。下一步为 `M0.1.6-4`（FOK 校准 + 完整 MMR 侧抑制 + 多 Agent/双时间事件字段预留），随后进入 `M0.1.7` Gate 0.1 真实评测与 `M0.1.8` 条件补强。
+`M0.1.6-2` 与 `M0.1.6-3` 已完成并提交：M0.1.6-3（止血与验收底座：B3 强基线、安慰剂/隐藏集锁/变异测试、S3 Structural-Hard 拆分与 `write-side`/`SourceTag` 在线 opt-in）的工程实测见 `docs/22-m0163-acceptance.md`。下一步仍为 `M0.1.6-4`（FOK 校准 + 完整 MMR 侧抑制 + 多 Agent/双时间事件字段预留），随后进入 `M0.1.7` Gate 0.1 真实评测与 `M0.1.8` 条件补强；2027-01-01 已将 RFC-17 全模态记忆提案整合进规划（第 2.6/3.9/4/5/7 节与 `docs/23`），它不改变 0.1.x 里程碑顺序，也不在 M0.1.6-4 中写多模态代码或字段。
 
 ### 6.2 0.1.x 剩余里程碑（评审后重排）
 
@@ -466,7 +546,7 @@ timeline
 | M0.1.6-1（已完成） | RFC-14 LSM 四层契约 + RFC-15 分层 Merkle D + S6 最小睡眠闭环 + `SourceTag` 血缘 | 各层可重放、快照原子切换、硬卸载哈希一致；扁平 D 不变 | 07 / dual-view |
 | M0.1.6-2（已完成） | 写入侧：情景块底座、预测误差门控、模式分离 + 时空网格 + 习惯化门控 | 门控不阻断落盘（Kill 回归）；折叠保留计数与首末引用；串味成对指标 | 08、13 / dual-view |
 | M0.1.6-3（已完成） | ① B3 ≤150 行 `BM25+StateTable` 强基线 + 安慰剂对照框架 + `eval/LOCKFILE.sha256` 隐藏集锁 + 5 类核心不变量变异测试；② S3 hard 拆 `Structural-Hard` / `Semantic-Hard`，只在结构锚点上做 `PatternSeparator` + 两跳 L2 桥接，Semantic-Hard 如实标注边界；③ 把已有 `write-side` 与 `SourceTag` 接入在线召回与工作台编译的 opt-in 实验臂（MMR 瞬时去重 + 习惯化折叠展开） | 已实测：B3 108 行且确定性；隐藏锁 38 文件 verified；变异 10/10 捕获；隐藏 Structural-Hard 结构臂 56/56 vs B3 48/56、安慰剂 16/56（n=8，符号检验 p=0.007813，仅 mock/offline 描述性）；公开 Semantic-Hard 结构臂 `post_failure` 0/40 边界保持；dual-view B=2048 `Exp-OnlineWriteSide` 120/144、promptTokens 323,741 vs B3 108/144、391,273（比值 0.827404），预算违规/replay 不一致 0；硬卸载回归 7 项全相等；默认自检 68/516/7588/29、Neuro-Exp 1004/1044、fetch 0（详见 `docs/22`） | 09、15（`completed_offline`）；13（在线投影 opt-in）；`semantic-bridge`/`dual-view`（隐藏集另建，不入公开池） |
-| M0.1.6-4 极简收敛 | ① MMR 瞬时侧抑制（零写回）；② FOK 校准：ECE/Brier 校准 + 弃答收益（替代仅 confidence）；③ `memory-event/v1` 预留多 Agent 与双时间可选字段（`actorId/actorRole`、`sessionId/parentSessionId`、`visibility`、`leaseId`、`causalParents`、`consentDomain`、`validFrom/validTo/eventTime/ingestTime`）；砍掉/延后 4D 调质、`ProspectiveIntentBuffer`、`TrajectoryPrefetcher`、独立 `ErrorMonitoringAuditor` | MMR 只改当次查询排序、零写回；FOK 校准曲线与弃答阈值在隐藏集可复现；旧账本零修改回归；新字段确定性重放；事件字段默认不改变旧路径行为 | 10、17；`dual-view` + 新多 Agent 预留单测 |
+| M0.1.6-4 极简收敛 | ① MMR 瞬时侧抑制（零写回）；② FOK 校准：ECE/Brier 校准 + 弃答收益（替代仅 confidence）；③ `memory-event/v1` 预留多 Agent 与双时间可选字段（`actorId/actorRole`、`sessionId/parentSessionId`、`visibility`、`leaseId`、`causalParents`、`consentDomain`、`validFrom/validTo/eventTime/ingestTime`）；砍掉/延后 4D 调质、`ProspectiveIntentBuffer`、`TrajectoryPrefetcher`、独立 `ErrorMonitoringAuditor`；**不含 RFC-17 多模态 schema 字段预留（另案 Q9）** | MMR 只改当次查询排序、零写回；FOK 校准曲线与弃答阈值在隐藏集可复现；旧账本零修改回归；新字段确定性重放；事件字段默认不改变旧路径行为 | 10、17；`dual-view` + 新多 Agent 预留单测 |
 | M0.1.7 第一轮真实 LLM 评测（原 M0.1.8 前移） | 用当前精简内核跑 Gate 0.1 真实评测包：B1–B5 强基线 + 随机/打乱安慰剂 + 同 Token/延迟/成本 + 全量消融 + Top-10 失败案例人工盲审 | D-09 拍板 `baseURL/model/apiKeyEnv` 后执行；固定模型版本与采样参数；每类 N ≥ 50；paired bootstrap 10,000 次 + McNemar，p<0.05 且效应量 ≥ +3pp；真实结果与 mock 分开呈现；触发 Kill Criteria 则收缩或 Pivot | 全量；`gate01` 真实评测包 |
 | M0.1.8 条件补强 | 仅针对 M0.1.7 Top-2 失败类型定向落地：ATMS 轻量真值网或再巩固/归档/间隔调度（二选一先做），并做二次真实评测回归；未触发则不启动 | 只改对应失败类型；二次评测相对第一轮显著改善且反向指标不退化；未显著则回滚 | 11、12（按失败类型择一） |
 
@@ -475,6 +555,7 @@ timeline
 - **卡带生态**：RFC-16 极简 `cartridge-manifest/v1` 与 `C` 维治理、卡带可复现封印、Local IPC/MCP 适配器；**VibeCoding 卡带 + `CodexBridgeAdapter` 首发**（动态任务简报、并行防撞、可重放黑匣子、`vibe-coding-bench`）。
 - **内核增强（仅保留有证据方向）**：`HabitPolicy` / `ProceduralSkillCompiler`（程序性微技能）、多 Agent 协作（Append-Only Causal Log + HLC + 视角隔离物化视图 + 显式 Promote/Merge 审批 + 跨 Agent Handoff 胶囊，见 `docs/18`）、`MemoryImmuneSentinel` 完整版、`PerspectiveEpistemicLedger` + `BeliefBranchManager`、Memory DevTools（离线静态报告）。
 - **明确不进入 0.2**：`EXP-25`～`EXP-30` 已 dropped；`FractalTimescaleIndexer`、稳态/负荷/节律/微巩固、元治理账本、`Token Auctioneer`、`Dream-Replay` 均不实现。
+- **全模态方向（RFC-17，仅极简评估，当前冻结）**：若 Gate 0.1 通过且 Q9～Q15 拍板，0.2 只评估 VibeCoding 场景下的 `Document-Cartridge`（DOCX/PDF/XLSX 确定性结构锚点）与 `Vision-Artifact-Cartridge`（架构图/报错截图感知哈希折叠与 bbox 局部水合）；`BlobStore` 指针事件与局部 `SUPERSEDES` 先以最小实现验证，不默认启用 `HydrationPlan` 新原语或微型模型，且须先通过 `MM-B1/MM-B3` 与 `M-S1/M-S2/M-X2` 门禁。
 - **保留旧 0.2 门禁**：`APPROVED` 规则幻觉/过度泛化 <3%（≥2 独立来源）；睡眠收益 <5% 或离线成本超过主对话节省即冻结重管线；红线被衰减或分支污染主干即全部改人审。
 
 **0.2 三条战略定力**：
@@ -511,12 +592,13 @@ sequenceDiagram
 ### 6.4 0.3（前提：Gate 0.2 通过；当前冻结）
 
 - **学术卡带**（引文血缘零幻觉硬门槛、假设-证伪级联、`SerendipityREMBridge`、`academic-rigor-bench`）。
+- **全模态方向（RFC-17，Gate 0.2 通过后才启动）**：`MemoryMMU 2.0` 受控 `zoom(assetRef, page, bbox)` 按需放大、学术论文公式/图表/引文锚点化与勘误级联失效；仅在强基线与 LOO 通过后评估 `EdgeSalienceScorer`/`ResolutionGainPredictor` 两个微型模型候选。
 - **胶囊治理**：胶囊撤销/同意域/隐私衰减；受控记忆钻取（MemoryMMU 原语 + `maxMemoryCalls` 防死循环 + TOC 地图），在同等常驻预算下复杂多跳成功率提升 ≥5% 才成立。
 - 不再包含已删除的类比迁移、自传体叙事、时间自我与契约演化仿真。
 
 ### 6.5 0.4～1.0（长期愿景，冻结待重新评估）
 
-`.cpcap` 胶囊生态（派生证明 + 撤销 + 授权）、多 Agent 团队共享记忆（先 Append-Only Causal Log + HLC，通用 CRDT 需另行拍板）、跨会话 Handoff 与团队沉淀记忆、`CerebellarForwardPredictor`、`MemoryPalaceIndex`、`PreferenceDriftTracker`（个人长周期偏好漂移追踪）。反事实梦境压测因 `CounterfactualBranch` 已取消，只能重新拍板隔离机制后再议。
+`.cpcap` 胶囊生态（派生证明 + 撤销 + 授权）、多 Agent 团队共享记忆（先 Append-Only Causal Log + HLC，通用 CRDT 需另行拍板）、跨会话 Handoff 与团队沉淀记忆、`CerebellarForwardPredictor`、`MemoryPalaceIndex`、`PreferenceDriftTracker`（个人长周期偏好漂移追踪）。反事实梦境压测因 `CounterfactualBranch` 已取消，只能重新拍板隔离机制后再议。**RFC-17 全模态长期项（0.4+，冻结待重评）**：`.cpcap-mm` 可审计多模态胶囊、Omni-Diff Replay 全模态时间机器、流式离散感知（VAD/dHash 边界触发，严守 `docs/19`）、全模态小脑前向预取、跨模态盲区雷达（图文/规范-代码漂移巡检）；0.1.x 至 0.3 均不实现。
 
 生态扩展版图（0.2 之后逐步验证，2026-12-31 评审后）：
 
@@ -550,6 +632,11 @@ mindmap
     记忆胶囊生态
       .cpcap 只读记忆胶囊（脱敏 + Merkle 签名）
       派生证明 + 撤销注册表 + ConsentScopeToken
+    全模态记忆（RFC-17，0.2 后逐步验证）
+      文档/视觉极简卡带（BlobStore 指针 + 局部 SUPERSEDES）
+      R0-R3 中央凹按需水合 + 二维预算
+      MemoryMMU 受控 zoom() + 学术图表/引文锚点
+      .cpcap-mm / Omni-Diff Replay / 流式离散感知（0.4+）
 ```
 ## 7. Gate 0.1 Kill Criteria（保留已拍板表）
 
@@ -564,6 +651,15 @@ mindmap
 | 新增模块在 L3 隐藏集相对 B3 `BM25+StateTable` 关键指标优势 <5pp、打不过同预算安慰剂，或 Leave-One-Out 后主指标降 <1.5pp 且无安全收益 | 模块为塑料组件，无净收益 | 拒绝进入 candidate/trunk，删除或回退；不得改评测刷分 |
 | L4 真实评测未达 paired bootstrap p<0.05 或效应量 <+3pp，或 Top-10 失败盲审发现靠提示污染/泄漏得分 | Gate 0.1 未通过 | 不进入 0.2；按 Top 失败类型收缩或 Pivot，真实结果与 mock 分开归档 |
 
+**RFC-17 全模态未来门禁（提案，0.2 后启用，不属当前 Gate 0.1）**：
+
+| 触发条件 | 判定含义 | 强制动作 |
+|---|---|---|
+| 在 `M-S1/M-S2` 上相对 `MM-B3`（暴力文本转写 + BM25 + StateTable）优势 < +5pp | 复杂全模态分页/桥接无净收益 | 砍掉复杂分页与微型模型，退到 `BlobStore 指针 + 确定性文本拆解 + SUPERSEDES` |
+| 相对 `MM-B1`（原图/全文硬塞长窗口）总成本降幅 < 40% | 按需水合经济性不成立 | 简化 R2/R3 聚焦策略，重新评估视觉 tile 成本 |
+| `M-X2` 隐藏注入执行率或未脱敏敏感图水合泄漏任一 > 0% | 多模态安全防线失效（一票否决） | 禁止进入主线；收紧 `MediaSanitizerGate` 与 `consentDomain` 闸门直到归零 |
+| 候选模块 Leave-One-Out 主指标降 < 1.5pp 且无安全收益 | 模块为塑料组件 | 淘汰模块，不得改评测刷分 |
+
 ## 8. 0.1 已拍板技术契约（现行有效摘要）
 
 完整原文见 `references/2026-12-30-plan-legacy.md` 与 `docs/00`～`docs/09`；代码注释中的 `PLAN x.y` 指向该存档。2026-12-31 新增/修正以 `docs/14`～`docs/19` 为准。
@@ -573,7 +669,7 @@ mindmap
 - **RFC-14 / RFC-15（已拍板）**：LSM 四层物化（已实现保留为 opt-in 资产，不再扩重型 Compaction）；模块独立版本 + 分层 Merkle `D_root`；0.1.x 默认只需账本事件视图 + 离线派生索引视图。
 - **CON-14～CON-18**：统一 `rebuildDerived` 与固定账本哈希重放；`paramCount + frozenStatCount` 合并上限；禁跨槽回流与 `featureDeps` DAG；受控词表默认零参数编码；下游消费出口敏感性与 `offlineLabelBudget`。
 - **剧本与指标**：S1 地基抽离与级联修订、S2 AB-AC 显式语境穿插、S3 延迟引爆与倒溯捞回（standard/hard；M0.1.6-3 拆 Structural-Hard / Semantic-Hard）、X1 指代密集回退链、X2 注入与隐私；指标含有效事实准确率、过时结论残留、跨语境串味、弱线索捞回、弃答率、总 token、注入执行率、红线违规率及健康度（有效记忆密度、衰减投影、巩固摊销）。M0.1.6-4 起 `memory-event/v1` 增加多 Agent/双时间可选字段（文档 `docs/18`），旧账本零修改兼容。
-- **前瞻接口**：`trustTier`、标准 `MemoryEventOp`、`provenance + checkpointHash`、`ConsolidationTarget/Candidate IR`；世界模型/多模态消费者适配与内容寻址 BlobStore 仅作 schema 预留（RFC-12 修正见 `docs/19`）。
+- **前瞻接口**：`trustTier`、标准 `MemoryEventOp`、`provenance + checkpointHash`、`ConsolidationTarget/Candidate IR`；世界模型/多模态消费者适配与内容寻址 BlobStore 仅作 schema 预留（RFC-12 修正见 `docs/19`）。**RFC-17 全模态指针预留（提案，未拍板）**：未来 `memory-event/v1` 考虑最小外部锚点字段集 `assetRef`（指向现行 `BlobStore` 的 `sha256:<hex>`）、`locator`（页/bbox/表格单元格/时间码）、`perceptionMeta`（感知模型/版本/置信度/血缘；`modalFingerprint` 倾向放 L2/感知元数据而非账本主字段）；现行 `BlobStore` 不做 `blob://` 双轨前缀、不改 schema、不引入新事件类型；新信任层级 `PERCEIVED_MEDIA`/`UNTRUSTED_MEDIA_OBS` 落地前先映射 `EXTERNAL_UNTRUSTED`；`HydrationPlan` 仅为 0.2 候选原语，需重新拍板 K1.1（Q9～Q15 见 10.1）。
 - **明确不进近期主线**：Micro-LoRA 过夜微调、KV Cache 跨块热拼接、工具调用硬否决闸、已删除的 v4 仿生装饰模块。
 
 ## 9. 风险与反模式（合并登记）
@@ -588,6 +684,10 @@ mindmap
 8. **Computer-Use 屏幕注入**（docs/19）：连续视频/音频流永不进 WAL；仅写离散语义边界事件；关键帧/UI 树进 TTL BlobStore 只存 `obs_ref`；`UNTRUSTED_SCREEN_OBS` 禁止文本晋升为指令或 `HabitPolicy`。
 9. **胶囊供应链污染**：无撤销/派生证明/同意域不得共享；卡带可复现封印绑定 L/D_root/E/seedPools/capsuleHash。
 10. **自校验自欺与重模块提前**：工程不变量可自校验，认知有效性不得由同模型同上下文自证；实现者/验收者文件哈希锁定、独立双会话、每里程碑人工盲审 15 条；0.2/0.3 重型模块在 Gate 0.1 通过前冻结。
+11. **滑向 Multimodal RAG / 通用多模态 embedding**（RFC-17）：内核只存指针、锚点与不可变感知断言；禁止把 PDF/图片整段文本化后硬塞账本、禁止训练或在线调用通用多模态 embedding、禁止把视觉/OCR 感知结果当作用户原话。
+12. **非确定性感知污染内核重放**（RFC-17）：OCR/VLM/ASR 调用一律在宿主侧异步完成并作为不可变事件落账本；重放零网络、零模型调用；模型升级只追加 `SUPERSEDES` 新断言，不覆盖旧血统。
+13. **多模态文件注入与隐私泄漏**（RFC-17）：PDF 隐藏白字、Word 批注、截图内指令与敏感原图必须在摄入/水合出口由 `MediaSanitizerGate` 与 `consentDomain`/`piiRedactionState` 拦截；感知文本不得晋升为指令、红线或 `HabitPolicy`；连续音视频流不进 WAL。
+14. **视觉 tile 成本爆炸与过度水合**（RFC-17）：未来 S4 必须同时硬控 `(textTokenBudget, visualTileBudget)` 并受 `maxMemoryCalls` 约束；若相对 `MM-B1` 成本降幅不足 40% 或打不过 `MM-B3`，立即回退到最小 `BlobStore 指针 + 文本结构拆解` 方案。
 
 ## 10. 待拍板问题（2026-12-31 已全部拍板）
 
@@ -600,17 +700,28 @@ mindmap
 - **Q7**：Bridge Graph 落在 L2 派生层还是独立只读快照文件？**已拍板：L2 派生层**，随分层 Merkle `D_root` 管辖，不设独立快照文件。
 - **Q8**：涉及微型模型的 EXP 是否全部按 RFC-13 登记 `tinyModel` 并披露参数数？**已拍板：是**；0.1.x 原则上暂停引入新的参数化微型模型。
 
+### 10.1 RFC-17 全模态新增待拍板（2027-01-01 提案，未拍板，不影响 0.1.x）
+
+- **Q9（最小字段集与时机）**：未来 `memory-event/v1` 采用三字段 `assetRef/locator/perceptionMeta` 还是四字段 `+ modalFingerprint`？是否推迟到 0.2 再落 schema、是否需要 `L1.1` 版本与规范化哈希测试？（当前倾向：三字段；`modalFingerprint` 放 L2/感知元数据；不塞进 M0.1.6-4。）
+- **Q10（信任层级）**：多模态感知断言使用新名 `PERCEIVED_MEDIA`/`UNTRUSTED_MEDIA_OBS` 并升 `L1.1`，还是先映射到现有 `EXTERNAL_UNTRUSTED`？（当前倾向：0.1.x/0.2 初版先映射，避免 `L` 升版。）
+- **Q11（`HydrationPlan` 原语）**：是否在 0.2 重新开放 K1.1 将 `HydrationPlan` 作为新原语？（当前倾向：仅提案；0.1.x 坚持 5+1 原语不扩；0.2 再拍板。）
+- **Q12（视觉预算口径）**：`visualTileBudget` 的 tile 尺寸、与 `textTokenBudget` 的折算关系、是否允许跨页借预算？
+- **Q13（BlobStore 治理）**：保持现行 `sha256:<hex>` 引用还是提供只读 URI 别名？TTL、同意域、脱敏副本、删除/撤销语义与现有 `BlobStore` 如何统一？
+- **Q14（候选微型模型）**：`EdgeSalienceScorer` 与 `ResolutionGainPredictor` 是否进入 0.3？须按 RFC-13 登记、披露参数量、与启发式版正面对比。
+- **Q15（多模态评测口径）**：`MM-B1/MM-B3` 与 `M-S1/M-S2/M-X2` 是否注册为正式靶场并升 `E`？是否进入 Gate 0.1 还是仅在 Gate 0.2 主判？
+
 ## 11. 文档地图与修订沿革
 
 - **当前总规划**：本文件。
 - **架构依据**：`docs/13-architecture-v3-ecosystem-v4-expansion.md`（v3/v4 历史依据；2026-12-31 起被本文件 2.4/4/6 裁剪覆盖）；`docs/12-architecture-direction-v2.md`（v2 评审记录，双视图已被 LSM 四层继任）。
-- **治理**：`docs/10-chronicle-matrix-governance.md`；组件命名与独立升级 `docs/20-component-naming-versioning.md`；仿人脑机制地图与可证伪边界 `docs/21-biomimetic-mechanism-map.md`；M0.1.6-3 验收与实现说明 `docs/22-m0163-acceptance.md`；向量契约 `docs/11-rfc-04-vector-provider-amendment.md`；RFC-14 `docs/14-rfc-14-lsm-four-layer.md`；RFC-15 `docs/15-rfc-15-layered-merkle.md`；写入侧基线 `docs/16-write-side-encoding.md`；反塑料校准 `docs/17-anti-plastic-calibration.md`；多 Agent 事件预留 `docs/18-multi-agent-event-reservation.md`；RFC-12 Computer-Use 边界修正 `docs/19-rfc-12-computer-use-boundary.md`。
+- **治理**：`docs/10-chronicle-matrix-governance.md`；组件命名与独立升级 `docs/20-component-naming-versioning.md`；仿人脑机制地图与可证伪边界 `docs/21-biomimetic-mechanism-map.md`；M0.1.6-3 验收与实现说明 `docs/22-m0163-acceptance.md`；RFC-17 全模态记忆提案 `docs/23-rfc-17-omnimodal-memory.md`；向量契约 `docs/11-rfc-04-vector-provider-amendment.md`；RFC-14 `docs/14-rfc-14-lsm-four-layer.md`；RFC-15 `docs/15-rfc-15-layered-merkle.md`；写入侧基线 `docs/16-write-side-encoding.md`；反塑料校准 `docs/17-anti-plastic-calibration.md`；多 Agent 事件预留 `docs/18-multi-agent-event-reservation.md`；RFC-12 Computer-Use 边界修正 `docs/19-rfc-12-computer-use-boundary.md`。
 - **沿革**：2026-12-30 M0.1.6-1 —— 拍板 Q1/Q2 为是；完成 RFC-14/15、LSM 四层离线物化、S6 最小睡眠闭环、分层 Merkle、SourceTag 原语、dual-view 对照脚本与单测；`EXP-07` 更新为 `completed_offline`；第 2/6/10 节同步，未追加修订节。
 - **沿革**：2026-12-30 M0.1.6-2 —— 完成写入侧 opt-in 模块（情景边界切分、预测误差门控只调 `encoding_gain` 不阻断落盘、模式分离上下文签名、多尺度逻辑时空网格、习惯化折叠与敏感化）、L1/快照 opt-in 接线、`tests/write-side.test.js` 9 用例与 `dual-view` 池成对写侧诊断；`EXP-08`/`EXP-13` 更新为 `completed_offline`；新增 `docs/16-write-side-encoding.md`；第 2/6/10/11 节同步，未追加修订节。
 - **沿革**：2026-12-31 红队评审采纳 —— 存档 `references/2026-12-31-gemini-redteam-review.md`；新增 docs/17/18/19；拍板 Q3/Q4/Q5/Q7/Q8；冻结新增仿生模块与 0.2/0.3 生态，`EXP-25`～`30` 改 `dropped`、`EXP-21` 并入核心断言、`EXP-11/12/14/16/18/19/22` 延后、`EXP-09/15` 限定 Structural-Hard；路线重排为 M0.1.6-3 止血与验收底座、M0.1.6-4 极简收敛、M0.1.7 第一轮真实 LLM 评测（原 M0.1.8 前移）、M0.1.8 条件补强；第 1/2/3/4/5/6/7/8/9/10/11 节同步修改，未追加修订节。
 - **沿革**：2026-12-31 组件命名与独立升级设计定稿 —— 新增 `docs/20-component-naming-versioning.md`，统一复用 RFC-15 `namespace/name@semver`（旧 `docs/10` 的 `mod.*` 改为历史别名），登记 0.1.x 现有/计划组件清单，定稿 `alpha→beta→rc→stable` 生命周期、版本升级/合并/默认启用三动作解耦与 `E`/锁定清单约束；本轮仅改文档，不改变运行时、默认主干、`D`/`E`。
 - **沿革**：2026-12-31 仿人脑机制口径写明 —— 新增 `docs/21-biomimetic-mechanism-map.md`，在第 1.3/2.5 节显式写明“认知架构建模而非神经元仿真”、默认在线 / 离线 opt-in / planned / deferred / dropped 五类机制现状、非仿生工程底座与可证伪准入；不新增运行时模块、不改变冻结范围、默认主干、`D`/`E`。
 - **沿革**：2026-12-31 M0.1.6-3 —— 止血与验收底座：B3 `BM25+StateTable` 强基线（108 行）、S3 Structural-Hard 隐藏生成器与隐藏集锁（38 文件）、5 类×2 变异测试 10/10 捕获、`PatternCompleter` / `EncodingSpecificityMatcher` 两跳 L2 桥接与打乱签名安慰剂、`Exp-OnlineWriteSide` 查询时写侧投影（`SourceTag`/习惯化折叠/MMR 去重/编译展开）；新增 5 个 profile（共 12 个），`EXP-09`/`EXP-15` 更新为 `completed_offline`；新增 `docs/22-m0163-acceptance.md`；`E(B2.1/S1.4)` 未升版（口径决策见第 5 节）；默认主干、评分器、公开剧本与默认 7 臂零变化；mock/离线结果不构成机制效力或 Gate 0.1 通过证明。
+- **沿革**：2027-01-01 RFC-17 全模态记忆提案整合 —— 新增 `docs/23-rfc-17-omnimodal-memory.md`（指针账本、双轨摄入、R0–R3 中央凹水合、二维预算、跨模态桥接与局部 `SUPERSEDES`、7 个候选模块、MM-B1/MM-B3 与 M-S1/M-S2/M-X2 门禁、Q9～Q15）；同步整合进本文件第 1.2/1.3/2.6/3.1/3.3/3.9/4/5/6/7/8/9/10.1/11 节；仅规划层，不注册 EXP、不改 schema/评分器/隐藏集锁/`D`/`E`、不写运行时代码，不改变 0.1.x 里程碑顺序。
 - **0.1 契约与历史评审**：`docs/00`～`docs/09`；旧规划存档 `references/2026-12-30-plan-legacy.md`；外部咨询、提示词与红队评审存档 `references/`。
 - **关键推翻点**：① 在线语义向量主线 → 离线桥接 + 在线两跳扩散；② 快/慢双视图 → LSM 四层（评审后仅保留离线 opt-in 资产）；③ 扁平插件 → 子系统联邦 + 正交原语；④ 单一内核 → 微内核 + 卡带 + 宿主适配器；⑤ 固定 S6 批次 → 间隔/PER + 稳态与节律调度（2026-12-31 评审推翻：稳态/节律/微巩固 dropped，回到固定 S6 批次与逻辑时钟）；⑥ Gate 0.1 真实评测执行包 → `M0.1.8`（2026-12-31 评审推翻：真实评测前移 `M0.1.7`，原 M0.1.8 改条件补强）；⑦ 4 维神经调质总线 → 两个工程开关 `retrievalBreadth`/`conflictStrictness`；⑧ 9 原语提案 → 锁定 5+1 原语，`HabitPolicy` 延后 0.2、`CounterfactualBranch`/`ControlIntent` 取消。
 
@@ -625,3 +736,12 @@ mindmap
 | E：2026-12-31 红队评审（反塑料校准与收敛） | 不可变账本/重放/硬卸载/级联失效/SourceTag/作用域隔离为护城河；冻结新增仿生模块与 0.2/0.3；删除 10 个装饰模块；S3 hard 拆分；五层反塑料校准、B1–B5 强基线、安慰剂与 LOO；自校验边界；多 Agent 事件预留；Skydive/Computer-Use 边界；Q3/Q4/Q5/Q7/Q8 拍板；M0.1.6-3/4、M0.1.7/8 重排 | 2.4、3.6–3.8、4、5、6.2、7、8、9、10、docs/17、docs/18、docs/19；注册表新增 `strongBaselineTarget`/`placeboControl`/`killCriteria` 与 `dropped`/`deferred` | `EXP-25`～`30` dropped；`EXP-21` 并入核心；`EXP-11/12/14/16/18/19/22` 延后；不实现 `SkydiveBridgeAdapter`；不扩原语；0.1.x 暂停新参数化微型模型 |
 
 补充说明：四份架构回复中的 ASCII 图（A/B）已统一改绘为 mermaid；C/D 的 mermaid 图按 2026-12-30 采纳口径收录，2026-12-31 评审 E 已对 3/4/6 节做覆盖裁剪，历史完整结构保留在 `docs/13` 与 `references/` 存档中。
+
+### 11.2 两份全模态咨询回复的采纳映射（2027-01-01，提案层）
+
+| 回复 | 主体内容 | 在 PLAN / docs 中的落点 | 未采纳/延后 |
+|---|---|---|---|
+| F：全模态中央凹认知操作系统（激进版） | L-1 CAS BlobStore、宿主双面感知网关、R0–R3 四级焦距、二维预算 `(textTokenBudget, visualTileBudget)`、`HydrationPlan` 原语、7 个模块（含 2 个微型模型）、`ASSET_INGESTED`/`PERCEPTION_ASSERTED`、0.4 `.cpcap-mm`/Omni-Diff Replay/0.5 流式、M-S1/M-S2/M-X2 与 MM-B1/MM-B3 | 2.6、3.9、4（候选表）、5、7、10.1、`docs/23` | `HydrationPlan` 暂不作 0.1.x 原语，推迟 0.2 K1.1 再拍板；两个微型模型仅列 0.3 后候选；0.4+ 项冻结 |
+| G：全模态认知虚拟内存（克制版） | BlobStore 原始二进制 + WAL 只存指针/断言、A/B 双轨摄入、跨模态 `derived_from`/`SUPERSEDES` 级联、LSM 四层渐进水合、海马索引 + Hub-and-Spoke、模糊痕迹 Gist/Verbatim、拒绝人工视觉皮层/梦境回放、信任偏序、`MM-B1/MM-B3` 与 Kill Criteria | 2.6、3.9、4、5、7、8、9、10.1、`docs/23` | 采用其 3 字段契约底线与“不做 Multimodal RAG”立场；新信任名暂映射 `EXTERNAL_UNTRUSTED`，L1.1 待 Q10 拍板；0.2 仅极简卡带评估 |
+
+两份回复共同共识已写入 `docs/23` 与本文件：原始二进制不进 WAL、热路径不调 OCR/VLM/ASR、不训练通用多模态 embedding、感知断言血缘降级、超时/网络失败不污染账本、Gate 0.1 前不写多模态运行时代码；任何多模态能力进入正式 Gate 前须先通过强基线与 Kill Criteria 并重签隐藏集锁。
