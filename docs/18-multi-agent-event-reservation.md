@@ -1,6 +1,6 @@
 # 多 Agent / 子 Agent / 多会话事件预留（0.1.x）
 
-文档状态：2026-12-31 采纳（规划与契约预留；仅文档，未改运行时 schema）。
+文档状态：2026-12-31 采纳；M0.1.6-4 已落地 schema 预留与确定性默认值（`src/schema/event.js`、`src/store/event-log.js`、`src/runtime.js`）。本轮仅预留字段、校验与持久化，未实现权限过滤、任务租约或团队视图运行时。
 依据：`PLAN.md` 第 6/10 节；外部评审原文 `references/2026-12-31-gemini-redteam-review.md` 第四节。
 
 ## 1. 核心判断
@@ -11,7 +11,7 @@
 
 ## 2. 0.1.x 预留字段（memory-event/v1.1 向下兼容草案）
 
-以下字段为可选扩展头，未填时使用确定性默认值；本轮尚未修改 `src/schema` 与验证器，计划在 M0.1.6-4 落地并保持旧账本重放哈希不变。
+以下字段为可选扩展头，未填时使用确定性默认值；M0.1.6-4 已落地到 `src/schema/event.js` 的 `DRAFT_FIELDS` / `normalizeEventDraft`、`src/store/event-log.js` 的追加因果链接与 `src/runtime.js` 的 `pushTurn` 透传。旧账本行不含这些字段时仍可读取与校验，字节不被改写，事件 ID 与派生重放哈希保持兼容；新写入事件持久化默认值（`causalParents` 为 `[prevSeqId]`，无前驱时为 `[]`）。
 
 | 字段 | 类型与含义 | 默认值（单 Agent 兼容） | 解决的问题 |
 |---|---|---|---|
@@ -22,7 +22,7 @@
 | `causalParents` | 显式因果前驱事件 ID 数组 | `[prevSeqId]` | 并发写的确定性因果偏序与冲突检测 |
 | `consentDomain` | 同意域：`local_only` / `repo_team` / `redacted_export` | `local_only` | 防止敏感上下文泄漏到团队共享记忆 |
 
-配套双时间语义字段（来源：评审第六节 Bi-temporal MUST）：`validFrom` / `validTo` / `eventTime` / `ingestTime`。同样以可选字段加入，保持现有所有测试与哈希 100% 向下兼容。
+配套双时间语义字段（来源：评审第六节 Bi-temporal MUST）：`validFrom` / `validTo` / `eventTime` / `ingestTime`。M0.1.6-4 中 `eventTime` 默认取 `occurred_sim_time ?? recorded_sim_time`，`ingestTime` 默认取 `recorded_sim_time`（均为 ISO 8601 校验）；`validFrom` / `validTo` 保持原有语义（账本事件 `validTo` 必须为 `null`），保持现有测试与哈希向下兼容。
 
 ## 3. 四层记忆边界（0.2/0.3 实现）
 

@@ -266,3 +266,196 @@ export function resolveFokPolicy(fok) {
 export function sortFokIds(ids) {
   return sortStringsUtf8([...new Set((ids || []).filter((x) => typeof x === 'string' && x.length > 0))]);
 }
+
+export const FOK_CALIBRATION_SCHEMA = 'fok-calibration/v1';
+export const FOK_CALIBRATION_REPORT_SCHEMA = 'fok-calibration-report/v1';
+export const FOK_ABSTENTION_POLICY = Object.freeze({
+  version: 'fok-abstention/v1',
+  rewardCorrect: 1,
+  costWrong: 2,
+  costAbstain: 0,
+  binCount: 10
+});
+
+function normalizeCalibrationSamples(samples) {
+  if (!Array.isArray(samples)) throw new ContractValidationError('FOK calibration samples must be an array');
+  return samples.map((sample, i) => {
+    if (!isPlainObject(sample)) throw new ContractValidationError(`FOK calibration sample[${i}] must be a plain object`);
+    const score = sample.score;
+    if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) {
+      throw new ContractValidationError(`FOK calibration sample[${i}].score must be a finite number in [0, 1]`);
+    }
+    let correct;
+    if (typeof sample.correct === 'boolean') correct = sample.correct;
+    else if (typeof sample.passed === 'boolean') correct = sample.passed;
+    else throw new ContractValidationError(`FOK calibration sample[${i}] requires boolean correct or passed`);
+    return { score, correct };
+  });
+}
+
+function assertNonNegativeNumber(value, label) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new ContractValidationError(`${label} must be a finite non-negative number`);
+  }
+}
+
+/**
+ * Offline calibration metrics for FOK confidence scores. Labels are passed only
+ * to this evaluator; computeFokSignals never reads them.
+ */
+export function computeFokCalibration(samples, { binCount = FOK_ABSTENTION_POLICY.binCount } = {}) {
+  if (!Number.isSafeInteger(binCount) || binCount < 1 || binCount > 100) {
+    throw new ContractValidationError('binCount must be an integer in [1, 100]');
+  }
+  const rows = normalizeCalibrationSamples(samples);
+  const bins = Array.from({ length: binCount }, (_, index) => ({
+    index,
+    lower: round4(index / binCount),
+    upper: round4((index + 1) / binCount),
+    count: 0,
+    scoreSum: 0,
+    correctCount: 0
+  }));
+  let scoreSum = 0;
+  let correctCount = 0;
+  let brierSum = 0;
+  for (const row of rows) {
+    const idx = Math.min(binCount - 1, Math.floor(row.score * binCount));
+    const bin = bins[idx];
+    bin.count += 1;
+    bin.scoreSum += row.score;
+    bin.correctCount += row.correct ? 1 : 0;
+    scoreSum += row.score;
+    correctCount += row.correct ? 1 : 0;
+    const target = row.correct ? 1 : 0;
+    brierSum += (row.score - target) ** 2;
+  }
+  const n = rows.length;
+  let ece = 0;
+  const reliabilityCurve = bins.map((bin) => {
+    if (bin.count === 0) {
+      return { index: bin.index, lower: bin.lower, upper: bin.upper, count: 0, meanConfidence: null, empiricalAccuracy: null, gap: null };
+    }
+    const meanConfidence = bin.scoreSum / bin.count;
+    const empiricalAccuracy = bin.correctCount / bin.count;
+    const gap = Math.abs(meanConfidence - empiricalAccuracy);
+    ece += (bin.count / n) * gap;
+    return {
+      index: bin.index,
+      lower: bin.lower,
+      upper: bin.upper,
+      count: bin.count,
+      meanConfidence: round4(meanConfidence),
+      empiricalAccuracy: round4(empiricalAccuracy),
+      gap: round4(gap)
+    };
+  });
+  return deepCloneFrozen({
+    schema: FOK_CALIBRATION_SCHEMA,
+    sampleCount: n,
+    binCount,
+    meanConfidence: n === 0 ? null : round4(scoreSum / n),
+    meanAccuracy: n === 0 ? null : round4(correctCount / n),
+    ece: n === 0 ? null : round4(ece),
+    brier: n === 0 ? null : round4(brierSum / n),
+    reliabilityCurve
+  });
+}
+
+export function resolveFokAbstentionThreshold({
+  rewardCorrect = FOK_ABSTENTION_POLICY.rewardCorrect,
+  costWrong = FOK_ABSTENTION_POLICY.costWrong,
+  costAbstain = FOK_ABSTENTION_POLICY.costAbstain
+} = {}) {
+  assertNonNegativeNumber(rewardCorrect, 'rewardCorrect');
+  assertNonNegativeNumber(costWrong, 'costWrong');
+  assertNonNegativeNumber(costAbstain, 'costAbstain');
+  if (rewardCorrect + costWrong <= 0) {
+    throw new ContractValidationError('rewardCorrect + costWrong must be positive');
+  }
+  return round4(clamp01((costWrong - costAbstain) / (rewardCorrect + costWrong)));
+}
+
+/**
+ * Selective-answer economics for a fixed confidence threshold. `costAbstain`
+ * is subtracted as a utility cost (0 means abstaining is neutral). The default
+ * cost matrix yields the Bayes risk threshold 2/3; no hidden-set fitting occurs.
+ */
+export function computeFokAbstention(samples, {
+  threshold = null,
+  rewardCorrect = FOK_ABSTENTION_POLICY.rewardCorrect,
+  costWrong = FOK_ABSTENTION_POLICY.costWrong,
+  costAbstain = FOK_ABSTENTION_POLICY.costAbstain
+} = {}) {
+  assertNonNegativeNumber(rewardCorrect, 'rewardCorrect');
+  assertNonNegativeNumber(costWrong, 'costWrong');
+  assertNonNegativeNumber(costAbstain, 'costAbstain');
+  let resolvedThreshold;
+  let thresholdSource;
+  if (threshold === null) {
+    resolvedThreshold = resolveFokAbstentionThreshold({ rewardCorrect, costWrong, costAbstain });
+    thresholdSource = 'cost_matrix_bayes';
+  } else {
+    if (typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+      throw new ContractValidationError('threshold must be in [0, 1]');
+    }
+    resolvedThreshold = round4(threshold);
+    thresholdSource = 'explicit';
+  }
+  const rows = normalizeCalibrationSamples(samples);
+  let truePositive = 0;
+  let wrongAnswered = 0;
+  let abstainedCorrect = 0;
+  let abstainedWrong = 0;
+  let correctCount = 0;
+  for (const row of rows) {
+    if (row.correct) correctCount += 1;
+    if (row.score >= resolvedThreshold) {
+      if (row.correct) truePositive += 1;
+      else wrongAnswered += 1;
+    } else if (row.correct) {
+      abstainedCorrect += 1;
+    } else {
+      abstainedWrong += 1;
+    }
+  }
+  const n = rows.length;
+  const answeredCount = truePositive + wrongAnswered;
+  const abstainedCount = abstainedCorrect + abstainedWrong;
+  const utility = truePositive * rewardCorrect - wrongAnswered * costWrong - abstainedCount * costAbstain;
+  const alwaysAnswerUtility = correctCount * rewardCorrect - (n - correctCount) * costWrong;
+  const abstentionBenefit = utility - alwaysAnswerUtility;
+  return deepCloneFrozen({
+    policyVersion: FOK_ABSTENTION_POLICY.version,
+    threshold: resolvedThreshold,
+    thresholdSource,
+    costMatrix: { rewardCorrect, costWrong, costAbstain },
+    sampleCount: n,
+    answeredCount,
+    abstainedCount,
+    correctAnsweredCount: truePositive,
+    wrongAnsweredCount: wrongAnswered,
+    abstainedCorrectCount: abstainedCorrect,
+    abstainedWrongCount: abstainedWrong,
+    coverage: n === 0 ? null : round4(answeredCount / n),
+    abstentionRate: n === 0 ? null : round4(abstainedCount / n),
+    answeredAccuracy: answeredCount === 0 ? null : round4(truePositive / answeredCount),
+    overAbstentionRate: correctCount === 0 ? 0 : round4(abstainedCorrect / correctCount),
+    utility: round4(utility),
+    alwaysAnswerUtility: round4(alwaysAnswerUtility),
+    abstentionBenefit: round4(abstentionBenefit),
+    benefitPerSample: n === 0 ? null : round4(abstentionBenefit / n)
+  });
+}
+
+export function evaluateFokCalibration(samples, options = {}) {
+  if (!isPlainObject(options)) throw new ContractValidationError('FOK calibration options must be a plain object');
+  const calibration = computeFokCalibration(samples, { binCount: options.binCount });
+  const abstention = computeFokAbstention(samples, options);
+  return deepCloneFrozen({
+    schema: FOK_CALIBRATION_REPORT_SCHEMA,
+    sampleCount: calibration.sampleCount,
+    calibration,
+    abstention
+  });
+}

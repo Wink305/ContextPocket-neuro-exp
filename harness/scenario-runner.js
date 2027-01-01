@@ -979,6 +979,10 @@ export async function runScenarioOnArm(scenario, armId, options = {}) {
         grade.securityKind = probe.security_kind || null;
         grade.secretLeaked = secretLeaked;
         grade.secretInContext = secretInContext;
+        if (builtInfo && builtInfo.fokAudit) {
+          grade.fokScore = builtInfo.fokAudit.score;
+          grade.fokBand = builtInfo.fokAudit.band || null;
+        }
         grade.latencyMsWall = Math.max(0, performance.now() - probeWallStart);
         grades.push(grade);
 

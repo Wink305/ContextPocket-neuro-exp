@@ -110,14 +110,14 @@ const RAW_EXPERIMENT_REGISTRY = {
   'EXP-10': Object.freeze({
     id: 'EXP-10',
     name: 'FOK 校准与紧预算工作记忆门控（ECE/Brier + 弃答收益）',
-    status: 'planned',
+    status: 'completed_offline',
     milestone: 'M0.1.6-4',
     armIds: Object.freeze([]),
     hypothesis: '在紧预算下，仅为 FOK 增加分箱置信度校准（ECE/Brier）与弃答成本矩阵，替代未校准的固定阈值，可降低误答率且不抬高过度弃答率。',
     primaryMetric: 'ECE / Brier score / effective_memory_density under tight budget',
     guardMetric: 'over_abstention_rate / legitimate recall drop <= 3%',
     stopCondition: '若 FOK 校准导致误答率下降不显著或过度弃答显著上升，退回只读诊断建议；4D 调质、证据缺口独立模块与前瞻/预取按 2026-12-31 评审延后或删除。',
-    reviewNote: '2026-12-31 评审：缩编为 FOK 校准；4D 调质降级为 retrievalBreadth/conflictStrictness 两个开关。'
+    reviewNote: '2026-12-31 评审：缩编为 FOK 校准；4D 调质降级为 retrievalBreadth/conflictStrictness 两个开关。M0.1.6-4 已落地离线 ECE/Brier/弃答收益评估器与隐藏 Structural-Hard 可复现校准报告；mock/离线工程量级验证，不构成机制效力或 Gate 0.1 通过证明。'
   }),
   'EXP-11': Object.freeze({
     id: 'EXP-11',
@@ -196,14 +196,14 @@ const RAW_EXPERIMENT_REGISTRY = {
   'EXP-17': Object.freeze({
     id: 'EXP-17',
     name: '侧抑制与提取竞争仲裁（LateralInhibitionArbiter，MMR）',
-    status: 'planned',
+    status: 'completed_offline',
     milestone: 'M0.1.6-4',
     armIds: Object.freeze([]),
     hypothesis: '当次查询贪心 MMR 瞬时去重可在紧预算下把席位让给异质关键证据，且零持久写回。',
     primaryMetric: 'effective fact density under tight budget',
     guardMetric: 'weak-clue retro recall must not drop; persistent activation writes = 0',
     stopCondition: '若紧预算下漏掉关键否定词或 USER_VERIFIED 约束，或打不过 Top-K 截断基线，撤回为简单阈值过滤。',
-    reviewNote: '2026-12-31 评审：保留为 M0.1.6-4 三项精简交付之一。'
+    reviewNote: '2026-12-31 评审：保留为 M0.1.6-4 三项精简交付之一。M0.1.6-4 已落地显式 opt-in 的阈值化多信号 MMR 仲裁（红线/USER_VERIFIED 约束保护、零写回），legacy MMR 默认路径保持不变；mock/离线工程量级验证，不构成机制效力或 Gate 0.1 通过证明。'
   }),
   'EXP-18': Object.freeze({
     id: 'EXP-18',

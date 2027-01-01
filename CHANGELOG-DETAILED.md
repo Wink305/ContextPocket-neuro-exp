@@ -4,6 +4,43 @@
 
 本仓库为纯实验线：不发布正式 GitHub Release 或 npm 软件包；版本以里程碑编号与对应 Git 标签标识。格式参考 Keep a Changelog 的版本分节习惯。
 
+## [M0.1.6-4] - 2027-01-01
+
+- 阶段状态：极简收敛里程碑落地（本地提交、未打 Git 标签、未推送远端）。全部为确定性 mock/offline 工程验证，默认主干行为零变化，不构成机制效力或 Gate 0.1 通过证明。
+
+### FOK 校准与弃答收益（EXP-10）
+
+- `src/workspace/fok.js`：新增 `FOK_CALIBRATION_SCHEMA='fok-calibration/v1'`、`FOK_CALIBRATION_REPORT_SCHEMA='fok-calibration-report/v1'`、`FOK_ABSTENTION_POLICY`（`fok-abstention/v1`、`rewardCorrect=1`、`costWrong=2`、`costAbstain=0`、`binCount=10`）；`computeFokCalibration` 输出等宽 10 箱可靠性曲线、均值置信/均值准确、ECE 与 Brier；`resolveFokAbstentionThreshold` 按成本矩阵推导阈值（默认 `0.6667`）；`computeFokAbstention` 输出覆盖率、弃答率、已答准确率、过度弃答率、策略效用、全答效用与弃答收益；`evaluateFokCalibration` 组合两者。样本标签仅进入离线评估器，`computeFokSignals` 不读取。
+- `src/index.js`：导出上述 FOK 校准/弃答 API。
+
+### 完整 MMR 瞬时侧抑制（EXP-17）
+
+- `src/experimental/lateral-inhibition.js`（新建）：`LATERAL_INHIBITION_SCHEMA='lateral-inhibition/v1'`、`LATERAL_INHIBITION_DEFAULTS={lambda:0.7, inhibitThreshold:0.35, duplicateThreshold:0.9}`；`computeLateralSimilarity` 在纯文本对上退化为 token Jaccard，候选双方同时带 `sparseKeys`/显式 `key=value` 时按可用权重叠加；`isConstraintProtected` 保护 `SYSTEM_REDLINE`、`kind=redline`、显式 `protected` 与含禁止/必须/红线等词的 `USER_VERIFIED` 候选；`arbitrateLateralInhibition` 执行阈值化侧抑制、重复抑制与确定性排序，返回 `selected/suppressed/stats` 冻结新对象，不修改输入。
+- `src/experimental/online-write-side.js`：新增 `lateralInhibitionEnabled=false` 与 `mmrInhibitThreshold=0.35` 选项与校验；关闭时走原 legacy MMR 分支，统计字段不增加；开启时委托 `arbitrateLateralInhibition`，返回 `lateralRank/lateralScore/lateralMaxSimilarity/lateralInhibition/lateralProtected` 与兼容 `mmrRank/mmrScore/mmrMaxSimilarity`，`stats.onlineWriteSide.mmr` 增加 `mode='thresholded_lateral_inhibition'`、`inhibitThreshold`、`lateralInhibition`。`src/index.js` 导出侧抑制 API。
+
+### memory-event/v1 多 Agent / 双时间字段预留
+
+- `src/schema/event.js`：新增 `ACTOR_ROLES`、`EVENT_VISIBILITIES`、`CONSENT_DOMAINS`、`EVENT_EXTENSION_FIELDS`（10 项）；`DRAFT_FIELDS` 加入 `actorId/actorRole/sessionId/parentSessionId/visibility/leaseId/causalParents/consentDomain/eventTime/ingestTime`；`normalizeEventDraft(input, {previousEventId})` 给出确定性默认值（`default_agent/lead_agent/s_0/null/team_shared/null/[]/local_only/occurred||recorded/recorded`）并校验枚举、非空字符串、ISO 与排序去重字符串数组。
+- `src/store/event-log.js`：维护 `lastEventId`；`append` 传入 `previousEventId` 使缺省 `causalParents=[上一事件 ID]`（首事件 `[]`），`verifyIntegrity` 同步更新。
+- `src/runtime.js`：`PUSH_TURN_KEYS` 接收扩展字段并在 `pushTurn` 透传；默认行为与派生状态不变。
+- 兼容边界：旧账本行可缺少全部扩展字段，`assertMemoryEvent` 仍通过且不重写旧字节；新事件持久化默认值。仅预留 schema 与持久化契约，未实现可见性过滤、任务租约、团队视图或同意域导出控制。
+
+### 治理、测试与验收
+
+- `src/governance/experiments.js`：`EXP-10`、`EXP-17` 状态 `planned → completed_offline`，reviewNote 写明 M0.1.6-4 工程量级与诚实边界；`tests/governance.test.js` 增加对应状态断言。
+- `harness/scenario-runner.js`：当探针上下文存在 `audit.fok` 时，在 grade 上附加只读 `fokScore/fokBand`，供隐藏集离线校准配对；默认臂无 FOK 审计时字段不出现。
+- `scripts/check-governance.mjs`：里程碑与 mock 版本更新为 `M0.1.6-4`/`0.1.6-4`，运行指纹变为 `R:e05888fa`；`D:76bb6325`、`E(B2.1/S1.4)`、`L1.0`、`K1.0` 与 12 profiles 不变。
+- `eval/LOCKFILE.sha256`：因 `harness/scenario-runner.js` 与 `src/governance/experiments.js` 变更按流程重签，仍覆盖 38 文件。
+- 新增 `scripts/run-acceptance-m0-1-6-4.js`：固定虚拟时间 `2027-01-01T00:00:00.000Z`、fetch 守卫、产出 `eval/reports/m0-1-6-4-acceptance.json/.md`；检查锁、隐藏 FOK 校准可复现、弃答阈值、dual-view 侧抑制只读/约束保护/opt-in 边界、事件字段旧账本兼容与确定性重放、默认自检回归与零网络，共 10 项。
+- 新增 `tests/m0164-convergence.test.js`（5 用例）：字段默认值/校验与旧账本字节/重放哈希兼容；FOK 手算 ECE/Brier/弃答收益；侧抑制重复/保护/近邻降权/输入只读；online write-side legacy/full 边界；runtime 扩展字段透传与重放。新增 `docs/24-m0164-acceptance.md`，同步 `docs/18`、`docs/21`、`PLAN.md`、`README.md`。
+
+### 验证（mock/offline，仅工程事实）
+
+- `npm test`：33 个测试文件、172 个用例全过。
+- `npm run governance:check`：12 profiles、30 EXP（completed 2、completed_offline 11、deferred 7、dropped 7、planned 3）、八池不相交；`manifest L1.0 | D:76bb6325 | K1.0 | E(B2.1/S1.4) | R:e05888fa`。
+- `node scripts/run-acceptance-m0-1-6-4.js`：10/10 通过，`fetchAttempts=0`；隐藏 FOK ECE `0.2896`、Brier `0.1817`、阈值 `0.6667`、覆盖 `0.1429`、过度弃答 `0.5`、弃答收益 `72`、重复签名 `cb11a5a2498ef56c`；dual-view 派生候选 3 实例 20 候选，legacy/full 保留 20、full 受抑 9、排名变化 8、保护红线 2/2、查询只读全过；旧形状账本读取与字节不变通过；默认 `selfcheck:mock` 68/516/7588/29、`Neuro-Exp` 1004/1044。
+- 诚实限制：FOK 未校准良好（ECE 偏高、覆盖仅 8/56、过度弃答 50%），弃答收益依赖成本矩阵，不能外推；侧抑制未做多信号权重消融与 Top-K 新头对头，dual-view 实际候选无完全重复项，完整重复抑制由微夹具与单测覆盖；`E` 未升版，mock/离线结果不构成机制效力或 Gate 0.1 通过证明。
+
 ## [M0.1.6-3] - 2026-12-31
 
 - 阶段状态：止血与验收底座落地（本地提交、未打 Git 标签、未推送远端）。全部为确定性 mock/offline 工程验证，默认主干行为零变化，新能力均为 opt-in 实验臂或本地校验脚本，不构成机制效力或 Gate 0.1 通过证明。

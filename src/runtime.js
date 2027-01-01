@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ContractValidationError } from './errors.js';
 import { createClock } from './clock.js';
 import { deepCloneFrozen, sha256Hex, sortStringsUtf8, stableStringify, utf8Compare } from './schema/canonical.js';
-import { SIGNAL_SOURCES, TRUST_TIERS, EVENT_KINDS } from './schema/event.js';
+import { SIGNAL_SOURCES, TRUST_TIERS, EVENT_KINDS, EVENT_EXTENSION_FIELDS } from './schema/event.js';
 import { matchesDerivedPrefix } from './schema/journal.js';
 import { createPrivacyGate } from './security/privacy-gate.js';
 import { EventLog } from './store/event-log.js';
@@ -31,7 +31,8 @@ const PUSH_TURN_KEYS = new Set([
   'trustTier', 'cognitive_mode', 'oracle_cognitive_mode', 'encoding_gain', 'indicatesFailure',
   'sparseKeys', 'supersedesIds', 'provenance', 'derivedFrom', 'parentIds', 'toolCallId',
   'sourceTurn', 'anchor', 'occurred_sim_time', 'validFrom', 'simTime', 'failure',
-  'env_tags', 'setGoal', 'redline', 'role', 'scope'
+  'env_tags', 'setGoal', 'redline', 'role', 'scope',
+  ...EVENT_EXTENSION_FIELDS
 ]);
 
 const TOOL_RESULT_KEYS = new Set([
@@ -438,6 +439,9 @@ export class MemoryRuntime {
     if (input.occurred_sim_time !== undefined && input.occurred_sim_time !== null) draft.occurred_sim_time = input.occurred_sim_time;
     if (input.validFrom !== undefined && input.validFrom !== null) draft.validFrom = input.validFrom;
     if (input.anchor !== undefined) draft.anchor = input.anchor;
+    for (const field of EVENT_EXTENSION_FIELDS) {
+      if (input[field] !== undefined) draft[field] = input[field];
+    }
 
     if (kind === 'failure_episode') {
       if (input.failure !== undefined) {

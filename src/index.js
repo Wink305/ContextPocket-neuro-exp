@@ -26,6 +26,10 @@ export {
   SIGNAL_SOURCES,
   COGNITIVE_MODES,
   EVENT_KINDS,
+  ACTOR_ROLES,
+  EVENT_VISIBILITIES,
+  CONSENT_DOMAINS,
+  EVENT_EXTENSION_FIELDS,
   normalizeEventDraft,
   assertMemoryEvent,
   computeEventId
@@ -331,6 +335,23 @@ export {
   ONLINE_WRITE_SIDE_SCHEMA,
   applyOnlineWriteSideToRecall
 } from './experimental/online-write-side.js';
+
+export {
+  FOK_CALIBRATION_SCHEMA,
+  FOK_CALIBRATION_REPORT_SCHEMA,
+  FOK_ABSTENTION_POLICY,
+  computeFokCalibration,
+  resolveFokAbstentionThreshold,
+  computeFokAbstention,
+  evaluateFokCalibration
+} from './workspace/fok.js';
+export {
+  LATERAL_INHIBITION_SCHEMA,
+  LATERAL_INHIBITION_DEFAULTS,
+  isConstraintProtected,
+  computeLateralSimilarity,
+  arbitrateLateralInhibition
+} from './experimental/lateral-inhibition.js';
 
 export {
   VECTOR_PROVIDER_SCHEMA,

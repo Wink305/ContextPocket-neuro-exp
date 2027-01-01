@@ -28,7 +28,7 @@ flowchart LR
   S5 --> S6
 ```
 
-图例：实线主链路在 0.1 默认主干中部分存在；`ENC` 与 `S6` 当前只以离线 opt-in 资产运行；M0.1.6-3 起 `语境对齐`（`Exp-EncodingSpecificity`）、`桥接激活扩散`（`Exp-StructuralBridge`）与查询时 `侧抑制`（`Exp-OnlineWriteSide` 的 MMR 去重）已接入 **opt-in 实验臂**，但**仍不在默认在线路径**；默认主干行为零变化。该图是工程回路图，不是脑区连接图。
+图例：实线主链路在 0.1 默认主干中部分存在；`ENC` 与 `S6` 当前只以离线 opt-in 资产运行；M0.1.6-3 起 `语境对齐`（`Exp-EncodingSpecificity`）、`桥接激活扩散`（`Exp-StructuralBridge`）与查询时 `侧抑制`（`Exp-OnlineWriteSide` 的 MMR 去重）已接入 **opt-in 实验臂**；M0.1.6-4 起完整 `LateralInhibitionArbiter`（显式 `lateralInhibitionEnabled:true`）与 FOK 校准/弃答评估器为 `completed_offline`；以上均**仍不在默认在线路径**，默认主干行为零变化。该图是工程回路图，不是脑区连接图。
 
 ## 3. 已落地与已计划的仿脑机制
 
@@ -39,7 +39,7 @@ flowchart LR
 | 工作记忆 / 认知控制 | `compileFrame`、`BudgetProfile`、`PinnedVariables`、感觉缓冲保底、`GoalTracker`、`EffortRouter` `auto` v2 | 确定性硬预算编译与目标分域已在线；`EffortRouter` 是关键词/短句启发式，不是学习型前额叶模型；L0 纯内存 `MemTable` 只在离线 LSM 资产中存在 |
 | 情景记忆的快速绑定与只追加保存 | `memory-event/v1` 追加账本、sha256 前缀哈希链、`DerivedStore` 重放 | 账本与重放是在线工程事实；把“只追加、不篡改原件”类比为海马体式快速绑定是功能类比，不是生物机制证明 |
 | 线索依赖性提取（含弱线索倒溯） | S3 召回漏斗（三重作用域硬过滤 → 稀疏键 → BM25 → 生命周期折叠 → 时间窗/锚点漂移 → 排序）、`RetroPromoter` | 默认在线；倒溯只依赖显式稀疏键重合或结构化失败信号，`S3 hard` 零键重合子集 `0/8`，不是语义联想或真实海马回放 |
-| 元记忆 / 知晓感（FOK） | 只读 FOK 信号、`<metamemory>`、`<uncertainty_disclosure>`（自适应预算预研 `EXP-02`） | 元记忆统计与冲突披露在线只读；`fokEnabled` 自适应预算默认 `false`，仅 `Neuro-FOK` opt-in；ECE/Brier 校准与弃答收益 `EXP-10` 在 M0.1.6-4 才计划 |
+| 元记忆 / 知晓感（FOK） | 只读 FOK 信号、`<metamemory>`、`<uncertainty_disclosure>`（自适应预算预研 `EXP-02`）；离线校准/弃答评估器（`EXP-10`，M0.1.6-4） | 元记忆统计与冲突披露在线只读；`fokEnabled` 自适应预算默认 `false`，仅 `Neuro-FOK` opt-in；`EXP-10` 仅 `completed_offline` 评估器（ECE/Brier + 成本矩阵弃答收益），未接入默认主干或在线弃答门控；隐藏集 mock 校准显示 ECE `0.2896`、过度弃答 `0.5`，不是已校准好的证明 |
 | 记忆更新与冲突处理 | `SUPERSEDES`、`derived_from` 脏标记多跳传播、来源漂移只读标注 | 在线生效，保证旧结论退场且不原地改写账本；这不等于完整的“再巩固”，真正的再巩固索引仍为 deferred |
 
 ### 3.2 已完成离线基线、仅 opt-in 的部分
@@ -52,6 +52,8 @@ flowchart LR
 | 时空语境编码（时间/空间上下文类比） | `SpacetimeGridEncoder`（`EXP-13`） | `completed_offline`；生成多尺度逻辑时间格与坐标，是确定性逻辑时钟编码，不是生物时间细胞仿真 |
 | 习惯化 / 敏感化 | `HabituationSensitizationFilter`（`EXP-13`） | `completed_offline`；重复项折叠保留 `count/firstRef/lastRef`，红线/失败/覆盖信号敏感化不折叠；未接入默认写入 |
 | 在线写侧与来源血缘（opt-in 查询投影） | `Exp-OnlineWriteSide`：`applyOnlineWriteSideToRecall` + `compileFrame`（`SourceTag`、写侧增益注记、习惯化 fold 元数据、查询时 MMR 去重、折叠展开） | `completed_offline`（M0.1.6-3）；仅 opt-in 实验臂，三旗标默认 `false`；查询时只读投影、零写回，硬卸载后账本/派生/重算哈希与从未安装一致；默认路径无新增字段 |
+| 侧抑制 / 提取竞争仲裁 | `LateralInhibitionArbiter`（`EXP-17`，完整 MMR） | `completed_offline`（M0.1.6-4）；需显式 `lateralInhibitionEnabled:true`，当次查询瞬时、零写回；含多信号相似度、阈值化抑制、红线与 `USER_VERIFIED` 约束保护；legacy MMR 默认行为不变，未接入默认主干，未证明紧预算收益 |
+| FOK 校准与弃答收益 | `evaluateFokCalibration`（`EXP-10`） | `completed_offline`（M0.1.6-4）；只读离线校准曲线（ECE/Brier）、成本矩阵阈值 `0.6667` 与弃答收益；隐藏 Structural-Hard 56 样本可复现，但 ECE `0.2896`、覆盖 `8/56`、过度弃答 `0.5`，仅工程量级，不接入在线决策 |
 | 编码特异性（语境依赖提取） | `EncodingSpecificityMatcher`（`EXP-15`） | `completed_offline`（M0.1.6-3）；仅 `Exp-EncodingSpecificity` opt-in 且仅 Structural-Hard（受控结构槽位 + 逻辑小时桶）；公开 Semantic-Hard `post_failure` 0/40，不承诺语义能力 |
 | 模式补全 / 联想桥接 | `PatternCompleter`（`EXP-09`） | `completed_offline`（M0.1.6-3）；仅 `Exp-StructuralBridge` opt-in 且仅 Structural-Hard（两跳 L2 桥接 + 打乱签名安慰剂）；不代表默认在线可用或真实语义联想 |
 | 工作记忆 / 情景记忆 / 语义图式的分层物化 | LSM 四层：L0 `MemTable`、L1 情景块、L2 桥接与折叠摘要、L3 图式脚手架（`EXP-07`） | `completed_offline`；L2/L3 仅最小脚手架（L3 含最小图式与轻量依赖依据）；完整 ATMS 真值网、多视角水位、完整程序性微技能未实现；不扩重型 Compaction |
@@ -67,8 +69,6 @@ flowchart LR
 
 | 仿生机制 | 登记项 | 状态 / 里程碑 |
 |---|---|---|
-| 侧抑制 / 提取竞争 | `LateralInhibitionArbiter`（`EXP-17`，完整 MMR） | `planned`，M0.1.6-4；当次查询瞬时、零写回。M0.1.6-3 的 `Exp-OnlineWriteSide` 已含最小查询时 MMR 去重（token Jaccard，保护红线），但不等于完整 `LateralInhibitionArbiter`，也不在默认路径 |
-| FOK 校准与弃答 | `EXP-10`（ECE/Brier + 弃答收益） | `planned`，M0.1.6-4 |
 | 熟悉感 / 回忆双轨 | `FamiliaritySketchProbe`（`EXP-14`） | `deferred`，post-Gate-0.1 |
 | 间隔效应调度 | `SpacingPriorityScheduler`（`EXP-18`） | `deferred`，post-Gate-0.1；S6 目前只有最小确定性调度助手，不是完整调度器 |
 | 重构性回忆 | `ReconstructiveMemoryAssembler`（`EXP-19`） | `deferred`，0.2 |
@@ -102,6 +102,6 @@ flowchart LR
 
 ## 5. 与后续规划的关系
 
-- **0.1.x 主线**：M0.1.6-3（止血与验收底座：B3 强基线、安慰剂、隐藏集锁、变异测试、S3 Structural-Hard、`write-side` 与 `SourceTag` 在线 opt-in）已完成离线工程验收并记录于 `docs/22-m0163-acceptance.md`；下一步为 M0.1.6-4（FOK 校准 + 完整 MMR 侧抑制 + 多 Agent 事件字段预留）、M0.1.7 真实 LLM 评测与 M0.1.8 条件补强。
+- **0.1.x 主线**：M0.1.6-3（止血与验收底座）已完成离线工程验收并记录于 `docs/22-m0163-acceptance.md`；M0.1.6-4（FOK 校准评估器 + 显式 opt-in 完整 MMR 侧抑制 + 多 Agent/双时间事件字段预留）已完成离线工程验收并记录于 `docs/24-m0164-acceptance.md`；下一步为 M0.1.7 第一轮真实 LLM 评测（Gate 0.1 准备）与 M0.1.8 条件补强。
 - **Gate 0.1 前不新增仿生模块**：当前缺的不是更多脑区名词，而是真实评测与反塑料验收；若想增加新的仿人脑能力，先等真实 Top 失败类型出来，再按 `EXP-11`～`EXP-22` 中与失败类型匹配的条目择一解冻，不重新发明新模块。
 - **后续若要加强“仿人脑”可见性**：只做文档与口径的显式化（本文件、`PLAN.md` 第 1/2 节、`README.md` 索引），不修改运行时、不改变默认臂、不重开已删除的 `EXP-25`～`EXP-30`。

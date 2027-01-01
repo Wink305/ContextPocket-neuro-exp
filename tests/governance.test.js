@@ -191,6 +191,8 @@ test('experiment registry records hypothesis, metrics and stop condition for eve
   assert.equal(EXPERIMENT_REGISTRY['EXP-30'].status, 'dropped');
   assert.equal(getExperiment('EXP-09').status, 'completed_offline');
   assert.equal(getExperiment('EXP-15').status, 'completed_offline');
+  assert.equal(getExperiment('EXP-10').status, 'completed_offline');
+  assert.equal(getExperiment('EXP-17').status, 'completed_offline');
   assert.equal(getExperiment('EXP-21').status, 'dropped');
   assert.ok(getExperiment('EXP-03').armIds.includes('Exp-OpenEffect'));
   assert.throws(() => getExperiment('EXP-99'), /unknown experiment id/);

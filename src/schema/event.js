@@ -8,6 +8,13 @@ export const COGNITIVE_MODES = Object.freeze(['M0_REFLEX', 'M1_ROUTINE', 'M2_DEE
 export const EVENT_KINDS = Object.freeze(['episode', 'claim', 'failure_episode', 'redline', 'assistant_note', 'tool_result']);
 export const FAILURE_SOURCE_KINDS = Object.freeze(['exit_code', 'test_runner', 'user_instruction']);
 export const ANCHOR_KINDS = Object.freeze(['none', 'external_current', 'external_versioned', 'episodic']);
+export const ACTOR_ROLES = Object.freeze(['user', 'lead_agent', 'sub_agent', 'reviewer', 'system']);
+export const EVENT_VISIBILITIES = Object.freeze(['private_agent', 'task_lease', 'team_shared']);
+export const CONSENT_DOMAINS = Object.freeze(['local_only', 'repo_team', 'redacted_export']);
+export const EVENT_EXTENSION_FIELDS = Object.freeze([
+  'actorId', 'actorRole', 'sessionId', 'parentSessionId', 'visibility', 'leaseId',
+  'causalParents', 'consentDomain', 'eventTime', 'ingestTime'
+]);
 
 const ISO_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
@@ -15,7 +22,8 @@ const DRAFT_FIELDS = new Set([
   'schema', 'kind', 'content', 'branch_id', 'perspective_id', 'scope',
   'trustTier', 'signal_source', 'cognitive_mode', 'encoding_gain',
   'recorded_sim_time', 'occurred_sim_time', 'validFrom', 'validTo',
-  'sparseKeys', 'supersedesIds', 'provenance', 'anchor', 'failure'
+  'sparseKeys', 'supersedesIds', 'provenance', 'anchor', 'failure',
+  ...EVENT_EXTENSION_FIELDS
 ]);
 
 const FULL_EVENT_FIELDS = new Set([...DRAFT_FIELDS, 'id', 'seq']);
@@ -87,9 +95,10 @@ export function computeEventId({ seq, branch_id, perspective_id, content, record
  * Validate and fill defaults for a memory-event/v1 draft.
  * Drafts must not carry caller-assigned id or seq. Returns a new canonical object.
  */
-export function normalizeEventDraft(input) {
+export function normalizeEventDraft(input, { previousEventId = null } = {}) {
   assertPlainObject(input, 'event draft');
   assertKnownKeys(input, DRAFT_FIELDS, 'event draft');
+  if (previousEventId !== null) assertNonEmptyString(previousEventId, 'previousEventId');
 
   const schema = input.schema === undefined ? EVENT_SCHEMA : input.schema;
   if (schema !== EVENT_SCHEMA) {
@@ -243,6 +252,40 @@ export function normalizeEventDraft(input) {
     throw new ContractValidationError("failure must be null unless kind is 'failure_episode'");
   }
 
+  const actorId = input.actorId === undefined ? 'default_agent' : input.actorId;
+  assertNonEmptyString(actorId, 'actorId');
+  const actorRole = input.actorRole === undefined ? 'lead_agent' : input.actorRole;
+  if (!ACTOR_ROLES.includes(actorRole)) {
+    throw new ContractValidationError(`actorRole must be one of ${ACTOR_ROLES.join(', ')}`);
+  }
+  const sessionId = input.sessionId === undefined ? 's_0' : input.sessionId;
+  assertNonEmptyString(sessionId, 'sessionId');
+  let parentSessionId = null;
+  if (input.parentSessionId !== undefined && input.parentSessionId !== null) {
+    assertNonEmptyString(input.parentSessionId, 'parentSessionId');
+    parentSessionId = input.parentSessionId;
+  }
+  const visibility = input.visibility === undefined ? 'team_shared' : input.visibility;
+  if (!EVENT_VISIBILITIES.includes(visibility)) {
+    throw new ContractValidationError(`visibility must be one of ${EVENT_VISIBILITIES.join(', ')}`);
+  }
+  let leaseId = null;
+  if (input.leaseId !== undefined && input.leaseId !== null) {
+    assertNonEmptyString(input.leaseId, 'leaseId');
+    leaseId = input.leaseId;
+  }
+  const causalParents = input.causalParents === undefined
+    ? (previousEventId === null ? [] : [previousEventId])
+    : stringArraySorted(input.causalParents, 'causalParents');
+  const consentDomain = input.consentDomain === undefined ? 'local_only' : input.consentDomain;
+  if (!CONSENT_DOMAINS.includes(consentDomain)) {
+    throw new ContractValidationError(`consentDomain must be one of ${CONSENT_DOMAINS.join(', ')}`);
+  }
+  const eventTime = input.eventTime === undefined
+    ? (occurred_sim_time === null ? recorded_sim_time : occurred_sim_time)
+    : normalizeIso(input.eventTime, 'eventTime');
+  const ingestTime = input.ingestTime === undefined ? recorded_sim_time : normalizeIso(input.ingestTime, 'ingestTime');
+
   const draft = {
     schema,
     kind,
@@ -262,7 +305,17 @@ export function normalizeEventDraft(input) {
     supersedesIds,
     provenance,
     anchor,
-    failure
+    failure,
+    actorId,
+    actorRole,
+    sessionId,
+    parentSessionId,
+    visibility,
+    leaseId,
+    causalParents,
+    consentDomain,
+    eventTime,
+    ingestTime
   };
   assertFiniteNumbers(draft);
   return draft;

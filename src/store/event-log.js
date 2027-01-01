@@ -107,6 +107,7 @@ export class EventLog {
     const existing = fs.existsSync(this.filePath) ? fs.readFileSync(this.filePath) : Buffer.alloc(0);
     const { events } = parseAndVerifyBuffer(existing);
     this.lastSeq = events.length;
+    this.lastEventId = events.length > 0 ? events[events.length - 1].id : null;
     this.fd = fs.openSync(this.filePath, 'a');
     this.closed = false;
   }
@@ -119,7 +120,7 @@ export class EventLog {
 
   append(draft) {
     this._assertOpen();
-    const normalized = normalizeEventDraft(draft);
+    const normalized = normalizeEventDraft(draft, { previousEventId: this.lastEventId });
     const seq = this.lastSeq + 1;
     const id = computeEventId({
       seq,
@@ -137,6 +138,7 @@ export class EventLog {
     }
     fs.fsyncSync(this.fd);
     this.lastSeq = seq;
+    this.lastEventId = id;
     return deepCloneFrozen(fullEvent);
   }
 
@@ -187,6 +189,7 @@ export class EventLog {
     this._assertOpen();
     const events = readVerifiedEvents(this.filePath);
     this.lastSeq = events.length;
+    this.lastEventId = events.length > 0 ? events[events.length - 1].id : null;
     return true;
   }
 

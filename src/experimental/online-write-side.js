@@ -6,6 +6,7 @@ import { deepCloneFrozen, utf8Compare } from '../schema/canonical.js';
 import { runWriteSidePipeline } from './write-side.js';
 import { ledgerEventSourceTag } from './source-tag.js';
 import { tokenize } from '../store/bm25.js';
+import { arbitrateLateralInhibition, LATERAL_INHIBITION_DEFAULTS } from './lateral-inhibition.js';
 
 export const ONLINE_WRITE_SIDE_SCHEMA = 'online-write-side/v1';
 
@@ -36,7 +37,9 @@ export function applyOnlineWriteSideToRecall(recallResult, {
   config = {},
   mmrEnabled = true,
   mmrLambda = 0.7,
-  mmrDuplicateThreshold = 0.9
+  mmrDuplicateThreshold = 0.9,
+  lateralInhibitionEnabled = false,
+  mmrInhibitThreshold = LATERAL_INHIBITION_DEFAULTS.inhibitThreshold
 } = {}) {
   if (!recallResult || !Array.isArray(recallResult.candidates)) {
     throw new ContractValidationError('recallResult with candidates is required');
@@ -47,6 +50,12 @@ export function applyOnlineWriteSideToRecall(recallResult, {
   }
   if (typeof mmrDuplicateThreshold !== 'number' || !Number.isFinite(mmrDuplicateThreshold) || mmrDuplicateThreshold < 0 || mmrDuplicateThreshold > 1) {
     throw new ContractValidationError('mmrDuplicateThreshold must be in [0, 1]');
+  }
+  if (typeof lateralInhibitionEnabled !== 'boolean') {
+    throw new ContractValidationError('lateralInhibitionEnabled must be a boolean');
+  }
+  if (typeof mmrInhibitThreshold !== 'number' || !Number.isFinite(mmrInhibitThreshold) || mmrInhibitThreshold < 0 || mmrInhibitThreshold > mmrDuplicateThreshold) {
+    throw new ContractValidationError('mmrInhibitThreshold must be in [0, mmrDuplicateThreshold]');
   }
 
   const pipeline = events.length > 0 ? runWriteSidePipeline({ events, config }) : null;
@@ -87,50 +96,77 @@ export function applyOnlineWriteSideToRecall(recallResult, {
 
   const selected = [];
   const suppressed = [];
-  const remaining = [...annotated];
-  while (remaining.length > 0) {
-    let bestAt = 0;
-    let bestObjective = -Infinity;
-    let bestMaxSim = 0;
-    let bestNearestId = null;
-    for (let i = 0; i < remaining.length; i += 1) {
-      const item = remaining[i];
-      let maxSim = 0;
-      let nearestId = null;
-      for (const sel of selected) {
-        const sim = jaccard(item.tokens, sel.tokens);
-        if (sim > maxSim || (sim === maxSim && nearestId === null && sim > 0)) {
-          maxSim = sim;
-          nearestId = sel.c.eventId;
+  let lateralStats = null;
+  if (mmrEnabled && lateralInhibitionEnabled) {
+    const arbitrated = arbitrateLateralInhibition(annotated.map((x) => x.c), {
+      lambda: mmrLambda,
+      inhibitThreshold: mmrInhibitThreshold,
+      duplicateThreshold: mmrDuplicateThreshold
+    });
+    for (const c of arbitrated.selected) {
+      selected.push({
+        c: {
+          ...c,
+          mmrRank: c.lateralRank,
+          mmrScore: c.lateralScore,
+          mmrMaxSimilarity: c.lateralMaxSimilarity
         }
+      });
+    }
+    for (const c of arbitrated.suppressed) {
+      suppressed.push({
+        ...c,
+        mmrDuplicateOf: c.lateralDuplicateOf,
+        mmrMaxSimilarity: c.lateralMaxSimilarity
+      });
+    }
+    lateralStats = arbitrated.stats;
+  } else {
+    const remaining = [...annotated];
+    while (remaining.length > 0) {
+      let bestAt = 0;
+      let bestObjective = -Infinity;
+      let bestMaxSim = 0;
+      let bestNearestId = null;
+      for (let i = 0; i < remaining.length; i += 1) {
+        const item = remaining[i];
+        let maxSim = 0;
+        let nearestId = null;
+        for (const sel of selected) {
+          const sim = jaccard(item.tokens, sel.tokens);
+          if (sim > maxSim || (sim === maxSim && nearestId === null && sim > 0)) {
+            maxSim = sim;
+            nearestId = sel.c.eventId;
+          }
+        }
+        const score = Number.isFinite(item.origScore) ? Math.max(0, Math.min(1, item.origScore)) : 0;
+        const objective = mmrEnabled ? (mmrLambda * score - (1 - mmrLambda) * maxSim) : score;
+        const better = objective > bestObjective ||
+          (objective === bestObjective && (
+            (item.origScore > remaining[bestAt].origScore) ||
+            (item.origScore === remaining[bestAt].origScore &&
+              ((item.c.seq ?? Number.MAX_SAFE_INTEGER) < (remaining[bestAt].c.seq ?? Number.MAX_SAFE_INTEGER)) ||
+              (item.c.seq === remaining[bestAt].c.seq && utf8Compare(item.c.eventId, remaining[bestAt].c.eventId) < 0))
+          ));
+        if (bestAt === 0 && i === 0) { bestObjective = objective; bestMaxSim = maxSim; bestNearestId = nearestId; bestAt = 0; continue; }
+        if (better) { bestObjective = objective; bestMaxSim = maxSim; bestNearestId = nearestId; bestAt = i; }
       }
-      const score = Number.isFinite(item.origScore) ? Math.max(0, Math.min(1, item.origScore)) : 0;
-      const objective = mmrEnabled ? (mmrLambda * score - (1 - mmrLambda) * maxSim) : score;
-      const better = objective > bestObjective ||
-        (objective === bestObjective && (
-          (item.origScore > remaining[bestAt].origScore) ||
-          (item.origScore === remaining[bestAt].origScore &&
-            ((item.c.seq ?? Number.MAX_SAFE_INTEGER) < (remaining[bestAt].c.seq ?? Number.MAX_SAFE_INTEGER)) ||
-            (item.c.seq === remaining[bestAt].c.seq && utf8Compare(item.c.eventId, remaining[bestAt].c.eventId) < 0))
-        ));
-      if (bestAt === 0 && i === 0) { bestObjective = objective; bestMaxSim = maxSim; bestNearestId = nearestId; bestAt = 0; continue; }
-      if (better) { bestObjective = objective; bestMaxSim = maxSim; bestNearestId = nearestId; bestAt = i; }
+      const picked = remaining.splice(bestAt, 1)[0];
+      if (mmrEnabled && selected.length > 0 && bestMaxSim >= mmrDuplicateThreshold && !isProtectedFromMmr(picked.c)) {
+        suppressed.push({ ...picked.c, mmrDuplicateOf: bestNearestId, mmrMaxSimilarity: round4(bestMaxSim) });
+        continue;
+      }
+      const ranked = {
+        ...picked.c,
+        ...(mmrEnabled ? {
+          mmrRank: selected.length,
+          mmrScore: round4(bestObjective),
+          mmrMaxSimilarity: round4(bestMaxSim),
+          score: round4(Math.max(0, Math.min(1, bestObjective)))
+        } : {})
+      };
+      selected.push({ c: ranked, tokens: picked.tokens, origScore: picked.origScore });
     }
-    const picked = remaining.splice(bestAt, 1)[0];
-    if (mmrEnabled && selected.length > 0 && bestMaxSim >= mmrDuplicateThreshold && !isProtectedFromMmr(picked.c)) {
-      suppressed.push({ ...picked.c, mmrDuplicateOf: bestNearestId, mmrMaxSimilarity: round4(bestMaxSim) });
-      continue;
-    }
-    const ranked = {
-      ...picked.c,
-      ...(mmrEnabled ? {
-        mmrRank: selected.length,
-        mmrScore: round4(bestObjective),
-        mmrMaxSimilarity: round4(bestMaxSim),
-        score: round4(Math.max(0, Math.min(1, bestObjective)))
-      } : {})
-    };
-    selected.push({ c: ranked, tokens: picked.tokens, origScore: picked.origScore });
   }
 
   const tagCounts = {};
@@ -153,7 +189,12 @@ export function applyOnlineWriteSideToRecall(recallResult, {
         inputCount: annotated.length,
         outputCount: selected.length,
         suppressedCount: suppressed.length,
-        suppressedEventIds: suppressed.map((x) => x.eventId).sort(utf8Compare)
+        suppressedEventIds: suppressed.map((x) => x.eventId).filter((x) => typeof x === 'string').sort(utf8Compare),
+        ...(lateralStats ? {
+          mode: lateralStats.mode,
+          inhibitThreshold: lateralStats.inhibitThreshold,
+          lateralInhibition: lateralStats
+        } : {})
       }
     }
   };

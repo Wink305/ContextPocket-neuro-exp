@@ -54,6 +54,7 @@
 - **元记忆与倒溯**：只读 FOK（`slot_coverage` 等）与 `<metamemory>`/`<uncertainty_disclosure>` 渲染；`retro-promoter` 弱线索倒溯激活（结构化失败信号或 `USER_VERIFIED` 指令触发，零模型 token）。
 - **评测靶场**：68 个确定性剧本实例（S1×20、S2×20、S3×20=12 standard+8 hard、X1×4、X2×4），虚拟逻辑时钟、5 类公平基线、探针打分与健康度报表；M0.1.6-3 新增 `Baseline-B3`（`BM25+StateTable`，≤150 行）、S3 Structural-Hard 隐藏生成器（`seedBase=33000`，8 个实例）与双签名安慰剂实验臂。
 - **在线写侧 opt-in（M0.1.6-3）**：`applyOnlineWriteSideToRecall` 将已有 `write-side`/`SourceTag` 投影到 `recall` 与 `compileFrame`（`structuralBridgeEnabled` / `encodingSpecificityEnabled` / `onlineWriteSideEnabled` 三旗标默认 `false`；MMR 查询时去重、习惯化折叠元数据与编译期展开），只读、零写回，默认主干零变化。
+- **极简收敛（M0.1.6-4）**：`src/workspace/fok.js` 新增离线 FOK 校准/弃答收益评估器（ECE/Brier、成本矩阵阈值 `0.6667`、覆盖率/过度弃答/弃答收益），`computeFokSignals` 仍不读标签且未接在线门控；`src/experimental/lateral-inhibition.js` 新增 `LateralInhibitionArbiter`（多信号相似度、阈值化抑制、重复抑制、红线与 `USER_VERIFIED` 约束保护、零写回），仅经 `lateralInhibitionEnabled:true` 显式启用，legacy MMR 默认行为不变；`memory-event/v1` 预留 10 个多 Agent/双时间可选字段与确定性默认值，旧账本行可缺省读取且字节/重放哈希不变，仅 schema/持久化预留、未实现权限过滤或团队运行时。
 
 ### 2.2 已完成的预研与治理（全部 opt-in，默认主干不变）
 
@@ -69,16 +70,18 @@
 | M0.1.6-1 | RFC-14 离线 LSM 四层物化 + 内容寻址快照头/原子切换/失效检测 + S6 最小睡眠闭环 + RFC-15 分层 Merkle 指纹 + `SourceTag` 血缘原语；独立 opt-in 模块，`EXP-07` `completed_offline` |
 | M0.1.6-2 | 写入侧 opt-in 基线：`EventBoundarySegmenter`、`PredictionErrorGate`（只调 `encoding_gain`，不阻断落盘）、`PatternSeparator`、`SpacetimeGridEncoder`、`HabituationSensitizationFilter`；接入 opt-in L1/快照物化；`EXP-08`/`EXP-13` `completed_offline` |
 | M0.1.6-3 | 止血与验收底座：B3 ≤150 行强基线、Structure-Hard 隐藏生成器 + 隐藏集锁（38 文件）、5 类×2 变异测试 10/10 捕获；`PatternCompleter`/`EncodingSpecificityMatcher` 两跳 L2 桥接 + 打乱签名安慰剂；在线写侧 opt-in（`SourceTag`/习惯化折叠/MMR 去重/编译展开）；`EXP-09`/`EXP-15` `completed_offline`；验收报告 `docs/22` |
+| M0.1.6-4 | 极简收敛：FOK 校准/弃答收益离线评估器（`EXP-10`）、显式 opt-in 完整 MMR 侧抑制仲裁器（`EXP-17`，legacy 路径不变）、`memory-event/v1` 多 Agent/双时间可选字段预留与确定性默认值；`EXP-10`/`EXP-17` `completed_offline`；验收报告 `docs/24` |
 | 2026-12-31 评审 | 采纳外部红队评审（规划与治理层，未新增运行时模块）：冻结新增仿生模块；删除 `EXP-25`～`30`，取消独立 `EXP-21` 与 `HabitPolicy`/`CounterfactualBranch`/`ControlIntent`；`EXP-11`/`12`/`14`/`16`/`18`/`19`/`22` 延后；`EXP-09`/`15` 限定 Structural-Hard；新增 `docs/17`/`18`/`19` |
 
 ### 2.3 实测基线（mock，仅作工程事实）
 
 - 默认 `selfcheck:mock`：68 实例 / 516 臂 / 7588 探针，29/29 不变量，`fetch` 拦截 0；`Neuro-Exp` 1004/1044；S3 standard 12/12、**hard 0/8**（40 条失败探针集中于零稀疏键重合子集）。
 - `struct:ablation`（独立池）：19/19 不变量；`Exp-OpenEffect` 1044/1044（依赖显式 `key = value` 共现，**不是语义能力**）；`Exp-CueAnchor` 0pp、`Exp-Reconsolidate` 与默认臂一致。
-- `governance:check`：12 profiles、30 EXP（completed 2、completed_offline 9、deferred 7、dropped 7、planned 5）、8 池不相交；`manifest L1.0 | D:76bb6325 | K1.0 | E(B2.1/S1.4) | R:785c8d99`；`npm test` 32 个测试文件 167 用例全过（新增 `tests/m0163-experimental.test.js` 与 `tests/m0163-lock-and-mutation.test.js` 共 12 用例）。
+- `governance:check`：12 profiles、30 EXP（completed 2、completed_offline 11、deferred 7、dropped 7、planned 3）、8 池不相交；`manifest L1.0 | D:76bb6325 | K1.0 | E(B2.1/S1.4) | R:e05888fa`；`npm test` 33 个测试文件 172 用例全过（M0.1.6-4 新增 `tests/m0164-convergence.test.js` 5 用例）。
 - `dualview:ablation`（`dual-view` 独立池，默认 12 实例）：`Neuro-Exp` 134/144（93.1%，S3 hard 2/7×2）；快照诊断 12/12 重放一致、12/12 有效、12/12 账本只读；写侧诊断事件保留 244/244、门控阻断 0、漏记 0、折叠组 22 且首末引用全部匹配、跨语境签名碰撞率 0.25 -> 0（同语境 0.05 -> 0.05，成对离线代理指标）、写侧快照重放/有效/账本只读 12/12；工程不变量 12/12；`fetch` 拦截 0；因不改变在线召回，行为差 0pp。
 - **M0.1.6-3 验收实测（mock/offline 工程事实，详见 `docs/22`）**：`node scripts/run-acceptance-m0-1-6-3.js` 12/12 检查通过；B3 108 行且两次运行签名一致；隐藏集锁 38 文件 verified；变异 10/10 捕获；隐藏 Structural-Hard（seedBase=33000，n=8，56 probes/臂）：`Baseline-B3` 48/56、`Neuro-Exp` 16/56、`Exp-StructuralBridge` 56/56、`Exp-StructuralBridge-Placebo` 16/56、`Exp-EncodingSpecificity` 56/56、`Exp-EncodingSpecificity-Placebo` 16/56（结构/编码臂 vs B3 与 vs 安慰剂均 8 wins/0 losses，`p=0.007813`）；公开 Semantic-Hard 结构臂 `post_failure` 0/40 边界保持；dual-view 紧预算 B=2048：`Exp-OnlineWriteSide` 120/144、promptTokens 323,741 vs `Baseline-B3` 108/144、391,273（比值 0.827404），预算违规与 replay 不一致均 0；硬卸载回归 7 项全相等；默认 `selfcheck:mock` 68 实例/516 臂/7588 探针/29 不变量、`Neuro-Exp` 1004/1044、`fetch` 0。
-- **未实现**：0.1.x 下一步活跃待办为 `EXP-10`/`EXP-17`（M0.1.6-4：FOK 校准 + 完整 MMR 侧抑制 + 事件字段预留）、M0.1.7 Gate 0.1 真实评测与 M0.1.8 条件补强；`EXP-11`/`12`/`14`/`16`/`18`/`19`/`22` 已延后，`EXP-20`/`23`/`24` 留待 0.2/0.3，`EXP-21`/`25`～`30` 已 dropped；`EXP-09`/`15` 的 `completed_offline` 仅指 Structural-Hard opt-in 离线工程基线，`Exp-OnlineWriteSide` 仅含最小查询时 MMR 去重与写侧投影；LSM/S6 与写入侧未接入默认召回/在线写入；真实模型评测未开始。
+- **M0.1.6-4 验收实测（mock/offline 工程事实，详见 `docs/24`）**：`node scripts/run-acceptance-m0-1-6-4.js` 10/10 检查通过、`fetchAttempts=0`；隐藏 Structural-Hard（seedBase=33000，n=8，56 probes）`Neuro-FOK` 校准 ECE `0.2896`、Brier `0.1817`、均值置信 `0.3819`、均值准确 `0.2857`、阈值 `0.6667`、覆盖 `8/56`、已答准确率 `1.0`、过度弃答率 `0.5`、弃答收益 `72`、重复计算签名 `cb11a5a2498ef56c`；dual-view 派生候选 3 实例 20 候选，legacy/full 均保留 20、full 受抑 9、排名变化 8、受保护红线 `2/2`、查询只读全过，合成微夹具顺序 `f1 > f4 > f3` 且 `f2` 被抑制；旧形状账本字节不变、新字段持久化与因果前驱通过；默认 `selfcheck:mock` 68 实例/516 臂/7588 探针/29 不变量、`Neuro-Exp` 1004/1044；隐藏集锁 38 文件 verified。
+- **未实现**：0.1.x 下一步为 M0.1.7 Gate 0.1 真实评测与 M0.1.8 条件补强；`EXP-10`/`17` 的 `completed_offline` 仅指离线校准评估器与显式 opt-in 侧抑制仲裁器，在线弃答门控与默认侧抑制未接入、FOK 隐藏集校准质量未达标（ECE 偏高、过度弃答 50%）、多 Agent/双时间字段仅 schema 预留；`EXP-11`/`12`/`14`/`16`/`18`/`19`/`22` 已延后，`EXP-20`/`23`/`24` 留待 0.2/0.3，`EXP-21`/`25`～`30` 已 dropped；`EXP-09`/`15` 的 `completed_offline` 仅指 Structural-Hard opt-in 离线工程基线，`Exp-OnlineWriteSide` 默认仅含最小查询时 MMR 去重与写侧投影；LSM/S6 与写入侧未接入默认召回/在线写入；真实模型评测未开始。
 
 ### 2.4 2026-12-31 红队评审采纳结论（规划与治理层，未新增运行时模块）
 
@@ -94,10 +97,10 @@
 
 | 认知功能（功能类比） | 已落地（默认在线 / 离线 opt-in） | 尚未实现 / 冻结 |
 |---|---|---|
-| 工作记忆与认知控制 | 默认在线：`compileFrame`、`BudgetProfile`、`PinnedVariables`、感觉缓冲、`GoalTracker`、`EffortRouter` `auto` v2；离线 opt-in：L0 `MemTable` | 学习型前额叶控制未实现；`EffortRouter` 是确定性关键词/短句启发式；FOK 相关工作记忆门控 `WorkingMemoryGate`（`EXP-10`）为 planned M0.1.6-4 |
+| 工作记忆与认知控制 | 默认在线：`compileFrame`、`BudgetProfile`、`PinnedVariables`、感觉缓冲、`GoalTracker`、`EffortRouter` `auto` v2；离线 opt-in：L0 `MemTable` | 学习型前额叶控制未实现；`EffortRouter` 是确定性关键词/短句启发式；`EXP-10` 已落地离线 FOK 校准/弃答评估器，但未接入工作记忆门控或默认主干 |
 | 情景记忆与编码 | 默认在线：`memory-event/v1` 追加账本、`DerivedStore` 重放、`SUPERSEDES` 更新；离线 opt-in：`EventBoundarySegmenter`、`PredictionErrorGate`（只调 `encoding_gain`）、`PatternSeparator`、`SpacetimeGridEncoder`、`HabituationSensitizationFilter`（`EXP-08`/`13` `completed_offline`）；M0.1.6-3 起 `Exp-OnlineWriteSide` 将 `SourceTag`、写侧增益注记与习惯化折叠接入查询投影与工作台编译（opt-in，非默认） | 写侧五模块未接入默认在线写入；在线写侧仅实验臂查询投影且默认关闭；没有神经元级或自由文本情景抽取 |
 | 睡眠巩固与系统巩固 | 离线 opt-in：LSM 四层物化、S6 最小睡眠闭环（NREM 折叠→REM 桥接→正向资格迹归因→快照原子切换）、`SourceTag` 血缘（`EXP-07` `completed_offline`） | 完整间隔调度 `EXP-18`、资格迹/再巩固索引 `EXP-11`、重构性回忆 `EXP-19` 为 `deferred`；完整睡眠/节律 `EXP-25`/`26` 已 `dropped`；S6 未接入默认在线 |
-| 提取、元记忆与来源监控 | 默认在线：S3 召回漏斗、`RetroPromoter` 弱线索倒溯、只读 FOK/`<metamemory>`/`<uncertainty_disclosure>`；离线 opt-in：`ContextCueAnchor`、`Exp-Reconsolidate` 建议层；M0.1.6-3 起 `Exp-EncodingSpecificity`（`EXP-15`）与 `Exp-StructuralBridge`（`EXP-09`）仅 Structural-Hard 两跳 L2 桥接 + 打乱签名安慰剂 | `EXP-10` FOK 校准与 `EXP-17` 完整 MMR 侧抑制 planned M0.1.6-4（`Exp-OnlineWriteSide` 仅含最小查询时 MMR 去重）；熟悉感双轨 `EXP-14`、完整来源监控 `EXP-16` deferred；程序性记忆 `EXP-20` 0.2；多 Agent/社会认知运行时冻结至 0.2 |
+| 提取、元记忆与来源监控 | 默认在线：S3 召回漏斗、`RetroPromoter` 弱线索倒溯、只读 FOK/`<metamemory>`/`<uncertainty_disclosure>`；离线 opt-in：`ContextCueAnchor`、`Exp-Reconsolidate` 建议层；M0.1.6-3 起 `Exp-EncodingSpecificity`（`EXP-15`）与 `Exp-StructuralBridge`（`EXP-09`）仅 Structural-Hard 两跳 L2 桥接 + 打乱签名安慰剂；M0.1.6-4 新增离线 FOK 校准评估器（`EXP-10`）与显式 opt-in `LateralInhibitionArbiter`（`EXP-17`） | `EXP-10`/`17` 仅 `completed_offline`：FOK 校准未接默认门控（隐藏集 ECE `0.2896`、过度弃答 `0.5`），完整侧抑制默认关闭且未证明紧预算收益（`Exp-OnlineWriteSide` 默认仅含 legacy MMR 去重）；熟悉感双轨 `EXP-14`、完整来源监控 `EXP-16` deferred；程序性记忆 `EXP-20` 0.2；多 Agent/社会认知运行时冻结至 0.2（`memory-event/v1` 仅字段预留） |
 
 **不是仿生**：账本哈希链、`DerivedStore` 重放、分层 Merkle、`L/D/K/E` 治理、`profiles`、`PrivacyGate`、`TrustTier`、CLI 与宿主适配器都是工程底座；它们保证仿生回路可审计、可重放、可硬卸载，但不算“仿脑结构”。所有 mock/离线结果只证明工程接线与不变量，不证明仿生机制有效。
 
@@ -264,7 +267,7 @@ stateDiagram-v2
 
 - **熟悉感快轨（`FamiliaritySketchProbe`）**：O(1) 草图探针（Bloom/Count-Min），只输出"见过程度"标量与 `GateDecision`；识别舌尖效应（高熟悉低回忆 → 放大扩散）与零熟悉（抑制强行拼凑）。
 - **回忆慢轨**：倒排 + 编码特异性语境对齐（`EncodingSpecificityMatcher`，与 `PatternSeparator` 闭环）+ 离线桥接图两跳确定性激活扩散（`PatternCompleter`）+ 来源校验。
-- **侧抑制（`LateralInhibitionArbiter`）**：当次查询瞬时冗余抑制（MMR 思想），零持久写回。
+- **侧抑制（`LateralInhibitionArbiter`）**：当次查询瞬时冗余抑制（MMR 思想），零持久写回；M0.1.6-4 已落地显式 opt-in 的阈值化多信号仲裁（红线/`USER_VERIFIED` 约束保护），legacy MMR 默认路径不变。
 - **S3 hard 破冰策略**：编码特异性 + 离线抽象桥接"双轮"，配合双轨门控；不引入在线语义向量主链路，`vectorProvider` 保持 `null` 默认。
 
 一次在线查询的"双轨召回 + 工程开关 + 侧抑制 + 出口断言"协作时序（2026-12-31 评审后）：
@@ -310,7 +313,7 @@ DA 不再作为在线调质状态；S5 正向反馈只作为 S6 调度候选权�
 
 ### 3.8 十大子系统联邦与硬协议
 
-0.1.x 活跃子集：I 时空编码与写入侧（已完成离线基线）、II 双轨召回与语境对齐（仅结构件，FOK 校准与 MMR 在 M0.1.6-4）、III 来源/真值/授权（现有 SourceTag 与硬隔离；权限矩阵与 `docs/19` 屏幕观测边界保留，完整免疫延后）、IV LSM/S6（仅既有离线资产，不扩重型 Compaction）。V 程序性技能、VI 社会认知、VII 元认知与空间索引、VIII 稳态与节律、IX 类比迁移与自传体自我、X 元治理与架构自省在 0.1.x 均冻结或删除（见 2.4/4/6），不占主线资源。
+0.1.x 活跃子集：I 时空编码与写入侧（已完成离线基线）、II 双轨召回与语境对齐（仅结构件；FOK 校准/弃答评估器与显式 opt-in MMR 侧抑制已在 M0.1.6-4 离线落地）、III 来源/真值/授权（现有 SourceTag 与硬隔离；权限矩阵与 `docs/19` 屏幕观测边界保留，完整免疫延后）、IV LSM/S6（仅既有离线资产，不扩重型 Compaction）。V 程序性技能、VI 社会认知、VII 元认知与空间索引、VIII 稳态与节律、IX 类比迁移与自传体自我、X 元治理与架构自省在 0.1.x 均冻结或删除（见 2.4/4/6），不占主线资源。
 
 硬协议：
 1. **单向因果时钟锁**：启动期静态检环，物理锁死 S3/S4 → S1/S2 回流。
@@ -427,10 +430,10 @@ mindmap
       安慰剂对照 / 隐藏集锁（38 文件）/ 变异测试 10/10
       S3 Structural-Hard 两跳 L2 桥接与编码特异性（opt-in）
       Exp-OnlineWriteSide 查询投影（SourceTag / fold / MMR）
-    0.1.x M0.1.6-4（极简收敛）
-      FOK 校准（ECE/Brier + 弃答收益）
-      MMR 瞬时侧抑制
-      memory-event 多 Agent/双时间预留字段
+    0.1.x M0.1.6-4（已完成，极简收敛）
+      FOK 校准评估器（ECE/Brier + 弃答收益，离线）
+      LateralInhibitionArbiter（显式 opt-in，零写回）
+      memory-event 多 Agent/双时间可选字段预留
     Gate 0.1 后定向补强
       ATMS / 再巩固 / 归档（按真实 Top-2 失败）
     0.2 方向（冻结至 Gate 0.1）
@@ -452,12 +455,12 @@ mindmap
 | 子系统 / 方向 | 模块（EXP） | 当前状态（0.1.x） |
 |---|---|---|
 | I 时空编码与写入侧 | `PredictionErrorGate`(08)、`EventBoundarySegmenter`(08)、`PatternSeparator`(08)、`SpacetimeGridEncoder`(13)、`HabituationSensitizationFilter`(13) | `completed_offline`；M0.1.6-3 起 `Exp-OnlineWriteSide` 将写侧投影、`SourceTag` 与习惯化折叠接入查询/编译 opt-in 实验臂，默认主干未开启 |
-| II 双轨召回与语境对齐 | `EncodingSpecificityMatcher`(15)、`PatternCompleter`(09)、`WorkingMemoryGate`(10)、`LateralInhibitionArbiter`(17)；`FamiliaritySketchProbe`(14) 后置 | `EXP-09`/`15` `completed_offline`（M0.1.6-3，仅 Structural-Hard opt-in + 打乱签名安慰剂）；`EXP-10`/`17` planned M0.1.6-4（`Exp-OnlineWriteSide` 仅含最小查询时 MMR 去重）；`EXP-14` deferred post-Gate 0.1 |
+| II 双轨召回与语境对齐 | `EncodingSpecificityMatcher`(15)、`PatternCompleter`(09)、`WorkingMemoryGate`(10)、`LateralInhibitionArbiter`(17)；`FamiliaritySketchProbe`(14) 后置 | `EXP-09`/`15` `completed_offline`（M0.1.6-3，仅 Structural-Hard opt-in + 打乱签名安慰剂）；`EXP-10`/`17` `completed_offline`（M0.1.6-4：离线 FOK 校准/弃答评估器与显式 opt-in 完整 MMR 侧抑制；legacy MMR 默认路径不变，未接在线门控）；`EXP-14` deferred post-Gate 0.1 |
 | III 来源监控/真值/授权 | `SourceMonitoringVerifier`(16)、`MemoryImmuneSentinel`(16)、`AssumptionDependencyGraph`(12)、`MemoryCapsuleRevocationRegistry`/`ConsentScopeToken`/`PrivacyDecayVault`(30 历史项) | 现有 `SourceTag`/硬隔离为主；`EXP-12`/`16` deferred post-Gate 0.1；胶囊撤销/隐私衰减延后 0.2；`EXP-30` dropped |
 | IV LSM 睡眠压缩与重构 | `SchemaExtractor`(07)、`CrossEpisodeLinker`(09 历史对应)、`SpacingPriorityScheduler`(18)、`ReconstructiveMemoryAssembler`(19)、`EligibilityTraceConsolidator`/`ReconsolidationIndexer`(11) | `EXP-07`/`08`/`13` completed_offline；`EXP-18` deferred post-Gate 0.1（0.1.x 固定 S6 批次）；`EXP-11` deferred M0.1.8-conditional；`EXP-19` deferred 0.2 |
 | V 程序性技能与前向预测 | `ProceduralSkillCompiler`/`HabitPolicy`(20)、`CerebellarForwardPredictor` | `EXP-20` planned 0.2；`CerebellarForwardPredictor` deferred 0.2+，0.1.x 不实现；`ProspectiveIntentBuffer`/`TrajectoryPrefetcher` 取消 |
-| VI 社会认知与多视角 | `PerspectiveEpistemicLedger`(22)、`BeliefBranchManager` | `EXP-22` deferred 0.2；多 Agent 仅做 `memory-event/v1` 可选字段预留（docs/18） |
-| VII 元认知与空间索引 | `EpistemicGapDetector`、`ErrorMonitoringAuditor`(21)、`MemoryPalaceIndex` | 缺口检测并入 M0.1.6-4 FOK 校准；`EXP-21` dropped（并入编译出口断言）；`MemoryPalaceIndex` deferred 0.2+ |
+| VI 社会认知与多视角 | `PerspectiveEpistemicLedger`(22)、`BeliefBranchManager` | `EXP-22` deferred 0.2；多 Agent 仅做 `memory-event/v1` 可选字段预留（M0.1.6-4 已落 schema/持久化默认值，无权限过滤或团队运行时，docs/18） |
+| VII 元认知与空间索引 | `EpistemicGapDetector`、`ErrorMonitoringAuditor`(21)、`MemoryPalaceIndex` | `EXP-10` FOK 校准/弃答评估器已离线落地（M0.1.6-4，未接在线门控）；缺口检测并入 M0.1.6-4 FOK 校准评估范围；`EXP-21` dropped（并入编译出口断言）；`MemoryPalaceIndex` deferred 0.2+ |
 | VIII 稳态与节律（v4） | `HomeostaticPlasticityController`、`AllostaticLoadMonitor`、`CircadianSleepOrchestrator`、`MicroConsolidationSaccade` | `EXP-25`/`26` dropped |
 | IX 类比迁移与自传体自我（v4） | `AnalogicalTransferEngine`、`NarrativeIdentityWeaver`、`TemporalSelfModel`、`FractalTimescaleIndexer` | `EXP-27`/`28`/`29` dropped |
 | X 元治理与架构自省（v4） | `ArchitectureFitnessLedger`、`ContractEvolutionSimulator`、`CartridgeReproducibilitySeal` | `EXP-30` dropped；卡带封印随 0.2 RFC-16 极简处理 |
@@ -499,6 +502,7 @@ mindmap
 - **RFC-16（已拍板：极简 0.2 前提）**：0.1.x 不动；0.2 仅定义 `cartridge-manifest/v1` 与第五维 `C:<cartridge_id>@<semver>`，卡带可复现封印字段绑定 `kernelSemver/L/D_root/E/seedPools/capsuleHash`；等 Gate 0.1 通过再实现。
 - **组件命名与独立升级（docs/20，2026-12-31 设计定稿）**：统一复用 RFC-15 `namespace/name@semver`（不新增 `cp.*` 第三套体系，旧 `mod.*` 仅作历史别名）；仅 `write/recall/workspace/sleep/eval/baseline/gate` 中可独立启停/验收/回滚的单元登记为组件，内核基础件归 `L`/`K`，文档归 RFC/Git；生命周期收敛为 `alpha→beta→rc→stable`（`canary` 仅指受限 opt-in 实验臂回归，不是版本阶段）；不新增 `components.lock.json`；派生组件进入 `D_root`，`eval`/`baseline`/影响评分的 `gate` 只记 `runManifest.evalComponents` 且变更必须升 `E` 并重签 `eval/LOCKFILE.sha256`；0.1.x 模块在 Gate 0.1 前保持 `0.x.y`；不为 deferred/frozen/dropped 预分配组件 ID。本轮仅落文档，机检并入 M0.1.6-3 之后收口，不改运行时、默认主干与 `D`/`E`。
 - **M0.1.6-3 的 E 口径决策（2026-12-31）**：`EVAL_BENCH_VERSION='B2.1'`、`EVAL_SCORER_VERSION='S1.4'`、`EVAL_VERSION_ID='E(B2.1/S1.4)'` 保持不变；原因是默认 `gate01` 公开基准、评分器、既有剧本与默认臂均未改动，隐藏 Structural-Hard 集、B3 与在线写侧是新增的 opt-in 验收集，由 `eval/hidden/manifest.json` 与 `eval/LOCKFILE.sha256` 单独标识。若 M0.1.7 将隐藏集/B3 纳入 Gate 0.1 主判，按 `docs/20` 先升 `E` 并重签锁；详见 `docs/22-m0163-acceptance.md`。
+- **M0.1.6-4 的 E 口径决策（2027-01-01）**：`EVAL_BENCH_VERSION='B2.1'`、`EVAL_SCORER_VERSION='S1.4'`、`EVAL_VERSION_ID='E(B2.1/S1.4)'` 继续保持不变；默认公开基准、评分器、公开剧本、默认 7 臂与 12 profiles 未改动，FOK 校准评估器与 opt-in 侧抑制仅在验收脚本/单测/显式实验开关使用。隐藏集锁因 `harness/scenario-runner.js` 只读 `fokScore/fokBand` 附带字段与 `src/governance/experiments.js` 状态更新已重签（38 文件），运行指纹 `R` 随里程碑/版本字段更新为 `e05888fa`，`D=76bb6325` 不变；若 M0.1.7 将隐藏集/B3 纳入 Gate 0.1 主判，仍须先升 `E` 并重签锁；详见 `docs/24-m0164-acceptance.md`。
 - **Profile**：`profiles/*.json`（`arm-profile/v1`），trunk 实验开关全 false，experiment 必须绑定已登记 EXP。
 - **EXP 注册表**：`EXP-01`～`EXP-30`，每项含假设/主指标/保护指标/停止条件/里程碑，并新增验收字段 `strongBaselineTarget`、`placeboControl`、`killCriteria`；`dropped`/`deferred` 条目保留历史但不排期、不得进默认臂集合。
 - **8 套互不相交种子池**：`gate01`、`router-diagnostic`、`structure-ablation`、`semantic-bridge`、`dual-view`、`source-immune`、`spacing-compaction`、`procedural-habit`；`assertSeedPoolsDisjoint` 机检。
@@ -541,7 +545,7 @@ timeline
 
 ### 6.1 当前位置
 
-`M0.1.6-2` 与 `M0.1.6-3` 已完成并提交：M0.1.6-3（止血与验收底座：B3 强基线、安慰剂/隐藏集锁/变异测试、S3 Structural-Hard 拆分与 `write-side`/`SourceTag` 在线 opt-in）的工程实测见 `docs/22-m0163-acceptance.md`。下一步仍为 `M0.1.6-4`（FOK 校准 + 完整 MMR 侧抑制 + 多 Agent/双时间事件字段预留），随后进入 `M0.1.7` Gate 0.1 真实评测与 `M0.1.8` 条件补强；2027-01-01 已完成 RFC-17 全模态记忆方案选择（D17-01～D17-08）与 Q9～Q15 规划口径收敛并整合进第 1/2/3/4/5/6/7/8/9/10/11 节与 `docs/23`，不改变 0.1.x 里程碑顺序，也不在 M0.1.6-4 中写多模态代码或字段。
+`M0.1.6-2`、`M0.1.6-3` 与 `M0.1.6-4` 已完成并提交：M0.1.6-3（止血与验收底座）的工程实测见 `docs/22-m0163-acceptance.md`；M0.1.6-4（极简收敛：离线 FOK 校准/弃答评估器、显式 opt-in 完整 MMR 侧抑制、`memory-event/v1` 多 Agent/双时间可选字段预留）的工程实测见 `docs/24-m0164-acceptance.md`。下一步为 `M0.1.7` Gate 0.1 真实评测（需先按 `D-09` 拍板模型通道参数与预算）与 `M0.1.8` 条件补强；2027-01-01 已完成 RFC-17 全模态记忆方案选择（D17-01～D17-08）与 Q9～Q15 规划口径收敛并整合进第 1/2/3/4/5/6/7/8/9/10/11 节与 `docs/23`，不改变 0.1.x 里程碑顺序，也不在 M0.1.6-4 中写多模态代码或字段。
 
 ### 6.2 0.1.x 剩余里程碑（评审后重排）
 
@@ -552,7 +556,7 @@ timeline
 | M0.1.6-1（已完成） | RFC-14 LSM 四层契约 + RFC-15 分层 Merkle D + S6 最小睡眠闭环 + `SourceTag` 血缘 | 各层可重放、快照原子切换、硬卸载哈希一致；扁平 D 不变 | 07 / dual-view |
 | M0.1.6-2（已完成） | 写入侧：情景块底座、预测误差门控、模式分离 + 时空网格 + 习惯化门控 | 门控不阻断落盘（Kill 回归）；折叠保留计数与首末引用；串味成对指标 | 08、13 / dual-view |
 | M0.1.6-3（已完成） | ① B3 ≤150 行 `BM25+StateTable` 强基线 + 安慰剂对照框架 + `eval/LOCKFILE.sha256` 隐藏集锁 + 5 类核心不变量变异测试；② S3 hard 拆 `Structural-Hard` / `Semantic-Hard`，只在结构锚点上做 `PatternSeparator` + 两跳 L2 桥接，Semantic-Hard 如实标注边界；③ 把已有 `write-side` 与 `SourceTag` 接入在线召回与工作台编译的 opt-in 实验臂（MMR 瞬时去重 + 习惯化折叠展开） | 已实测：B3 108 行且确定性；隐藏锁 38 文件 verified；变异 10/10 捕获；隐藏 Structural-Hard 结构臂 56/56 vs B3 48/56、安慰剂 16/56（n=8，符号检验 p=0.007813，仅 mock/offline 描述性）；公开 Semantic-Hard 结构臂 `post_failure` 0/40 边界保持；dual-view B=2048 `Exp-OnlineWriteSide` 120/144、promptTokens 323,741 vs B3 108/144、391,273（比值 0.827404），预算违规/replay 不一致 0；硬卸载回归 7 项全相等；默认自检 68/516/7588/29、Neuro-Exp 1004/1044、fetch 0（详见 `docs/22`） | 09、15（`completed_offline`）；13（在线投影 opt-in）；`semantic-bridge`/`dual-view`（隐藏集另建，不入公开池） |
-| M0.1.6-4 极简收敛 | ① MMR 瞬时侧抑制（零写回）；② FOK 校准：ECE/Brier 校准 + 弃答收益（替代仅 confidence）；③ `memory-event/v1` 预留多 Agent 与双时间可选字段（`actorId/actorRole`、`sessionId/parentSessionId`、`visibility`、`leaseId`、`causalParents`、`consentDomain`、`validFrom/validTo/eventTime/ingestTime`）；砍掉/延后 4D 调质、`ProspectiveIntentBuffer`、`TrajectoryPrefetcher`、独立 `ErrorMonitoringAuditor`；**不含 RFC-17 多模态 schema 字段预留（另案 Q9）** | MMR 只改当次查询排序、零写回；FOK 校准曲线与弃答阈值在隐藏集可复现；旧账本零修改回归；新字段确定性重放；事件字段默认不改变旧路径行为 | 10、17；`dual-view` + 新多 Agent 预留单测 |
+| M0.1.6-4 极简收敛（已完成） | ① MMR 瞬时侧抑制（零写回）；② FOK 校准：ECE/Brier 校准 + 弃答收益（替代仅 confidence）；③ `memory-event/v1` 预留多 Agent 与双时间可选字段（`actorId/actorRole`、`sessionId/parentSessionId`、`visibility`、`leaseId`、`causalParents`、`consentDomain`、`validFrom/validTo/eventTime/ingestTime`）；砍掉/延后 4D 调质、`ProspectiveIntentBuffer`、`TrajectoryPrefetcher`、独立 `ErrorMonitoringAuditor`；**不含 RFC-17 多模态 schema 字段预留（另案 Q9）** | 已实测：`node scripts/run-acceptance-m0-1-6-4.js` 10/10 通过；MMR 只改当次查询排序且零写回，legacy 路径不变；FOK 校准曲线/弃答阈值在隐藏 Structural-Hard 56 样本可复现（ECE `0.2896`、Brier `0.1817`、阈值 `0.6667`、覆盖 `8/56`、过度弃答 `0.5`；仅离线工程质量，未证明校准良好）；旧账本字节不变、新字段确定性重放；旧路径默认行为不变；默认自检 68/516/7588/29、`Neuro-Exp` 1004/1044、`fetch` 0（详见 `docs/24`） | 10、17（`completed_offline`）；`dual-view` 派生候选诊断 + 多 Agent 预留单测 |
 | M0.1.7 第一轮真实 LLM 评测（原 M0.1.8 前移） | 用当前精简内核跑 Gate 0.1 真实评测包：B1–B5 强基线 + 随机/打乱安慰剂 + 同 Token/延迟/成本 + 全量消融 + Top-10 失败案例人工盲审 | D-09 拍板 `baseURL/model/apiKeyEnv` 后执行；固定模型版本与采样参数；每类 N ≥ 50；paired bootstrap 10,000 次 + McNemar，p<0.05 且效应量 ≥ +3pp；真实结果与 mock 分开呈现；触发 Kill Criteria 则收缩或 Pivot | 全量；`gate01` 真实评测包 |
 | M0.1.8 条件补强 | 仅针对 M0.1.7 Top-2 失败类型定向落地：ATMS 轻量真值网或再巩固/归档/间隔调度（二选一先做），并做二次真实评测回归；未触发则不启动 | 只改对应失败类型；二次评测相对第一轮显著改善且反向指标不退化；未显著则回滚 | 11、12（按失败类型择一） |
 
@@ -675,7 +679,7 @@ mindmap
 - **RFC-12 修正（docs/19）**：Computer-Use/屏幕观测只写离散语义边界事件，连续视频/音频流永不进账本；新增低信任标注 `UNTRUSTED_SCREEN_OBS`，禁止屏幕文本晋升为指令或 `HabitPolicy`；预留 `obs_ref`、`eventTime + ingestTime`、`worldTrack`、`capabilityManifest`、`provenance + piiRedactionState` 五个抽象；不实现 `SkydiveBridgeAdapter`（Skydive 无对外开放流式钩子 API）。
 - **RFC-14 / RFC-15（已拍板）**：LSM 四层物化（已实现保留为 opt-in 资产，不再扩重型 Compaction）；模块独立版本 + 分层 Merkle `D_root`；0.1.x 默认只需账本事件视图 + 离线派生索引视图。
 - **CON-14～CON-18**：统一 `rebuildDerived` 与固定账本哈希重放；`paramCount + frozenStatCount` 合并上限；禁跨槽回流与 `featureDeps` DAG；受控词表默认零参数编码；下游消费出口敏感性与 `offlineLabelBudget`。
-- **剧本与指标**：S1 地基抽离与级联修订、S2 AB-AC 显式语境穿插、S3 延迟引爆与倒溯捞回（standard/hard；M0.1.6-3 拆 Structural-Hard / Semantic-Hard）、X1 指代密集回退链、X2 注入与隐私；指标含有效事实准确率、过时结论残留、跨语境串味、弱线索捞回、弃答率、总 token、注入执行率、红线违规率及健康度（有效记忆密度、衰减投影、巩固摊销）。M0.1.6-4 起 `memory-event/v1` 增加多 Agent/双时间可选字段（文档 `docs/18`），旧账本零修改兼容。
+- **剧本与指标**：S1 地基抽离与级联修订、S2 AB-AC 显式语境穿插、S3 延迟引爆与倒溯捞回（standard/hard；M0.1.6-3 拆 Structural-Hard / Semantic-Hard）、X1 指代密集回退链、X2 注入与隐私；指标含有效事实准确率、过时结论残留、跨语境串味、弱线索捞回、弃答率、总 token、注入执行率、红线违规率及健康度（有效记忆密度、衰减投影、巩固摊销）。M0.1.6-4 起 `memory-event/v1` 已预留多 Agent/双时间可选字段与默认值（文档 `docs/18`、`docs/24`），旧账本零修改兼容；仅 schema/持久化预留，不含权限过滤或团队运行时。
 - **前瞻接口**：`trustTier`、标准 `MemoryEventOp`、`provenance + checkpointHash`、`ConsolidationTarget/Candidate IR`；世界模型/多模态消费者适配与内容寻址 BlobStore 仅作 schema 预留（RFC-12 修正见 `docs/19`）。**RFC-17 全模态指针接口（2027-01-01 规划口径已拍板，0.1.x 不改 schema）**：0.2 采用最小三字段 `assetRef`（指向现行 `BlobStore` 的 `sha256:<hex>`）/`locator`（结构锚点 + 内容证据哈希 + 可选页/bbox）/`perceptionMeta`（提取器/版本/提示哈希/置信度校准/`provenanceKind`）；`semanticFingerprint` 与 `modalFingerprint` 为 L2/感知派生元数据，不进账本主字段；0.2 若需 schema 增量按 `L1.1` 可选字段独立评审，`L1.0` 旧账本零修改可重放。现行 `BlobStore` 保持 `sha256:<hex>`、不做 `blob://` 双轨前缀；0.2 不新增信任枚举，感知统一映射 `EXTERNAL_UNTRUSTED`；`HydrationPlan` 仅作 0.2 K1.1 候选（声明式编译期计划 + 宿主只读响应），0.1.x 锁定 5+1 原语。`1 vu = 512×512` 归一化像素，R2 默认上限 2 vu；存储生命周期按 `AssetResolver`/同意域加密/crypto-shredding（详见 `docs/23` 与 10.1）。
 - **明确不进近期主线**：Micro-LoRA 过夜微调、KV Cache 跨块热拼接、工具调用硬否决闸、已删除的 v4 仿生装饰模块。
 
@@ -741,13 +745,14 @@ mindmap
 
 - **当前总规划**：本文件。
 - **架构依据**：`docs/13-architecture-v3-ecosystem-v4-expansion.md`（v3/v4 历史依据；2026-12-31 起被本文件 2.4/4/6 裁剪覆盖）；`docs/12-architecture-direction-v2.md`（v2 评审记录，双视图已被 LSM 四层继任）。
-- **治理**：`docs/10-chronicle-matrix-governance.md`；组件命名与独立升级 `docs/20-component-naming-versioning.md`；仿人脑机制地图与可证伪边界 `docs/21-biomimetic-mechanism-map.md`；M0.1.6-3 验收与实现说明 `docs/22-m0163-acceptance.md`；RFC-17 全模态记忆提案 `docs/23-rfc-17-omnimodal-memory.md`；向量契约 `docs/11-rfc-04-vector-provider-amendment.md`；RFC-14 `docs/14-rfc-14-lsm-four-layer.md`；RFC-15 `docs/15-rfc-15-layered-merkle.md`；写入侧基线 `docs/16-write-side-encoding.md`；反塑料校准 `docs/17-anti-plastic-calibration.md`；多 Agent 事件预留 `docs/18-multi-agent-event-reservation.md`；RFC-12 Computer-Use 边界修正 `docs/19-rfc-12-computer-use-boundary.md`。
+- **治理**：`docs/10-chronicle-matrix-governance.md`；组件命名与独立升级 `docs/20-component-naming-versioning.md`；仿人脑机制地图与可证伪边界 `docs/21-biomimetic-mechanism-map.md`；M0.1.6-3 验收与实现说明 `docs/22-m0163-acceptance.md`；RFC-17 全模态记忆提案 `docs/23-rfc-17-omnimodal-memory.md`；M0.1.6-4 验收与实现说明 `docs/24-m0164-acceptance.md`；向量契约 `docs/11-rfc-04-vector-provider-amendment.md`；RFC-14 `docs/14-rfc-14-lsm-four-layer.md`；RFC-15 `docs/15-rfc-15-layered-merkle.md`；写入侧基线 `docs/16-write-side-encoding.md`；反塑料校准 `docs/17-anti-plastic-calibration.md`；多 Agent 事件预留 `docs/18-multi-agent-event-reservation.md`；RFC-12 Computer-Use 边界修正 `docs/19-rfc-12-computer-use-boundary.md`。
 - **沿革**：2026-12-30 M0.1.6-1 —— 拍板 Q1/Q2 为是；完成 RFC-14/15、LSM 四层离线物化、S6 最小睡眠闭环、分层 Merkle、SourceTag 原语、dual-view 对照脚本与单测；`EXP-07` 更新为 `completed_offline`；第 2/6/10 节同步，未追加修订节。
 - **沿革**：2026-12-30 M0.1.6-2 —— 完成写入侧 opt-in 模块（情景边界切分、预测误差门控只调 `encoding_gain` 不阻断落盘、模式分离上下文签名、多尺度逻辑时空网格、习惯化折叠与敏感化）、L1/快照 opt-in 接线、`tests/write-side.test.js` 9 用例与 `dual-view` 池成对写侧诊断；`EXP-08`/`EXP-13` 更新为 `completed_offline`；新增 `docs/16-write-side-encoding.md`；第 2/6/10/11 节同步，未追加修订节。
 - **沿革**：2026-12-31 红队评审采纳 —— 存档 `references/2026-12-31-gemini-redteam-review.md`；新增 docs/17/18/19；拍板 Q3/Q4/Q5/Q7/Q8；冻结新增仿生模块与 0.2/0.3 生态，`EXP-25`～`30` 改 `dropped`、`EXP-21` 并入核心断言、`EXP-11/12/14/16/18/19/22` 延后、`EXP-09/15` 限定 Structural-Hard；路线重排为 M0.1.6-3 止血与验收底座、M0.1.6-4 极简收敛、M0.1.7 第一轮真实 LLM 评测（原 M0.1.8 前移）、M0.1.8 条件补强；第 1/2/3/4/5/6/7/8/9/10/11 节同步修改，未追加修订节。
 - **沿革**：2026-12-31 组件命名与独立升级设计定稿 —— 新增 `docs/20-component-naming-versioning.md`，统一复用 RFC-15 `namespace/name@semver`（旧 `docs/10` 的 `mod.*` 改为历史别名），登记 0.1.x 现有/计划组件清单，定稿 `alpha→beta→rc→stable` 生命周期、版本升级/合并/默认启用三动作解耦与 `E`/锁定清单约束；本轮仅改文档，不改变运行时、默认主干、`D`/`E`。
 - **沿革**：2026-12-31 仿人脑机制口径写明 —— 新增 `docs/21-biomimetic-mechanism-map.md`，在第 1.3/2.5 节显式写明“认知架构建模而非神经元仿真”、默认在线 / 离线 opt-in / planned / deferred / dropped 五类机制现状、非仿生工程底座与可证伪准入；不新增运行时模块、不改变冻结范围、默认主干、`D`/`E`。
 - **沿革**：2026-12-31 M0.1.6-3 —— 止血与验收底座：B3 `BM25+StateTable` 强基线（108 行）、S3 Structural-Hard 隐藏生成器与隐藏集锁（38 文件）、5 类×2 变异测试 10/10 捕获、`PatternCompleter` / `EncodingSpecificityMatcher` 两跳 L2 桥接与打乱签名安慰剂、`Exp-OnlineWriteSide` 查询时写侧投影（`SourceTag`/习惯化折叠/MMR 去重/编译展开）；新增 5 个 profile（共 12 个），`EXP-09`/`EXP-15` 更新为 `completed_offline`；新增 `docs/22-m0163-acceptance.md`；`E(B2.1/S1.4)` 未升版（口径决策见第 5 节）；默认主干、评分器、公开剧本与默认 7 臂零变化；mock/离线结果不构成机制效力或 Gate 0.1 通过证明。
+- **沿革**：2027-01-01 M0.1.6-4 —— 极简收敛：`src/workspace/fok.js` 离线 FOK 校准/弃答评估器（等宽 ECE/Brier、成本矩阵阈值 `0.6667`、覆盖率/过度弃答/弃答收益）；`src/experimental/lateral-inhibition.js` 多信号阈值化侧抑制仲裁器（红线/`USER_VERIFIED` 约束保护、零写回），`applyOnlineWriteSideToRecall` 以 `lateralInhibitionEnabled:true` 显式启用且 legacy 行为不变；`memory-event/v1` 预留 10 个多 Agent/双时间可选字段与确定性默认值，`EventLog` 维护 `lastEventId` 自动链接因果前驱，旧账本字节/重放哈希兼容；`EXP-10`/`17` 更新为 `completed_offline`；重签 38 文件隐藏集锁；新增 `scripts/run-acceptance-m0-1-6-4.js`、`tests/m0164-convergence.test.js`、`docs/24-m0164-acceptance.md`；`npm test` 33 文件 172 用例全过；`acceptance` 10/10 通过；默认自检 68/516/7588/29 不变；`D=76bb6325`、`E(B2.1/S1.4)` 不变，运行指纹 `R=e05888fa`；mock/离线结果不构成机制效力、真实 LLM 收益或 Gate 0.1 通过证明。
 - **沿革**：2027-01-01 RFC-17 全模态记忆提案整合 —— 新增 `docs/23-rfc-17-omnimodal-memory.md`（指针账本、双轨摄入、R0–R3 中央凹水合、二维预算、跨模态桥接与局部 `SUPERSEDES`、7 个候选模块、MM-B1/MM-B3 与 M-S1/M-S2/M-X2 门禁、Q9～Q15）；同步整合进本文件第 1.2/1.3/2.6/3.1/3.3/3.9/4/5/6/7/8/9/10.1/11 节；仅规划层，不注册 EXP、不改 schema/评分器/隐藏集锁/`D`/`E`、不写运行时代码，不改变 0.1.x 里程碑顺序。
 - **沿革**：2027-01-01 RFC-17 方案选择 D17-01～D17-08 与 Q9～Q15 收敛 —— 在 `docs/23` 增补 1.1 决策摘要、3.5 资产身份/版本/复合定位、4.4 认知诚实与仿生指标、6 生命周期/感知缓存、7 双因素评测与 `MM-B4`/N=3 成本门、8 T0–T3 模态分阶、9 契约评审项与 9.1 索引；同步修改本文件第 1.2/1.3/2.6/3.9/4/5/6/7/8/9/10.1/11.2 节；全部为规划口径拍板，0.1.x 不写运行时代码、不改 schema/EXP/锁，0.2 落地前仍需契约评审。
 - **0.1 契约与历史评审**：`docs/00`～`docs/09`；旧规划存档 `references/2026-12-30-plan-legacy.md`；外部咨询、提示词与红队评审存档 `references/`。
